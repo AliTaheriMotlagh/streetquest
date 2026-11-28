@@ -85,3 +85,12 @@ test("a player's shop gets its room from its name, else its category", async () 
   assert.equal(roomKindForShop("beauty", "x"), "pharmacy");
   assert.equal(roomKindForShop("nonsense", "x"), "general");
 });
+
+test("a catalogue is spread over every aisle, eye level first (not one shelf filled before the next)", () => {
+  const items = Array.from({ length: 40 }, (_, i) => ({ title: `کالا ${i}` }));
+  const r = layoutRoom("market", items, 2);
+  const fixtures = new Set(r.slots.filter((s) => s.item >= 0).map((s) => s.f));
+  assert.ok(fixtures.size >= 3, `on ${fixtures.size} fixtures`);
+  const listed = r.slots.filter((s) => s.item >= 0 && s.fix === "shelf");
+  assert.ok(listed.every((s) => s.y >= 0.8), "the first things on a shelf go at eye level, not on the floor");
+});

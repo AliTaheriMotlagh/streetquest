@@ -29,6 +29,16 @@ Older open items from the third session (still open): cones/chairs after the pol
 session found nothing — the probe walked the wrong structure, inconclusive), knocking a kit piece, far
 camera over roofs, scan floor, setback respawn, NPC store-kind lines — never seen in a browser.
 
+## Store gameplay (2026-11-29) — code, unit tests (shopPlay.test.ts, interior.test.ts), fa/tr; not committed
+- Inside a store: bigger shelf labels; a price card over the thing you aim at; tap/E holds it up spinning; «Take» → a
+  basket on your arm (its shelf spot empties); pay at the counter (the keeper rings it up, coins for player shops);
+  walking out unpaid → keeper calls you back once, then the alarm + a wanted star (`shoplift` crime). Touch stick,
+  eased walking, Shift/stick-full runs. Other shoppers browse; aisle signs by menu section; security gates, baskets,
+  wall clock, card reader, ceiling fan, sale poster. Products are spread over every fixture, eye level first.
+- [ ] Headless run (360×740 fa) showed the stick, crosshair, signs, keeper. NOT yet confirmed: the price card, held
+      item, basket, «Pay at the counter», the door warning and the alarm (the script's run ended with 0 stars — check
+      whether the door walk reached the door). Screenshots of steps 3–8 not reviewed. README section not written yet.
+
 ## Travel fixes, everything from the Arvan box, city fun (2026-11-28, later session) — code, tests, fa/tr, README
 - Found on prod: every upstream answered from the box (Alibaba, MrBilit, Jabama, Jabama Events, Jajiga, adsb), but
   (1) Alibaba searches "failed" when our own pace limit (30/min; one search = 2–4 requests, the day strip asks ±3

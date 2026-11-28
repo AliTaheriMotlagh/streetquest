@@ -475,6 +475,8 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     following: (id: number) => boolean;
     /** The shopkeeper says this, right in front of me (ShopScreen). */
     shopkeeper: (text: string) => void;
+    /** I ran out of a store without paying (ShopScreen): the keeper calls the police — a wanted star. */
+    shoplift: () => void;
     /** Walk into a store's room (interior3d.ts): drawn instead of the city until `closeRoom`; `onLeave` when I walk out of its door. */
     openRoom: (spec: Omit<InteriorSpec, "lite">, onLeave: () => void) => Interior | null;
     closeRoom: () => void;
@@ -1938,6 +1940,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         renderer.toneMappingExposure = roomExposure;
         gfx.cut();
       },
+      shoplift: () => street.shoplift(st.x, st.z),
       shopkeeper: (text) => {
         camera.getWorldDirection(camFwd);
         street.converse(text, "m", () => ({ x: st.x + camFwd.x * 1.4, y: 1.75, z: st.z + camFwd.z * 1.4 }));
@@ -3635,7 +3638,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       )}
       {shopAt && (
         <Guard where="shop" onExit={() => setShopAt(null)}>
-          <ShopScreen s={shopAt} onClose={() => ((walkInState.current.left = shopAt.id), setShopAt(null))} say={(text) => api3d.current?.shopkeeper(text)} room={roomApi} />
+          <ShopScreen s={shopAt} onClose={() => ((walkInState.current.left = shopAt.id), setShopAt(null))} say={(text) => api3d.current?.shopkeeper(text)} room={roomApi} onSteal={() => api3d.current?.shoplift()} />
         </Guard>
       )}
       {storeSheet && <StoreSheet s={storeSheet} onClose={() => setStoreSheet(null)} onGo={() => (api3d.current?.setGoal({ lat: storeSheet.lat, lng: storeSheet.lng }), toast({ title: t("🧭 Heading to {place}", { place: storeSheet.name }) }), setStoreSheet(null))} />}

@@ -13,19 +13,26 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { atDoor, footprint, hashText, layoutRoom, standFor, walk, wrap, yawTo, type Fixture, type Room, type RoomItem, type Shape, type Slot } from "@/lib/interior";
 import type { StoreKind } from "@/lib/storeKinds";
-import { loadPeople, PersonModel, TINT_COUNT } from "./peopleModels";
+import { loadPeople, PersonModel, TINT_COUNT, type PersonTemplate } from "./peopleModels";
 import { disposeModel, loadModel } from "./gltf";
 import { ProductKit } from "./product3d";
 import { classify, KINDS, isKind, type ProductKind } from "@/lib/product3d/kinds";
 import { productKey } from "@/lib/product3d/pipeline";
+import { aisleSigns, arrive, atCounter, browseSpots, counterSpot, shoppersFor, steer, stickRuns, type Vel } from "@/lib/shopPlay";
 
 const FONT = `Vazirmatn, "Vazir", Tahoma, system-ui, -apple-system, "Segoe UI", sans-serif`;
 const EYE = 1.62;
-const WALK_SPEED = 2.2;
+/** A shopper's pace (m/s). */
+const SHOPPER_SPEED = 1.05;
+/** How far away a thing can be to show its price card when you look at it (m). */
+const AIM_REACH = 3.4;
 /** Most price tags drawn (one atlas); the lite tier fewer. */
 const TAGS_MAX = 128, TAGS_LITE = 48;
 
 export type InteriorItem = RoomItem & { id: string; price: number; priceNow: number; about?: string; /** Its photo (the menu's thumbnail): mapped onto its 3D product. */ photo?: string };
+
+/** A shelf label's width on each fixture (m) — as big as the spacing of things on it allows. */
+const TAG_W: Partial<Record<string, number>> = { shelf: 0.32, gondola: 0.32, fridge: 0.2, case: 0.36, breadRack: 0.4, crates: 0.4, hooks: 0.34, panel: 0.34, island: 0.36, rail: 0.25, table: 0.32, counter: 0.3 };
 
 /** How much room a thing has on each kind of fixture (m: width, height, depth) — products are fitted into it. */
 const ROOM_ON: Partial<Record<string, [number, number, number]>> = {
@@ -46,6 +53,8 @@ export type InteriorSpec = {
   lite: boolean;
 };
 export type InteriorHit = { kind: "item"; id: string } | { kind: "keeper" } | { kind: "door" } | { kind: "board" } | null;
+/** Another customer browsing the shelves. */
+type Shopper = { p: PersonModel; x: number; z: number; yaw: number; to: number; wait: number; stuck: number; speed: number };
 
 const rtl = (s: string) => /[֐-ࣿ]/.test(s);
 
@@ -188,11 +197,44 @@ export class Interior {
   private ray = new THREE.Raycaster();
   private t = 0;
   private disposed = false;
+  /** Walking: velocity (eased), the touch stick, running. */
+  private vel: Vel = { vx: 0, vz: 0 };
+  private stickX = 0;
+  private stickY = 0;
+  private stride = 0;
+  /** What's in the middle of the view (checked a few times a second), and its price card floating over it. */
+  private aimed: InteriorHit = null;
+  private aimKey = "";
+  private aimIn = 0;
+  private card: THREE.Sprite | null = null;
+  private cardTex: THREE.CanvasTexture | null = null;
+  /** Called when what you look at changes / when you step up to or away from the counter. */
+  onAim: ((hit: InteriorHit) => void) | null = null;
+  onCounter: ((at: boolean) => void) | null = null;
+  /** Walking into the door: true lets you out; false keeps you in (the keeper calls you back). */
+  onDoor: (() => boolean) | null = null;
+  private counterIn = false;
+  private doorLock = 0;
+  /** The thing you're holding up to look at (a copy of it, in front of the camera), spinning slowly. */
+  private holder = new THREE.Group();
+  private held: THREE.Object3D | null = null;
+  private heldWant: number | null = null;
+  /** The basket on your arm (things you took off the shelves), or a paper bag once paid. */
+  private hand = new THREE.Group();
+  private handFill: THREE.Object3D[] = [];
+  private carried = new Set<number>();
+  /** Other customers; the ceiling fan; the clock's hands; the door's security gates (flash on an alarm). */
+  private shoppers: Shopper[] = [];
+  private spots: { x: number; z: number; yaw: number }[] = [];
+  private fan: THREE.Object3D | null = null;
+  private clockHands: { h: THREE.Object3D; m: THREE.Object3D } | null = null;
+  private gateMat: THREE.MeshStandardMaterial | null = null;
+  private alarmT = 0;
   private onKey = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
     const k = e.key.toLowerCase();
-    if (!["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) return;
-    if (e.type === "keydown") (this.keys.add(k), (this.goal = null));
+    if (!["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "shift"].includes(k)) return;
+    if (e.type === "keydown") (this.keys.add(k), k !== "shift" && (this.goal = null));
     else this.keys.delete(k);
   };
   private onBlur = () => this.keys.clear();
@@ -221,6 +263,11 @@ export class Interior {
     this.buildGoods();
     this.buildLights();
     this.buildKeeper();
+    this.buildDetails();
+    this.buildSigns();
+    this.buildHand();
+    this.scene.add(this.camera);
+    this.camera.add(this.holder, this.hand);
     if (spec.scan) this.loadScan(spec.scan.url, spec.scan.turn);
     this.lookupProducts();
     addEventListener("keydown", this.onKey);
@@ -254,6 +301,7 @@ export class Interior {
         this.scanFloor = floorGrid(scanPoints(g), { x0: -sx, x1: sx, z0: -sz, z1: sz });
         this.scan = g;
         this.root.visible = false;
+        for (const p of this.shoppers) p.p.group.visible = false;
         this.scene.add(new THREE.HemisphereLight("#ffffff", "#8a8070", 1.6));
         const start = startSpot(this.scanFloor);
         this.x = start?.x ?? 0;
@@ -353,6 +401,21 @@ export class Interior {
     g.meat.translate(0, -0.2, 0);
     g.slab = new THREE.BoxGeometry(0.22, 0.045, 0.14);
     g.slab.translate(0, 0.0225, 0);
+    // A red plastic shop basket (0.42 × 0.22 × 0.3, open at the top) and its handle.
+    const parts: THREE.BufferGeometry[] = [];
+    const side = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const b = new THREE.BoxGeometry(w, h, d);
+      b.translate(x, y, z);
+      parts.push(b);
+    };
+    side(0.38, 0.015, 0.26, 0, 0.008, 0);
+    side(0.42, 0.2, 0.015, 0, 0.1, 0.15);
+    side(0.42, 0.2, 0.015, 0, 0.1, -0.15);
+    side(0.015, 0.2, 0.3, 0.21, 0.1, 0);
+    side(0.015, 0.2, 0.3, -0.21, 0.1, 0);
+    g.basket = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
+    parts.forEach((p) => p.dispose());
+    g.handle = new THREE.TorusGeometry(0.19, 0.012, 6, 16, Math.PI);
     this.trash.push(...Object.values(g));
   }
 
@@ -689,8 +752,8 @@ export class Interior {
         })
       : null;
     if (atlas) this.trash.push(atlas);
-    const tagGeo = (i: number) => {
-      const geo = new THREE.PlaneGeometry(0.22, 0.0825);
+    const tagGeo = (i: number, w: number) => {
+      const geo = new THREE.PlaneGeometry(w, w * (ch / cw));
       const u0 = (i % cols) / cols, u1 = u0 + 1 / cols, v1 = 1 - Math.floor(i / cols) / rows, v0 = v1 - 1 / rows;
       const uv = geo.attributes.uv as THREE.BufferAttribute;
       uv.setXY(0, u0, v1), uv.setXY(1, u1, v1), uv.setXY(2, u0, v0), uv.setXY(3, u1, v0);
@@ -728,12 +791,13 @@ export class Interior {
       this.itemObj.set(s.item, o);
       const ti = tagIdx.get(s);
       if (ti != null && tagMat) {
-        const tag = new THREE.Mesh(tagGeo(ti), tagMat);
+        const tw = TAG_W[s.fix] ?? 0.28;
+        const tag = new THREE.Mesh(tagGeo(ti, tw), tagMat);
         tag.userData.item = s.item;
         const hang = s.fix === "rail" || s.fix === "hooks";
         // A shelf label on the front edge under the thing (on a glass case's or fridge's front; low on a hanging one).
         const out = hang ? 0.16 : s.edge + 0.006;
-        tag.position.set(s.x + Math.sin(s.rot) * out, s.y + (hang ? -0.75 : -0.045), s.z + Math.cos(s.rot) * out);
+        tag.position.set(s.x + Math.sin(s.rot) * out, s.y + (hang ? -0.75 : -0.004 - (tw * ch) / cw / 2), s.z + Math.cos(s.rot) * out);
         tag.rotation.y = s.rot;
         this.root.add(tag);
         this.pickables.push(tag);
@@ -951,8 +1015,211 @@ export class Interior {
         this.keeper = p;
         stand.removeFromParent();
         this.pickables = this.pickables.filter((o) => o !== stand);
+        this.addShoppers(tpls, h);
       })
       .catch(() => {});
+  }
+
+  /** Other customers, each a different one of the street's people, browsing from shelf to shelf. */
+  private addShoppers(list: readonly PersonTemplate[], h: number) {
+    if (list.length < 2) return;
+    this.spots = browseSpots(this.room);
+    if (this.spots.length < 2) return;
+    const n = shoppersFor(this.room, this.spec.lite);
+    for (let i = 0; i < n; i++) {
+      const p = new PersonModel(list[(h + 1 + i * 7) % list.length], ((h >> 5) + i * 3) % TINT_COUNT);
+      const at = this.spots[(h + i * 5) % this.spots.length];
+      p.group.position.set(at.x, 0, at.z);
+      p.group.rotation.y = at.yaw;
+      p.group.visible = !this.scan;
+      this.scene.add(p.group);
+      this.shoppers.push({ p, x: at.x, z: at.z, yaw: at.yaw, to: (h + i * 5 + 1) % this.spots.length, wait: 1 + i * 2.5, stuck: 0, speed: 0 });
+    }
+  }
+
+  /** The small things a real shop has: security gates and a mat at the door, a stack of baskets, a wall clock, a card
+   *  reader on the counter, a ceiling fan in the older trades, a sale poster when something's on offer. */
+  private buildDetails() {
+    const { w, d, h, kind } = this.room;
+    const dw = this.room.door.w;
+    // The door's security gates (they flash red when you walk out with things you didn't pay for).
+    this.gateMat = new THREE.MeshStandardMaterial({ color: "#dfe6ea", roughness: 0.2, transparent: true, opacity: 0.55, emissive: new THREE.Color("#7fd6ff"), emissiveIntensity: 0.35 });
+    this.trash.push(this.gateMat);
+    for (const sx of [-1, 1]) {
+      const x = sx * (dw / 2 + 0.12);
+      this.box(this.root, 0.05, 1.45, 0.42, x, 0, d - 0.45, this.gateMat);
+      this.box(this.root, 0.08, 0.06, 0.46, x, 0, d - 0.45, this.mat("#3a3d42", { rough: 0.5 }));
+    }
+    // A doormat.
+    this.box(this.root, dw - 0.1, 0.012, 0.8, 0, 0, d - 0.5, this.mat("#2c2a28", { rough: 0.95 }));
+    // A stack of red baskets by the door, on the side away from the plant (self-service trades).
+    const plant = this.room.fixtures.find((f) => f.type === "plant");
+    if (kind === "market" || kind === "general" || kind === "pharmacy" || kind === "produce" || kind === "bakery" || kind === "sweets") {
+      const bx = -(Math.sign(plant?.x ?? 1) || 1) * (w / 2 - 0.45);
+      const red = this.mat("#d62828", { rough: 0.55 });
+      for (let i = 0; i < 6; i++) {
+        const b = this.mesh(this.geo.basket, red, bx, 0.02 + i * 0.055, d - 0.75);
+        b.rotation.y = (i % 2 ? 0.04 : -0.03) + Math.PI / 2;
+      }
+    }
+    // A wall clock on the side wall, on the real time.
+    const face = canvasTex(128, 128, (g) => {
+      g.fillStyle = "#fbfaf6";
+      g.beginPath();
+      g.arc(64, 64, 62, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "#222";
+      g.lineWidth = 5;
+      g.stroke();
+      g.fillStyle = "#222";
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        g.fillRect(64 + Math.sin(a) * 50 - 2, 64 - Math.cos(a) * 50 - 2, 4, i % 3 ? 4 : 9);
+      }
+    });
+    this.trash.push(face);
+    const clock = new THREE.Group();
+    clock.position.set(-w / 2 + 0.03, h - 0.75, Math.min(d - 1.2, Math.max(2.5, d * 0.55)));
+    clock.rotation.y = Math.PI / 2;
+    this.root.add(clock);
+    const disc = this.mesh(this.geo.cyl, this.mat("#ffffff", { map: face, rough: 0.4 }), 0, 0, 0.01, clock);
+    disc.rotation.x = Math.PI / 2;
+    disc.scale.set(0.36, 0.03, 0.36);
+    const hand = (len: number, wid: number) => {
+      const pivot = new THREE.Group();
+      pivot.position.z = 0.03;
+      clock.add(pivot);
+      this.box(pivot, wid, len, 0.008, 0, 0, 0, this.mat("#151515"));
+      return pivot;
+    };
+    this.clockHands = { h: hand(0.1, 0.018), m: hand(0.15, 0.012) };
+    // A card reader (کارتخوان) on the counter.
+    const c = this.room.fixtures[0];
+    const pos = new THREE.Group();
+    pos.position.set(c.x + c.w / 2 - 0.45, c.h + 0.02, c.z + 0.12);
+    pos.rotation.y = -0.3;
+    this.root.add(pos);
+    this.box(pos, 0.09, 0.05, 0.17, 0, 0, 0, this.mat("#2a2c31", { rough: 0.4 }));
+    const scr = this.mesh(this.geo.plane, this.mat("#000", { emissive: "#9be7a1", ei: 0.8 }), 0, 0.052, -0.04, pos);
+    scr.rotation.x = -Math.PI / 2;
+    scr.scale.set(0.07, 0.05, 1);
+    this.box(pos, 0.07, 0.01, 0.06, 0, 0.05, 0.045, this.mat("#d0d3d8", { rough: 0.5 }));
+    // A ceiling fan, turning (older trades).
+    if (kind === "bakery" || kind === "butcher" || kind === "produce" || kind === "general" || kind === "fastfood" || kind === "restaurant") {
+      const fan = new THREE.Group();
+      fan.position.set(0, h - 0.32, Math.max(3, d * 0.6));
+      this.root.add(fan);
+      const metal = this.mat("#e8e4da", { rough: 0.4, metal: 0.3 });
+      this.box(this.root, 0.02, 0.3, 0.02, 0, h - 0.3, fan.position.z, metal);
+      const hub = this.mesh(this.geo.cyl, metal, 0, 0, 0, fan);
+      hub.scale.set(0.16, 0.08, 0.16);
+      for (let i = 0; i < 3; i++) {
+        const arm = new THREE.Group();
+        arm.rotation.y = (i / 3) * Math.PI * 2;
+        fan.add(arm);
+        const blade = this.box(arm, 0.14, 0.012, 0.6, 0, -0.01, 0.38, this.mat("#8a6a48", { rough: 0.6 }));
+        blade.rotation.x = 0.12;
+      }
+      this.fan = fan;
+    }
+    // A sale poster on the side wall when something's on offer: the biggest discount, big.
+    const best = this.spec.items.reduce((m, it) => (it.priceNow && it.price && it.priceNow < it.price ? Math.max(m, Math.round((1 - it.priceNow / it.price) * 100)) : m), 0);
+    if (best >= 5) {
+      const fa = rtl(this.spec.name);
+      const tex = canvasTex(256, 360, (g) => {
+        g.fillStyle = "#e63946";
+        g.fillRect(0, 0, 256, 360);
+        g.fillStyle = "#ffd60a";
+        g.fillRect(12, 12, 232, 336);
+        g.fillStyle = "#e63946";
+        g.fillRect(22, 22, 212, 316);
+        g.fillStyle = "#fff";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.font = `900 120px ${FONT}`;
+        g.fillText(fa ? "٪" : "%", 128, 120);
+        g.font = `900 78px ${FONT}`;
+        g.fillText(fa ? `${best.toLocaleString("fa-IR")}٪` : `-${best}%`, 128, 250);
+      });
+      this.trash.push(tex);
+      const m = this.mesh(this.geo.plane, this.mat("#ffffff", { map: tex, rough: 0.6, emissive: "#ffffff", ei: 0.15 }), w / 2 - 0.02, 1.55, d - 1.3);
+      m.material = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color("#ffffff"), emissiveIntensity: 0.3, roughness: 0.6 });
+      this.trash.push(m.material as THREE.Material);
+      m.rotation.y = -Math.PI / 2;
+      m.scale.set(0.5, 0.7, 1);
+    }
+  }
+
+  /** Signs hanging over the shelves, each with the section most of its things come from (lib/shopPlay.ts). */
+  private buildSigns() {
+    const signs = aisleSigns(this.room, this.spec.items).slice(0, 12);
+    if (!signs.length) return;
+    const W = 512, H = 112;
+    const atlas = canvasTex(W, H * signs.length, (g) => {
+      signs.forEach((sg, i) => {
+        const y = i * H;
+        g.fillStyle = this.spec.color;
+        g.fillRect(0, y, W, H);
+        g.fillStyle = "rgba(255,255,255,0.92)";
+        g.fillRect(8, y + 8, W - 16, H - 16);
+        g.fillStyle = this.spec.color;
+        g.fillRect(8, y + H - 20, W - 16, 12);
+        g.fillStyle = "#16181d";
+        g.font = `900 50px ${FONT}`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.direction = rtl(sg.text) ? "rtl" : "ltr";
+        g.fillText(fit(g, sg.text, W - 40), W / 2, y + H / 2 - 6);
+      });
+    });
+    this.trash.push(atlas);
+    const mat = new THREE.MeshBasicMaterial({ map: atlas, toneMapped: false });
+    this.trash.push(mat);
+    const wire = this.mat("#333", { rough: 0.5 });
+    signs.forEach((sg, i) => {
+      const geo = new THREE.PlaneGeometry(1, 1);
+      const v1 = 1 - i / signs.length, v0 = v1 - 1 / signs.length;
+      const uv = geo.attributes.uv as THREE.BufferAttribute;
+      uv.setXY(0, 0, v1), uv.setXY(1, 1, v1), uv.setXY(2, 0, v0), uv.setXY(3, 1, v0);
+      this.trash.push(geo);
+      const g = new THREE.Group();
+      g.position.set(sg.x, this.room.h - 0.62, sg.z);
+      g.rotation.y = sg.rot;
+      this.root.add(g);
+      // Both faces readable (two planes back to back).
+      for (const back of [0, 1]) {
+        const m = new THREE.Mesh(geo, mat);
+        m.scale.set(sg.w, sg.w * (H / W), 1);
+        m.position.z = back ? -0.006 : 0.006;
+        m.rotation.y = back ? Math.PI : 0;
+        g.add(m);
+      }
+      for (const sx of [-sg.w / 2 + 0.08, sg.w / 2 - 0.08]) this.box(g, 0.008, 0.62 - (sg.w * H) / W / 2, 0.008, sx, (sg.w * H) / W / 2, 0, wire);
+    });
+  }
+
+  /** The basket on your arm (things you took), held low on the right; a paper bag once paid. */
+  private buildHand() {
+    this.hand.visible = false;
+    const red = this.mat("#d62828", { rough: 0.55 });
+    const basket = this.mesh(this.geo.basket, red, 0, 0, 0, this.hand);
+    basket.userData.basket = true;
+    const handle = new THREE.Mesh(this.geo.handle, this.mat("#b51d1d", { rough: 0.5 }));
+    handle.position.y = 0.2;
+    handle.userData.basket = true;
+    this.hand.add(handle);
+    const bag = this.box(this.hand, 0.3, 0.32, 0.18, 0, 0, 0, this.mat("#b98b57", { rough: 0.9 }));
+    bag.userData.bag = true;
+    bag.visible = false;
+    // What's in it: a few boxes in the store's colours (up to 6 show).
+    const cols = ["#f4a261", "#2a9d8f", "#e9c46a", "#457b9d", "#e76f51", "#8ab17d"];
+    for (let i = 0; i < 6; i++) {
+      const b = this.box(this.hand, 0.1, 0.12 + (i % 3) * 0.03, 0.07, -0.13 + (i % 3) * 0.13, 0.03, (i < 3 ? -0.06 : 0.06), this.mat(cols[i], { rough: 0.6 }));
+      b.rotation.z = ((i * 37) % 9) * 0.03 - 0.12;
+      b.visible = false;
+      this.handFill.push(b);
+    }
+    this.hand.rotation.set(0.35, -0.5, 0);
   }
 
   // ---------------------------------------------------------------- playing
@@ -995,24 +1262,168 @@ export class Interior {
     return true;
   }
 
-  /** Light up the thing being looked at (null: none). */
-  highlight(id: string | null) {
-    const i = id == null ? -1 : this.spec.items.findIndex((x) => x.id === id);
-    const o = i >= 0 ? this.itemObj.get(i) ?? null : null;
-    if (this.selected && this.selected !== o) this.selected.scale.setScalar(1);
-    this.selected = o;
-  }
-
   /** Is this listed thing on a shelf (else it's only in the list)? */
   has(id: string) {
     const i = this.spec.items.findIndex((x) => x.id === id);
     return i >= 0 && this.itemObj.has(i);
   }
 
+  /** Light up the thing being looked at (null: none) and hold it up in front of you to look at — once you've walked
+   *  over to it (a pick from the list walks you there first). */
+  highlight(id: string | null) {
+    const i = id == null ? -1 : this.spec.items.findIndex((x) => x.id === id);
+    const o = i >= 0 ? this.itemObj.get(i) ?? null : null;
+    if (this.selected && this.selected !== o) this.selected.scale.setScalar(1);
+    this.selected = o;
+    this.heldWant = o && !this.scan ? i : null;
+    if (this.held && this.held.userData.from !== this.heldWant) this.dropHeld();
+  }
+
+  /** Put the held thing back on its shelf (unless it went into the basket). */
+  private dropHeld() {
+    if (!this.held) return;
+    const i = this.held.userData.from as number;
+    this.held.removeFromParent();
+    this.held = null;
+    const o = this.itemObj.get(i);
+    if (o && !this.carried.has(i)) o.visible = true;
+  }
+
+  /** Take it off the shelf: a copy in your hands, the shelf spot empty meanwhile. */
+  private takeHeld(i: number) {
+    const o = this.itemObj.get(i);
+    if (!o) return;
+    const c = o.clone(true);
+    c.position.set(0, 0, 0);
+    c.rotation.set(0, 0, 0);
+    c.scale.setScalar(1);
+    c.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(c);
+    if (b.isEmpty()) return;
+    const size = b.getSize(new THREE.Vector3()), mid = b.getCenter(new THREE.Vector3());
+    const spin = new THREE.Group();
+    spin.scale.setScalar(0.22 / Math.max(0.05, size.x, size.y, size.z));
+    c.position.copy(mid).multiplyScalar(-1);
+    spin.add(c);
+    spin.userData.from = i;
+    this.holder.add(spin);
+    this.held = spin;
+    o.visible = false;
+  }
+
+  /** The things in your basket (their shelf spots stay empty) and whether they're paid (a paper bag then). */
+  carry(ids: string[], paid: boolean) {
+    const want = new Set(ids.map((id) => this.spec.items.findIndex((x) => x.id === id)).filter((i) => i >= 0));
+    for (const i of this.carried) if (!want.has(i)) this.itemObj.get(i)?.traverse((c) => void (c.visible = true));
+    for (const i of want) {
+      const o = this.itemObj.get(i);
+      if (o && this.held?.userData.from !== i) o.visible = false;
+    }
+    this.carried = want;
+    this.hand.visible = ids.length > 0 && !this.scan;
+    this.hand.children.forEach((c) => {
+      if (c.userData.basket) c.visible = !paid;
+      if (c.userData.bag) c.visible = paid;
+    });
+    this.handFill.forEach((b, k) => (b.visible = !paid && k < ids.length));
+  }
+
+  /** The touch stick (x right, y forward; each −1…1). */
+  stick(x: number, y: number) {
+    this.stickX = x;
+    this.stickY = y;
+    if (x || y) this.goal = null;
+  }
+
+  /** Walk up to the counter, facing the keeper (to pay). */
+  walkToCounter() {
+    if (!this.scan) this.goal = counterSpot(this.room);
+  }
+
+  /** The door's alarm: the gates flash red, everyone turns to look at you. */
+  alarm() {
+    this.alarmT = 2.2;
+    for (const p of this.shoppers) (p.wait = Math.max(p.wait, 3)), (p.speed = 0);
+  }
+
+  /** What's in the middle of the view: a thing within reach, the keeper (close), or nothing. */
+  private aim(): InteriorHit {
+    this.ray.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    this.ray.far = AIM_REACH + 1;
+    const hits = this.ray.intersectObjects(this.pickables, true);
+    this.ray.far = Infinity;
+    for (const h of hits) {
+      const u = h.object.userData;
+      if (u.item != null && h.distance < AIM_REACH) return { kind: "item", id: this.spec.items[u.item as number].id };
+      if (u.keeper && h.distance < 4.5) return { kind: "keeper" };
+      if (u.floor || h.distance > 0.2) return null;
+    }
+    return null;
+  }
+
+  /** The price card floating over the thing you look at: its name, the price big, the old price struck. */
+  private showCard(i: number | null) {
+    if (i == null || this.scan) {
+      if (this.card) this.card.visible = false;
+      return;
+    }
+    const it = this.spec.items[i], o = this.itemObj.get(i);
+    if (!it || !o) return;
+    if (!this.card) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 200;
+      this.cardTex = new THREE.CanvasTexture(c);
+      this.cardTex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.SpriteMaterial({ map: this.cardTex, depthTest: false, toneMapped: false, transparent: true });
+      this.card = new THREE.Sprite(m);
+      this.card.renderOrder = 10;
+      this.card.scale.set(0.46, 0.18, 1);
+      this.scene.add(this.card);
+      this.trash.push(this.cardTex, m);
+    }
+    const g = (this.cardTex!.image as HTMLCanvasElement).getContext("2d")!;
+    const off = !!it.priceNow && it.priceNow < it.price, fa = rtl(it.title);
+    g.clearRect(0, 0, 512, 200);
+    g.fillStyle = "rgba(12,15,22,0.9)";
+    g.beginPath();
+    g.roundRect(4, 4, 504, 176, 26);
+    g.fill();
+    g.beginPath();
+    g.moveTo(236, 180), g.lineTo(256, 198), g.lineTo(276, 180);
+    g.fill();
+    g.fillStyle = off ? "#e63946" : this.spec.color;
+    g.fillRect(24, 4, 464, 8);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.direction = fa ? "rtl" : "ltr";
+    g.fillStyle = "#fff";
+    g.font = `700 36px ${FONT}`;
+    g.fillText(fit(g, it.title, 460), 256, 52);
+    g.fillStyle = off ? "#ffd166" : "#7ee2a8";
+    g.font = `900 52px ${FONT}`;
+    g.fillText(this.spec.price(it), 256, 120);
+    if (off) {
+      g.fillStyle = "#e63946";
+      g.beginPath();
+      g.arc(fa ? 54 : 458, 120, 34, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#fff";
+      g.font = `900 24px ${FONT}`;
+      const pct = Math.round((1 - it.priceNow / it.price) * 100);
+      g.fillText(fa ? `٪${pct.toLocaleString("fa-IR")}` : `-${pct}%`, fa ? 54 : 458, 121);
+    }
+    this.cardTex!.needsUpdate = true;
+    this.card.material.opacity = 0.15;
+    const b = new THREE.Box3().setFromObject(o);
+    this.card.position.set((b.min.x + b.max.x) / 2, b.max.y + 0.16, (b.min.z + b.max.z) / 2);
+    this.card.visible = true;
+  }
+
   update(dt: number, aspect: number) {
     this.t += dt;
-    // Keys: forward/back along the look, sideways.
-    let f = 0, s = 0;
+    // Keys and the touch stick: forward/back along the look, sideways; Shift (or the stick pushed all the way) runs.
+    let f = this.stickY, s = this.stickX;
     const k = this.keys;
     if (k.has("w") || k.has("arrowup")) f += 1;
     if (k.has("s") || k.has("arrowdown")) f -= 1;
@@ -1020,22 +1431,20 @@ export class Interior {
     if (k.has("d")) s += 1;
     if (k.has("arrowleft")) this.yaw = wrap(this.yaw + dt * 1.8);
     if (k.has("arrowright")) this.yaw = wrap(this.yaw - dt * 1.8);
-    let nx = this.x, nz = this.z;
-    if (f || s) {
-      const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-      const l = Math.hypot(f, s);
-      nx += ((fx * f - fz * s) / l) * WALK_SPEED * dt;
-      nz += ((fz * f + fx * s) / l) * WALK_SPEED * dt;
-    } else if (this.goal) {
-      const dx = this.goal.x - this.x, dz = this.goal.z - this.z, dist = Math.hypot(dx, dz);
-      const step = Math.min(dist, WALK_SPEED * dt);
-      if (dist > 0.02) (nx += (dx / dist) * step), (nz += (dz / dist) * step);
+    const run = k.has("shift") || stickRuns(this.stickX, this.stickY);
+    this.doorLock = Math.max(0, this.doorLock - dt);
+    if (f || s || !this.goal) this.vel = steer(this.vel, f, s, this.yaw, run, dt);
+    else {
+      this.vel = arrive(this.vel, this.x, this.z, this.goal.x, this.goal.z, dt);
+      const dist = Math.hypot(this.goal.x - this.x, this.goal.z - this.z);
       // Turn to face where we're going, then (arrived) what we came to look at.
       const want = dist > 0.4 ? yawTo(this.x, this.z, this.goal.x, this.goal.z) : this.goal.yaw;
       if (want != null) this.yaw = wrap(this.yaw + wrap(want - this.yaw) * Math.min(1, dt * 5));
       if (dist > 0.4 || this.goal.yaw != null) this.pitch += (-0.18 - this.pitch) * Math.min(1, dt * 3);
-      if (dist <= 0.02 && (this.goal.yaw == null || Math.abs(wrap(this.goal.yaw - this.yaw)) < 0.02)) this.goal = null;
+      if (dist <= 0.03 && (this.goal.yaw == null || Math.abs(wrap(this.goal.yaw - this.yaw)) < 0.02)) this.goal = null;
     }
+    const nx = this.x + this.vel.vx * dt, nz = this.z + this.vel.vz * dt;
+    const ox = this.x, oz = this.z;
     if (this.scanBox && (nx !== this.x || nz !== this.z)) {
       const b = this.scanBox;
       // On the scan's own floor (shelves and walls block, sliding along them); a bare box while it isn't known.
@@ -1043,23 +1452,74 @@ export class Interior {
       if (this.goal && p.x === this.x && p.z === this.z) this.goal = null; // stuck: stop
       this.x = p.x;
       this.z = p.z;
-      if (this.goal && Math.hypot(this.goal.x - this.x, this.goal.z - this.z) < 0.03 && this.goal.yaw == null) this.goal = null;
     } else if (nx !== this.x || nz !== this.z) {
-      // Out through the door.
-      if (atDoor(this.room, nx, Math.min(nz, this.room.d))) {
-        if (nz > this.z && this.onLeave) return this.onLeave();
+      // Out through the door — unless the keeper calls you back (things not paid for): then you're stopped, a step in.
+      if (atDoor(this.room, nx, Math.min(nz, this.room.d)) && nz > this.z) {
+        if (this.doorLock > 0) {
+          this.vel = { vx: 0, vz: 0 };
+          return this.frame(dt, aspect, 0);
+        }
+        if (!this.onDoor || this.onDoor()) return this.onLeave?.();
+        this.doorLock = 1.2;
+        this.goal = { x: this.x, z: this.z - 0.7 };
+        this.vel = { vx: 0, vz: -1.2 };
+        return this.frame(dt, aspect, 0);
       }
       const p = walk(this.room, this.x, this.z, nx, nz);
       if (this.goal && p.x === this.x && p.z === this.z) this.goal = null; // stuck: stop
+      // Bumping into a shelf takes the speed off that way.
+      if (p.x === this.x && nx !== this.x) this.vel.vx *= 0.3;
+      if (p.z === this.z && nz !== this.z) this.vel.vz *= 0.3;
       this.x = p.x;
       this.z = p.z;
     }
-    // A gentle bob while walking.
-    const moving = f || s || (this.goal && Math.hypot(this.goal.x - this.x, this.goal.z - this.z) > 0.05);
-    const bob = moving ? Math.sin(this.t * 9) * 0.02 : 0;
-    this.camera.position.set(this.x, EYE + bob, this.z);
-    this.camera.rotation.set(this.pitch, this.yaw, 0, "YXZ");
+    const speed = Math.hypot(this.x - ox, this.z - oz) / Math.max(dt, 1e-4);
+    this.frame(dt, aspect, speed);
+  }
+
+  /** The rest of a frame: camera (stride bob, a lean into side steps), what you aim at, the counter, everyone else. */
+  private frame(dt: number, aspect: number, speed: number) {
+    this.stride += speed * dt * 3.6;
+    const amp = Math.min(1, speed / 2.2);
+    const bob = Math.sin(this.stride) * 0.028 * amp;
+    const side = this.vel.vx * Math.cos(this.yaw) - this.vel.vz * Math.sin(this.yaw);
+    this.camera.position.set(this.x + Math.cos(this.stride * 0.5) * 0.012 * amp, EYE + bob, this.z);
+    this.camera.rotation.set(this.pitch, this.yaw, -side * 0.01, "YXZ");
     if (Math.abs(this.camera.aspect - aspect) > 1e-3) (this.camera.aspect = aspect), this.camera.updateProjectionMatrix();
+    // What's in the middle of the view (a few times a second): its price card floats over it.
+    this.aimIn -= dt;
+    if (this.aimIn <= 0) {
+      this.aimIn = 0.12;
+      this.camera.updateMatrixWorld();
+      const hit = this.aim();
+      const key = hit ? `${hit.kind}:${"id" in hit ? hit.id : ""}` : "";
+      if (key !== this.aimKey) {
+        this.aimKey = key;
+        this.aimed = hit;
+        this.showCard(hit?.kind === "item" ? this.spec.items.findIndex((x) => x.id === hit.id) : null);
+        this.onAim?.(hit);
+      }
+    }
+    if (this.card?.visible) this.card.material.opacity = Math.min(1, this.card.material.opacity + dt * 6);
+    // At the counter?
+    if (!this.scan) {
+      const at = atCounter(this.room, this.x, this.z);
+      if (at !== this.counterIn) (this.counterIn = at), this.onCounter?.(at);
+    }
+    // In your hands: the thing you're looking at (once you're there), and your basket — sized to the screen's shape.
+    const halfH = 0.6 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)), halfW = halfH * this.camera.aspect;
+    const fitW = Math.min(1, halfW / 0.36);
+    if (this.heldWant != null && !this.goal && !this.held) this.takeHeld(this.heldWant);
+    if (this.held) {
+      this.holder.position.set(0, halfH * 0.12, -0.6);
+      this.holder.scale.setScalar(fitW);
+      this.held.rotation.y += dt * 0.8;
+      this.held.rotation.x = Math.sin(this.t * 0.7) * 0.15;
+    }
+    if (this.hand.visible) {
+      this.hand.position.set(halfW * 0.7, -halfH * 0.42 + bob * 0.6, -0.6);
+      this.hand.scale.setScalar(0.62 * fitW);
+    }
     // The keeper looks at you.
     if (this.keeper) {
       const want = yawTo(this.keeperAt.x, this.keeperAt.z, this.x, this.z);
@@ -1067,8 +1527,64 @@ export class Interior {
       g.rotation.y = wrap(g.rotation.y + wrap(want - g.rotation.y) * Math.min(1, dt * 3));
       this.keeper.update(dt, 0, false, 3);
     }
+    this.moveShoppers(dt);
+    // The ceiling fan, the clock, the alarm.
+    if (this.fan) this.fan.rotation.y += dt * 4.5;
+    if (this.clockHands) {
+      const now = new Date(), m = now.getMinutes() + now.getSeconds() / 60, hr = (now.getHours() % 12) + m / 60;
+      this.clockHands.m.rotation.z = -(m / 60) * Math.PI * 2;
+      this.clockHands.h.rotation.z = -(hr / 12) * Math.PI * 2;
+    }
+    if (this.gateMat) {
+      this.alarmT = Math.max(0, this.alarmT - dt);
+      const on = this.alarmT > 0 && Math.sin(this.t * 18) > 0;
+      this.gateMat.emissive.set(on ? "#ff2a2a" : "#7fd6ff");
+      this.gateMat.emissiveIntensity = on ? 2.2 : 0.35;
+    }
     // The picked thing breathes a little, so it's easy to find.
     if (this.selected) this.selected.scale.setScalar(1 + 0.08 * (0.5 + 0.5 * Math.sin(this.t * 5)));
+  }
+
+  /** Other customers: walk to a shelf, look at it a while, on to the next; they wait for you to pass, and turn to stare
+   *  when the alarm goes. */
+  private moveShoppers(dt: number) {
+    for (const sh of this.shoppers) {
+      const g = sh.p.group;
+      const near = Math.hypot(this.x - sh.x, this.z - sh.z);
+      if (this.alarmT > 0) {
+        sh.yaw = wrap(sh.yaw + wrap(yawTo(sh.x, sh.z, this.x, this.z) - sh.yaw) * Math.min(1, dt * 6));
+        sh.speed = 0;
+      } else if (sh.wait > 0) {
+        sh.wait -= dt;
+        sh.speed = 0;
+        const at = this.spots[sh.to === 0 ? this.spots.length - 1 : sh.to - 1];
+        if (at && near > 1.2) sh.yaw = wrap(sh.yaw + wrap(at.yaw - sh.yaw) * Math.min(1, dt * 3));
+      } else {
+        const to = this.spots[sh.to];
+        const dx = to.x - sh.x, dz = to.z - sh.z, dist = Math.hypot(dx, dz);
+        // Make way: stop while you're right in front of them.
+        const ahead = (this.x - sh.x) * dx + (this.z - sh.z) * dz > 0;
+        if (near < 0.9 && ahead) sh.speed = 0;
+        else if (dist < 0.12) {
+          sh.wait = 2.5 + ((hashText(`${sh.x}${this.t}`) % 50) / 10);
+          sh.to = (sh.to + 1 + (hashText(`${sh.z}`) % Math.max(1, this.spots.length - 1))) % this.spots.length;
+          sh.speed = 0;
+        } else {
+          const st = Math.min(dist, SHOPPER_SPEED * dt);
+          const p = walk(this.room, sh.x, sh.z, sh.x + (dx / dist) * st, sh.z + (dz / dist) * st);
+          const moved = Math.hypot(p.x - sh.x, p.z - sh.z);
+          sh.stuck = moved < st * 0.3 ? sh.stuck + dt : 0;
+          if (sh.stuck > 0.8) (sh.to = (sh.to + 1) % this.spots.length), (sh.stuck = 0);
+          sh.x = p.x;
+          sh.z = p.z;
+          sh.speed = moved / Math.max(dt, 1e-4);
+          sh.yaw = wrap(sh.yaw + wrap(yawTo(0, 0, dx, dz) - sh.yaw) * Math.min(1, dt * 6));
+        }
+      }
+      g.position.set(sh.x, 0, sh.z);
+      g.rotation.y = sh.yaw;
+      sh.p.update(dt, sh.speed, false, near);
+    }
   }
 
   /** Where the keeper's voice comes from (their head). */
@@ -1082,6 +1598,7 @@ export class Interior {
     removeEventListener("keyup", this.onKey);
     removeEventListener("blur", this.onBlur);
     this.keeper?.dispose();
+    for (const p of this.shoppers) p.p.dispose();
     this.kit.dispose();
     if (this.scan) disposeModel(this.scan);
     for (const m of this.mats.values()) (m.map && m.map.dispose(), m.dispose());

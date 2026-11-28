@@ -8,6 +8,10 @@
 // shopTalk.ts) and are spoken. Paying: a real store's order is finished on its own site (Snappfood) — the game takes no
 // money; a player's shop (id "sh:…") sells for coins right here (held until pickup, /api/shops/orders), and its toman
 // things are paid to the seller directly (call, or their payment page). Without 3D (no WebGL) it's the list alone.
+// Playing in the room (lib/shopPlay.ts): a stick (phones) or WASD + Shift to walk and run; look at a thing and its price
+// card floats over it; tap it (or E) to hold it up, "Take" puts it in the basket on your arm; pay at the counter (the
+// keeper rings it up; coins for a player's shop); walk out with things unpaid and the keeper calls you back once —
+// go anyway and the door alarm goes off: a wanted star (`onSteal`).
 // Styles: app/drive-talk.css (.shop…).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtNum, getLocale, msg, t, dot } from "@/lib/i18n";
@@ -15,6 +19,7 @@ import { snappfoodMenuUrl, weekFromOsm, zoneOf, type MenuItem, type MenuSection,
 import { shopSay, type ShopAct, type ShopItem } from "@/lib/street/shopTalk";
 import { contactOf, KINDS, kindLine, type ProductKind } from "@/lib/shopKinds";
 import { roomKindForShop } from "@/lib/interior";
+import { doorCall } from "@/lib/shopPlay";
 import { storeKind } from "@/lib/storeKinds";
 import { askConfirm } from "@/components/Dialogs";
 import { OpenBadge, useLocal } from "../game/StoreInfo";
@@ -74,7 +79,39 @@ function usePlayerShop(s: StoreTarget) {
   return { id, shop, sections, error, reload: () => setTick((n) => n + 1) };
 }
 
-export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose: () => void; /** The shopkeeper says this aloud. */ say: (text: string) => void; room: RoomApi | null }) {
+/** The touch stick (bottom left, phones): x right, y forward, −1…1. */
+function Stick({ onMove }: { onMove: (x: number, y: number) => void }) {
+  const [knob, setKnob] = useState<[number, number]>([0, 0]);
+  const id = useRef<number | null>(null);
+  const R = 46;
+  const set = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    let x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+    const l = Math.hypot(x, y);
+    if (l > R) (x *= R / l), (y *= R / l);
+    setKnob([x, y]);
+    onMove(x / R, -y / R);
+  };
+  const end = () => {
+    id.current = null;
+    setKnob([0, 0]);
+    onMove(0, 0);
+  };
+  return (
+    <div
+      className="shop-stick"
+      aria-hidden
+      onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), (id.current = e.pointerId), set(e))}
+      onPointerMove={(e) => id.current === e.pointerId && set(e)}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      <i style={{ transform: `translate(${knob[0]}px, ${knob[1]}px)` }} />
+    </div>
+  );
+}
+
+export function ShopScreen({ s, onClose, say, room, onSteal }: { s: StoreTarget; onClose: () => void; /** The shopkeeper says this aloud. */ say: (text: string) => void; room: RoomApi | null; /** I ran out with things I didn't pay for (a wanted star). */ onSteal?: () => void }) {
   const { act, refresh } = useGame();
   const player = usePlayerShop(s);
   const { data, error } = useLocal<StoreData>(player.id ? null : queryOf(s));
@@ -101,6 +138,15 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
   const [in3d, setIn3d] = useState(false);
   const roomRef = useRef<Interior | null>(null);
   const lastSay = useRef(0);
+  /** In the room: what's in the middle of the view, standing at the counter, the toman basket rung up at the counter,
+   *  the keeper's call at the door (once), the alarm going. */
+  const [aim, setAim] = useState<InteriorHit>(null);
+  const [atTill, setAtTill] = useState(false);
+  const [paid, setPaid] = useState(false);
+  const [doorWarn, setDoorWarn] = useState(false);
+  const warned = useRef(false);
+  const stolen = useRef(false);
+  const unpaidRef = useRef(0);
 
   /** The shopkeeper answers (written in their bubble, spoken aloud). */
   const answer = (a: ShopAct, extra: { item?: ShopItem & { coins?: boolean }; basket?: { n: number; total: number } } = {}, asked = "") => {
@@ -122,6 +168,26 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
     const r = room?.open({ id: s.id, kind, name: storeName, color: s.color, items: all, price: (it) => money(it as Thing), scan }, () => leaveRef.current()) ?? null;
     roomRef.current = r;
     setIn3d(!!r);
+    if (r) {
+      r.onAim = setAim;
+      r.onCounter = setAtTill;
+      r.onDoor = () => {
+        const call = doorCall(unpaidRef.current, warned.current);
+        if (call === "out") return true;
+        if (call === "warn") {
+          warned.current = true;
+          setDoorWarn(true);
+          sfx("error");
+          const text = t("Hey! You haven't paid for those.");
+          setAsk("");
+          setLine(text);
+          say(text);
+          return false;
+        }
+        stealRef.current();
+        return false;
+      };
+    }
     answer("welcome");
     return () => {
       roomRef.current = null;
@@ -129,19 +195,43 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
     };
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Escape (or the phone's Back) closes the list, then leaves the shop.
+  // Escape (or the phone's Back) closes the list, then leaves the shop. E: the one thing to do here — take what I'm
+  // holding, pick up what I look at, pay at the counter, talk to the keeper.
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && (list && in3d ? setList(false) : leave());
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+      if (e.key === "Escape") return list && in3d ? setList(false) : leave();
+      if (!in3d || e.repeat || e.key.toLowerCase() !== "e") return;
+      const held = picked ? all.find((x) => x.id === picked) : null;
+      if (held) return take(held);
+      if (atTill && unpaid > 0) return checkout();
+      if (aim?.kind === "item") {
+        const x = all.find((y) => y.id === aim.id);
+        if (x) (pick(x.id), answer("price", { item: x }, x.title));
+      } else if (aim?.kind === "keeper") answer("recommend", {}, t("What do you recommend?"));
+    };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lines = [...basket.values()];
   const n = lines.reduce((a, x) => a + x.n, 0);
+  /** Not paid for yet: coin things until bought; toman things until rung up at the counter. */
+  const unpaid = lines.reduce((a, x) => a + (x.item.coins || !paid ? x.n : 0), 0);
+  unpaidRef.current = unpaid;
+  useEffect(() => {
+    if (!unpaid) (warned.current = false), setDoorWarn(false);
+  }, [unpaid]);
+  // The basket on my arm in the room, the shelf spots of what's in it left empty (a paper bag once paid).
+  const basketIds = [...basket.keys()].join(",");
+  useEffect(() => {
+    roomRef.current?.carry(basketIds ? basketIds.split(",") : [], !unpaid && n > 0);
+  }, [basketIds, unpaid, n, in3d]);
   const coinTotal = lines.reduce((a, x) => a + (x.item.coins ? x.n * priceOf(x.item) : 0), 0);
   const tomanTotal = lines.reduce((a, x) => a + (x.item.coins ? 0 : x.n * priceOf(x.item)), 0);
   const add = (item: Thing, d: number) => {
     if (d > 0 && (item.over || item.stock === 0)) return answer("price", { item }, item.title);
+    if (d > 0) setPaid(false);
     setBasket((b) => {
       const next = new Map(b), had = next.get(item.id)?.n ?? 0, k = Math.max(0, Math.min(item.stock ?? 99, had + d));
       if (k) next.set(item.id, { item, n: k });
@@ -154,6 +244,37 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
     setPicked(id);
     roomRef.current?.highlight(id);
     if (id && walk) roomRef.current?.focus(id);
+  };
+  /** Take the thing I'm holding: into the basket on my arm. */
+  const take = (item: Thing) => {
+    add(item, 1);
+    if (!item.over && item.stock !== 0) pick(null);
+  };
+  /** At the counter: the keeper rings it up — coins paid here (a player's shop), toman things bagged (paid in the
+   *  game's story; a real order is finished on the store's own site). */
+  const checkout = () => {
+    if (!n) return answer("checkout", { basket: { n: 0, total: 0 } }, t("How much is it all?"));
+    if (tomanTotal > 0) {
+      answer("checkout", { basket: { n: lines.reduce((a, x) => a + (x.item.coins ? 0 : x.n), 0), total: tomanTotal } }, t("How much is it all?"));
+      setPaid(true);
+      sfx("coin");
+    }
+    if (coinTotal > 0) pay();
+  };
+  /** Running out without paying: the alarm, the keeper shouts and calls the police (a star), out you go. */
+  const stealRef = useRef<() => void>(() => {});
+  stealRef.current = () => {
+    if (stolen.current) return;
+    stolen.current = true;
+    setDoorWarn(false);
+    roomRef.current?.alarm();
+    sfx("alarm");
+    const text = t("Thief! Stop! I'm calling the police!");
+    setAsk("");
+    setLine(text);
+    say(text);
+    onSteal?.();
+    setTimeout(onClose, 900);
   };
   function leave() {
     say(t(shopSay("bye", { store: storeName, sections, week, at: new Date(), num: fmtNum }).key));
@@ -219,6 +340,7 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
   const cover = data?.menu?.cover || data?.about.photo || deals[0]?.photos[0];
   const shelf = sections[Math.min(tab, Math.max(0, sections.length - 1))];
   const fa = getLocale() === "fa";
+  const touch = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
   const it = picked ? all.find((x) => x.id === picked) ?? null : null;
   const showList = list || !in3d;
 
@@ -250,8 +372,32 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
       </section>
 
       {in3d && !showList && (
+        <div className={`shop-aim${aim ? " on" : ""}`} aria-hidden>
+          <i />
+          {!it && aim?.kind === "item" && <small>{t("Tap it or press E to pick it up")}</small>}
+          {!it && aim?.kind === "keeper" && <small>{t("Tap the keeper or press E to talk")}</small>}
+        </div>
+      )}
+
+      {in3d && !showList && (
         <div className="shop-bottom">
-          {it ? (
+          {in3d && <Stick onMove={(x, y) => roomRef.current?.stick(x, y)} />}
+          {doorWarn && !it ? (
+            <div className="shop-pick shop-warn" role="alert">
+              <span className="shop-ph" aria-hidden>🚨</span>
+              <span className="grow">
+                <b>{t("{n} things not paid for", { n: fmtNum(unpaid) })}</b>
+                <small>{t("Walk out anyway and the alarm goes off — a wanted star.")}</small>
+                <span className="shop-warn-btns">
+                  <button type="button" className="btn small yellow" onClick={() => (setDoorWarn(false), roomRef.current?.walkToCounter())}>🧾 {t("Pay at the counter")}</button>
+                  <button type="button" className="btn small ghost" onClick={() => (setBasket(new Map()), setDoorWarn(false))}>↩️ {t("Put it all back")}</button>
+                  <button type="button" className="btn small red" onClick={() => stealRef.current()}>🏃 {t("Run for it")}</button>
+                </span>
+              </span>
+            </div>
+          ) : atTill && unpaid > 0 && !it ? (
+            <button type="button" className="btn yellow shop-pay" onClick={checkout}>💳 {t("Pay at the counter")} · {[coinTotal ? `${fmtNum(coinTotal)} 🪙` : "", tomanTotal && !paid ? t("{n} toman", { n: fmtNum(tomanTotal) }) : ""].filter(Boolean).join(dot())}</button>
+          ) : it ? (
             <div className="shop-pick">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {it.photo ? <img src={it.photo} alt="" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.visibility = "hidden")} /> : <span className="shop-ph" aria-hidden>{s.emoji}</span>}
@@ -264,8 +410,8 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
                   {it.over ? <em>{t("That's already over")}</em> : it.stock === 0 ? <em>{t("Sold out")}</em> : null}
                 </span>
               </span>
-              <button type="button" className="btn small yellow" disabled={it.over || it.stock === 0} onClick={() => add(it, 1)}>＋ {t("Add")}</button>
-              <button type="button" className="shop-x" aria-label={t("Close")} onClick={() => pick(null)}>×</button>
+              <button type="button" className="btn small yellow" disabled={it.over || it.stock === 0} onClick={() => take(it)}>🧺 {t("Take")}</button>
+              <button type="button" className="shop-x" aria-label={t("Put it back")} onClick={() => pick(null)}>×</button>
             </div>
           ) : (
             <div className="shop-asks" role="group" aria-label={t("Ask the shopkeeper")}>
@@ -276,7 +422,7 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
               ))}
             </div>
           )}
-          <p className="shop-hint small">{t("Drag to look · tap the floor to walk · tap a thing to see it")}</p>
+          <p className="shop-hint small">{touch ? t("Drag to look · stick to walk · tap a thing to take it") : t("Drag to look · WASD to walk, Shift runs · E takes")}</p>
         </div>
       )}
 
@@ -342,8 +488,10 @@ export function ShopScreen({ s, onClose, say, room }: { s: StoreTarget; onClose:
           <b>{n ? [coinTotal ? `${fmtNum(coinTotal)} 🪙` : "", tomanTotal ? t("{n} toman", { n: fmtNum(tomanTotal) }) : ""].filter(Boolean).join(dot()) : t("Your basket is empty")}</b>
           {n > 0 && <small>{t("{n} things", { n: fmtNum(n) })}</small>}
         </div>
-        {n > 0 && !coinTotal && <button type="button" className="btn small ghost" onClick={() => answer("checkout", { basket: { n, total: tomanTotal } }, t("How much is it all?"))}>{t("At the counter")}</button>}
-        {coinTotal > 0 && <button type="button" className="btn small yellow" onClick={pay}>{t("Pay {n} 🪙", { n: fmtNum(coinTotal) })}</button>}
+        {n > 0 && in3d && unpaid > 0 && !atTill && <button type="button" className="btn small ghost" onClick={() => roomRef.current?.walkToCounter()}>🧾 {t("To the counter")}</button>}
+        {n > 0 && in3d && !unpaid && <span className="shop-paid">🛍️ {t("Paid")}</span>}
+        {n > 0 && !in3d && !coinTotal && <button type="button" className="btn small ghost" onClick={() => answer("checkout", { basket: { n, total: tomanTotal } }, t("How much is it all?"))}>{t("At the counter")}</button>}
+        {coinTotal > 0 && !in3d && <button type="button" className="btn small yellow" onClick={pay}>{t("Pay {n} 🪙", { n: fmtNum(coinTotal) })}</button>}
         {contact?.phone && <a className="btn small ghost" href={`tel:${contact.phone}`}>📞 {t("Call")}</a>}
         {contact?.payLink && <a className="btn small yellow" href={contact.payLink} target="_blank" rel="noopener noreferrer nofollow">💳 {t("Pay the seller")}</a>}
         {site && (

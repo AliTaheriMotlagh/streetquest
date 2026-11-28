@@ -398,6 +398,12 @@ export class StreetLife {
     this.publish(true);
   }
 
+  /** I ran out of a store with things I didn't pay for (ShopScreen): the keeper calls the police from its door. */
+  shoplift(x: number, z: number) {
+    this.crime("shoplift", x, z, true);
+    this.publish(true);
+  }
+
   /** A scenario's recorded line (lib/street/barks.ts) by its id, said by the voice it was made for; nothing if it has no clip. */
   bark(id: string, where: () => { x: number; y: number; z: number } | null) {
     const b = barkById(id), me = this.me;

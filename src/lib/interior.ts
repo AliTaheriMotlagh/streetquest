@@ -32,7 +32,7 @@ export type Shape = "loaf" | "cake" | "fruit" | "box" | "bottle" | "can" | "plat
 
 export type Fixture = { type: FixtureType; x: number; z: number; w: number; d: number; h: number; rot: number; /** Walls and furniture block; chairs, the board and the oven don't. */ solid: boolean };
 /** A spot on a fixture where one thing stands: `item` is the index into the store's list, −1 = plain stock. */
-export type Slot = { x: number; y: number; z: number; rot: number; shape: Shape; item: number; color: string; /** Its price tag is drawn (a listed item). */ tag: boolean; /** What it stands on (a shirt on a rail hangs). */ fix: FixtureType; /** How far in front of it the fixture's front edge is (m): where its shelf label goes. */ edge: number };
+export type Slot = { x: number; y: number; z: number; rot: number; shape: Shape; item: number; color: string; /** Its price tag is drawn (a listed item). */ tag: boolean; /** What it stands on (a shirt on a rail hangs). */ fix: FixtureType; /** How far in front of it the fixture's front edge is (m): where its shelf label goes. */ edge: number; /** Index of its fixture in `Room.fixtures`. */ f: number };
 
 export type Room = {
   kind: StoreKind;
@@ -294,13 +294,14 @@ export function layoutRoom(kind: StoreKind, items: RoomItem[], seed = 1): Room {
   const { fx, counter } = furnish(kind, W, D, H, r);
 
   // Every spot, fridges' first (for the drinks), then by fixture.
-  type Spot = { x: number; y: number; z: number; rot: number; fix: FixtureType; edge: number };
+  type Spot = { x: number; y: number; z: number; rot: number; fix: FixtureType; edge: number; f: number };
   const spots: Spot[] = [];
-  for (const f of fx)
+  fx.forEach((f, fi) => {
     for (const s of spotsOn(f)) {
       const p = toRoom(f, s.x, s.z);
-      spots.push({ x: p.x, y: s.y, z: p.z, rot: f.rot + s.face, fix: f.type, edge: Math.max(0.05, f.d / 2 - (s.face ? -s.z : s.z)) });
+      spots.push({ x: p.x, y: s.y, z: p.z, rot: f.rot + s.face, fix: f.type, edge: Math.max(0.05, f.d / 2 - (s.face ? -s.z : s.z)), f: fi });
     }
+  });
   const free = spots.map(() => true);
   const slots: Slot[] = [];
   const colorOf = (i: number) => scene.colors[i % scene.colors.length];
@@ -309,15 +310,28 @@ export function layoutRoom(kind: StoreKind, items: RoomItem[], seed = 1): Room {
     for (let i = 0; i < spots.length; i++) if (free[i] && want(spots[i])) return (free[i] = false), i;
     return -1;
   };
+  // The store's things are spread over every fixture (so each aisle shows real products, not plain stock), eye level
+  // first: the spot on the fixture with the fewest so far, the one nearest eye height (1.3 m) among those.
+  const onFix = fx.map(() => 0);
+  const spread = (want: (s: Spot) => boolean): number => {
+    let best = -1, bs = Infinity;
+    for (let i = 0; i < spots.length; i++) {
+      if (!free[i] || !want(spots[i])) continue;
+      const sc = onFix[spots[i].f] * 10 + Math.abs(spots[i].y - 1.3);
+      if (sc < bs) (bs = sc), (best = i);
+    }
+    if (best >= 0) (free[best] = false), onFix[spots[best].f]++;
+    return best;
+  };
   items.forEach((it, i) => {
     const drink = isDrink(it);
     // Drinks into the fridge; the rest anywhere but the fridge (else into it, when nothing else is left).
-    let k = drink ? take((s) => s.fix === "fridge") : take((s) => s.fix !== "fridge" && s.fix !== "counter");
+    let k = drink ? take((s) => s.fix === "fridge") : spread((s) => s.fix !== "fridge" && s.fix !== "counter");
     if (k < 0) k = take((s) => s.fix !== "counter");
     if (k < 0) return;
     const s = spots[k];
     const shape = s.fix === "fridge" && !drink ? "box" : shapeOf(kind, it);
-    slots.push({ x: s.x, y: s.y, z: s.z, rot: s.rot, shape, item: i, color: colorOf(hashText(it.title)), tag: true, fix: s.fix, edge: s.edge });
+    slots.push({ x: s.x, y: s.y, z: s.z, rot: s.rot, shape, item: i, color: colorOf(hashText(it.title)), tag: true, fix: s.fix, edge: s.edge, f: s.f });
     placed++;
   });
   spots.forEach((s, i) => {
@@ -325,7 +339,7 @@ export function layoutRoom(kind: StoreKind, items: RoomItem[], seed = 1): Room {
     // Not every spot is stocked: a real shelf has gaps.
     if (r() < 0.12) return;
     const shape = FILL[s.fix] ?? GOODS[kind];
-    slots.push({ x: s.x, y: s.y, z: s.z, rot: s.rot, shape, item: -1, color: colorOf(Math.floor(r() * 97)), tag: false, fix: s.fix, edge: s.edge });
+    slots.push({ x: s.x, y: s.y, z: s.z, rot: s.rot, shape, item: -1, color: colorOf(Math.floor(r() * 97)), tag: false, fix: s.fix, edge: s.edge, f: s.f });
   });
 
   return {
