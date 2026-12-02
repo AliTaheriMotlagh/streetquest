@@ -112,14 +112,14 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
 | Process | Clickable mockup first → user approves → build in phases. |
 
 Mockup (8 screens, Persian, clickable): https://claude.ai/artifact/XqH3hQoc5i3goQ3cg5rCR1 — user OK'd it 2026-12-02 ("do it all better, SEO and marketing").
-Build (2026-12-03, branch `redesign/simple`, **not committed**; npm test clean, 360×740 fa screenshots of landing, Search, Me, ＋ Post, Map, dark Search):
+Build (2026-12-03, branch `redesign/simple`, pushed, not merged to main; npm test clean, 360×740 fa screenshots of landing, Search, Me, ＋ Post, Map, dark Search):
 - [x] 1. Game out of the app: wallet/coin chips, Game tab, ready tray, quests/daily reward alerts (server/alerts.ts deleted, old "ready" notices hidden), Profile + Nearby panels deleted. 3D game layer behind `S.cityGames` (off): no crime/police/stars, guns, punches, story missions, Street Arena, party coin prizes, Coin Rush.
 - [x] 2. New shell: Search · Map · ＋ · 3D · Me, Search home (lib/findHome.ts), Me (MePanel.tsx), light theme + auto dark (lib/theme.ts, app/simple.css), plain street map by default.
 - [ ] 3. Place page redesign (call · directions · go inside in 3D · save at the top). Today's StoreInfo card works but still has its old layout — do it next.
 - [x] 4. ＋ Post (PostSheet.tsx): ad / product / my store, free; pickup orders paid at the shop (ShopOrder.currency "toman"); shops free; jobs paid in toman at the handover (lib/jobPay.ts).
 - [~] 5. Landing + feature pages + SEO + link previews rewritten (og:fa renders public/og/fa.png). **Not done:** speed pass (measure first screen on a mid phone), new manifest screenshots (removed: they showed the game).
 Unverified / to do next:
-- Prod needs `prisma db push` for `ShopOrder.currency`, `Delivery.currency`, `Ride.currency` (defaults "coins"; CF deploys skip schema sync).
+- Prod DB: `ShopOrder.currency`, `Delivery.currency`, `Ride.currency` added on the Arvan box 2026-12-03 (db push, additive, default "coins"). The redesign code itself is NOT on prod: it deploys when `redesign/simple` is merged into main.
 - e2e specs that click the old Game tab / Play panel / coin orders (`e2e/`) were not run; expect failures to fix.
 - Old game announcements in Admin (e.g. "Launch week: double chest loot!") still show on the landing page: remove them in Admin.
 - Dark map pins on the light map look heavy; consider light pin styles (map-pins.css).
