@@ -192,8 +192,6 @@ const simple: Record<string, string> = {
   "See it in 3D": "سه‌بعدی ببین",
   "Ads": "آگهی‌ها",
   "Results": "نتیجه‌ها",
-  "Game layer in the 3D city": "لایهٔ بازی توی شهر سه‌بعدی",
-  "Guns and fist fights, the police and wanted stars, and Street Arena matches. Off: the 3D city is for looking around, driving, walking and going into stores.": "اسلحه و دعوا، پلیس و ستاره‌های تحت تعقیب، و مسابقه‌های استریت آرنا. خاموش: شهر سه‌بعدی فقط برای گشتن، رانندگی، قدم زدن و رفتن توی مغازه‌هاست.",
   "Find food, stores, prices and ads near you, with phone, hours and directions. Post a free ad, put your store on the map, and see your street in 3D.": "غذا، فروشگاه، قیمت و آگهی‌های اطرافت رو با تلفن، ساعت کاری و مسیر پیدا کن. آگهی رایگان بذار، مغازه‌ات رو بیار روی نقشه و خیابونت رو سه‌بعدی ببین.",
   "stores near me": "فروشگاه نزدیک من",
   "restaurants near me": "رستوران نزدیک من",
@@ -208,6 +206,14 @@ const simple: Record<string, string> = {
   "trip planner": "برنامه‌ریز سفر",
   "Dark": "تیره",
   "Your ride to {place} expired — ask again any time": "سفرت به {place} منقضی شد — هر وقت خواستی دوباره درخواست بده",
+  "Get your real store verified": "مغازهٔ واقعی‌ات رو تأیید کن",
+  "Show that the store is yours and it gets a verified badge on the map, in search and in the 3D city, with its real name, sign, phone and hours.": "نشون بده مغازه مال خودته تا روی نقشه، توی جستجو و توی شهر سه‌بعدی نشان تأییدشده بگیره، با اسم، تابلو، تلفن و ساعت کاری واقعی‌اش.",
+  "Claim it from inside the store. People see your name, sign, hours and phone on the map, in search and in the 3D city.": "از داخل مغازه ثبتش کن. مردم اسم، تابلو، ساعت کاری و تلفنت رو روی نقشه، توی جستجو و توی شهر سه‌بعدی می‌بینن.",
+  "Customers show a code at your till; you type it in. That's a sale we brought you.": "مشتری دم صندوق یه کد نشون می‌ده و تو واردش می‌کنی. این فروشیه که ما برات آوردیم.",
+  "Game layer": "لایهٔ بازی",
+  "Guns and fist fights, the police and wanted stars, Street Arena matches in the 3D city, and store missions that pay coins. Off: the 3D city is for looking around, driving, walking and going into stores.": "اسلحه و دعوا، پلیس و ستاره‌های تحت تعقیب، مسابقه‌های استریت آرنا توی شهر سه‌بعدی، و مأموریت‌های مغازه که سکه می‌دن. خاموش: شهر سه‌بعدی فقط برای گشتن، رانندگی، قدم زدن و رفتن توی مغازه‌هاست.",
+  "Saved places": "جاهای ذخیره‌شده",
+  "Nothing saved yet. Tap ★ Save on any place to keep it here.": "هنوز چیزی ذخیره نکردی. روی هر جایی ★ ذخیره رو بزن تا اینجا بمونه.",
 };
 
 export default simple;

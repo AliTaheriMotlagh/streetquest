@@ -14,6 +14,9 @@ import { api } from "./client";
 import type { MarketStart } from "./Market";
 import { AppSettings, GraphicsSettings, SoundSettings } from "./Panels";
 import { applyTheme, readTheme } from "./theme";
+import { useSaved } from "./saved";
+import { Directions } from "./NavigateWith";
+import { distanceM, formatDistance } from "@/lib/geo";
 import { Sheet, useGame, type PanelId } from "./ui";
 
 const AVATARS = ["🙂", "😎", "🧑", "👩", "👨", "🧕", "👵", "👴", "🦊", "🐱", "🐼", "🌟"];
@@ -31,11 +34,13 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
   inbox: number;
 }) {
   const { me } = useGame();
-  const [sub, setSub] = useState<"home" | "settings" | "profile">("home");
-  const title = sub === "settings" ? t("Settings") : sub === "profile" ? t("Your name & picture") : t("Me");
+  const [sub, setSub] = useState<"home" | "settings" | "profile" | "saved">("home");
+  const saved = useSaved();
+  const title = sub === "settings" ? t("Settings") : sub === "profile" ? t("Your name & picture") : sub === "saved" ? t("Saved places") : t("Me");
   const back = sub === "home" ? undefined : () => setSub("home");
 
   const rows: Row[] = [
+    { key: "saved", icon: "bookmark", label: t("Saved places"), badge: 0, note: saved.list.length ? fmtNum(saved.list.length) : undefined, go: () => setSub("saved") },
     { key: "posts", icon: "megaphone", label: t("My ads & products"), go: () => onMarket("mine") },
     { key: "orders", icon: "bag", label: t("My orders"), go: () => onMarket("orders") },
     { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends, go: () => onOpen("social") },
@@ -84,6 +89,7 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
           {me.role === "ADMIN" && <a className="btn ghost small block" href="/admin">{t("Admin panel")}</a>}
         </div>
       )}
+      {sub === "saved" && <Saved list={saved.list} toggle={saved.toggle} />}
       {sub === "settings" && <Settings />}
       {sub === "profile" && <Profile />}
     </Sheet>
@@ -102,6 +108,26 @@ function RowList({ rows }: { rows: Row[] }) {
             {!!r.badge && <span className="badge">{fmtNum(r.badge)}</span>}
             <Icon name="left" size={18} className="me-chev" />
           </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Places saved from their cards (★ Save): directions to each, or take it off the list. */
+function Saved({ list, toggle }: ReturnType<typeof useSaved>) {
+  const { pos } = useGame();
+  if (!list.length) return <p className="muted me-empty">{t("Nothing saved yet. Tap ★ Save on any place to keep it here.")}</p>;
+  return (
+    <ul className="me-rows">
+      {list.map((s) => (
+        <li key={s.key} className="me-saved">
+          <span className="me-row-t">
+            <b dir="auto">{s.name}</b>
+            {pos && <span className="small muted">{formatDistance(distanceM(pos, s))}</span>}
+          </span>
+          <Directions to={s} name={s.name} className="btn small cyan" />
+          <button type="button" className="close" onClick={() => toggle(s)} aria-label={t("Remove")}>✕</button>
         </li>
       ))}
     </ul>

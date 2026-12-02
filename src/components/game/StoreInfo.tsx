@@ -29,6 +29,8 @@ import { Directions } from "./Play";
 import { MoveIcon, Sheet, useGame } from "./ui";
 import { pushBack } from "./backStack";
 import { Icon } from "../drive/icons";
+import { isSaved, placeKey } from "@/lib/saved";
+import { useSaved } from "./saved";
 import { SiktirBar } from "./Siktir";
 
 /**
@@ -763,7 +765,18 @@ export function StoreHead({ logo, emoji, name, sub, rating, reviews, week, at }:
   );
 }
 
-/** Get there: walk/teleport in test mode, the in-app route and maps apps, or drive the 3D city. */
+/** ★ Save a place for later (Me → Saved places; components/game/saved.ts). */
+export function SaveButton({ to, name }: { to: LatLng; name: string }) {
+  const { list, toggle } = useSaved();
+  const on = isSaved(list, placeKey(name, to));
+  return (
+    <Button className={`btn small ghost save-btn ${on ? "on" : ""}`} aria-pressed={on} onClick={() => toggle({ name, lat: to.lat, lng: to.lng })}>
+      <Icon name="bookmark" size={17} /> {on ? t("Saved") : t("Save")}
+    </Button>
+  );
+}
+
+/** Get there: walk/teleport in test mode, the in-app route and maps apps, see it in the 3D city, and save it. */
 export function GoButtons({ to, name, dist }: { to: LatLng; name: string; dist: number }) {
   const { teleport, drive } = useGame();
   return (
@@ -778,9 +791,10 @@ export function GoButtons({ to, name, dist }: { to: LatLng; name: string; dist: 
       {dist > 60 && <Directions to={to} name={name} className="btn small cyan" />}
       {drive && (
         <Button className="btn small cyan" onClick={() => drive(to)}>
-          🚗 {t("Drive there")}
+          <Icon name="cube" size={17} /> {t("See it in 3D")}
         </Button>
       )}
+      <SaveButton to={to} name={name} />
     </>
   );
 }

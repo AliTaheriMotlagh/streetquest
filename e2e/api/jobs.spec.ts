@@ -1,4 +1,4 @@
-// Jobs between players: ride hailing (fare escrow, PIN at pickup, both at the drop-off)
+// Jobs between players: ride hailing (the fare is paid in toman at the drop-off — no escrow; PIN at pickup, both at the drop-off)
 // and lotteries (buy on the spot, winner takes the whole pot, refunds when it can't run).
 import { expect, test } from "@playwright/test";
 import { adminPlayer, expectOk, fund, offset, Player, randomSpot } from "../helpers";
@@ -18,17 +18,17 @@ const rideBody = (from: { lat: number; lng: number }, to: { lat: number; lng: nu
 });
 
 test.describe("rides", () => {
-  test("full ride: escrow, PIN at pickup, both at drop-off, driver paid once", async ({ baseURL }) => {
+  test("full ride: toman paid in person, PIN at pickup, both at drop-off, finished once; no coins move", async ({ baseURL }) => {
     const [rider, driver, rival] = await Promise.all([Player.create(baseURL!), Player.create(baseURL!), Player.create(baseURL!)]);
     const from = randomSpot();
     const to = offset(from, 800, 300);
     await Promise.all([rider.goTo(from), driver.goTo(offset(from, 500)), rival.goTo(offset(from, 400))]);
     const r0 = await rider.me();
 
-    const req = (expectOk(await rider.post("/api/rides", rideBody(from, to, 30))).data as { ride: Ride }).ride;
-    expect((await rider.me()).coins).toBe(r0.coins - 30);
+    const req = (expectOk(await rider.post("/api/rides", rideBody(from, to, 60_000))).data as { ride: Ride }).ride;
+    expect((await rider.me()).coins).toBe(r0.coins); // nothing held: the rider pays the driver at the drop-off
     // One ride at a time per rider.
-    expect((await rider.post("/api/rides", rideBody(from, to, 30))).status).toBe(400);
+    expect((await rider.post("/api/rides", rideBody(from, to, 60_000))).status).toBe(400);
     // The request shows on drivers' maps, without the PIN.
     const w = await driver.get<{ rides: (Ride & { pin?: string })[] }>(`/api/world?lat=${from.lat}&lng=${from.lng}`);
     const seen = w.data.rides.find((x) => x.id === req.id);
@@ -65,29 +65,30 @@ test.describe("rides", () => {
     const before = (await winner.me()).coins;
     const [c1, c2] = await Promise.all([winner.post(`/api/rides/${req.id}`, { action: "complete" }), rider.post(`/api/rides/${req.id}`, { action: "arrive" })]);
     expect([c1.status, c2.status].filter((s) => s === 200)).toHaveLength(1);
-    expect((await winner.me()).coins).toBe(before + 30);
+    expect(String([c1, c2].find((c) => c.status === 200)!.data.message)).toMatch(/toman/);
+    expect((await winner.me()).coins).toBe(before);
     expect((await rider.get<MyRides>("/api/rides")).data.riding).toBeNull();
-    // Escrow went to the driver, not back to the rider.
-    expect((await rider.me()).coins).toBe(r0.coins - 30);
+    expect((await rider.me()).coins).toBe(r0.coins);
     await Promise.all([rider.dispose(), driver.dispose(), rival.dispose()]);
   });
 
-  test("cancelling refunds the rider; a driver dropping puts the ride back in the queue", async ({ baseURL }) => {
+  test("fare limits; cancelling costs nothing; a driver dropping puts the ride back in the queue", async ({ baseURL }) => {
     const [rider, driver] = await Promise.all([Player.create(baseURL!), Player.create(baseURL!)]);
     const from = randomSpot();
     await Promise.all([rider.goTo(from), driver.goTo(from)]);
     const start = (await rider.me()).coins;
-    expect((await rider.post("/api/rides", rideBody(from, offset(from, 500), start + 1))).status).toBe(400); // can't afford
-    const tooShort = await rider.post("/api/rides", rideBody(from, offset(from, 10), 20));
+    expect((await rider.post("/api/rides", rideBody(from, offset(from, 500), 5_000))).status).toBe(400); // under the minimum fare
+    expect((await rider.post("/api/rides", rideBody(from, offset(from, 500), 20_000_000))).status).toBe(400); // over the maximum
+    const tooShort = await rider.post("/api/rides", rideBody(from, offset(from, 10), 50_000));
     expect(tooShort.status).toBe(400);
     expect(tooShort.data.error).toMatch(/at least/);
     expect((await rider.me()).coins).toBe(start);
-    const ride = (expectOk(await rider.post("/api/rides", rideBody(from, offset(from, 500), 20))).data as { ride: Ride }).ride;
+    const ride = (expectOk(await rider.post("/api/rides", rideBody(from, offset(from, 500), 50_000))).data as { ride: Ride }).ride;
     expectOk(await driver.post(`/api/rides/${ride.id}`, { action: "accept" }));
     expectOk(await driver.post(`/api/rides/${ride.id}`, { action: "cancel" }));
     const again = await driver.get<{ rides: Ride[] }>(`/api/world?lat=${from.lat}&lng=${from.lng}`);
     expect(again.data.rides.find((x) => x.id === ride.id)?.status).toBe("REQUESTED");
-    // Double-tapped cancel refunds once.
+    // Double-tapped cancel: one wins; nothing was held, so nothing comes back.
     const res = await Promise.all([rider.post(`/api/rides/${ride.id}`, { action: "cancel" }), rider.post(`/api/rides/${ride.id}`, { action: "cancel" })]);
     expect(res.filter((r) => r.status === 200)).toHaveLength(1);
     expect((await rider.me()).coins).toBe(start);

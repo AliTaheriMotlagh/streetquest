@@ -21,7 +21,7 @@ await user("Lola", "PLAYER", 300, "🐯");
 await prisma.friendship.upsert({ where: { requesterId_addresseeId: { requesterId: vee.id, addresseeId: kai.id } }, update: {}, create: { requesterId: vee.id, addresseeId: kai.id, status: "ACCEPTED" } });
 
 if (!(await prisma.announcement.count()))
-  await prisma.announcement.create({ data: { title: "Launch week: double chest loot!", body: "Crack chests this week for bonus rewards.", ctaLabel: "Play", ctaUrl: "/play" } });
+  await prisma.announcement.create({ data: { title: "Post a free ad", body: "Sell something or list your store: tap ＋ Post. Free, and people nearby see it.", ctaLabel: "Post", ctaUrl: "/play" } });
 
 const start = new Date(Date.now() + 2 * 3600_000);
 await prisma.event.upsert({

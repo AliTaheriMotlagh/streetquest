@@ -54,12 +54,44 @@ test.describe("player shops", () => {
     expect(seen.phone).toBe("09121234567");
     expect(seen.products.find((p) => p.id === ad.id)?.details.phone).toBe("09350001111");
 
-    // Toman: never bought through the game. Over: refused. Coins: bought as before.
+    // An ad is a call or a message, never an order. Over: refused. Coins (old products): bought as before.
     expect((await buyer.post("/api/shops/orders", { action: "buy", productId: ad.id, qty: 1 })).status).toBe(400);
     expect((await buyer.post("/api/shops/orders", { action: "buy", productId: past.id, qty: 1 })).status).toBe(400);
     const before = (await buyer.me()).coins;
     expectOk(await buyer.post("/api/shops/orders", { action: "buy", productId: item.id, qty: 1, price: 120 }));
     expect((await buyer.me()).coins).toBe(before - 120);
+    for (const p of [admin, seller, buyer]) await p.dispose();
+  });
+
+  test("toman pickup order: no coins move, the code hands it over, a cancel puts the stock back", async ({ baseURL }) => {
+    const { admin, seller, buyer } = await openShop(baseURL!);
+    type Order = { id: string; currency: string; code: string | null; status: string; total: number; side: string };
+    const pizza = (await live(admin, await add(seller, { title: "Margherita", kind: "food", currency: "toman", price: 250_000, stock: 3 }))).data.product;
+    const coins = { buyer: (await buyer.me()).coins, seller: (await seller.me()).coins };
+
+    // A stale price is refused; the right one is ordered, no money moves through us.
+    expect((await buyer.post("/api/shops/orders", { action: "buy", productId: pizza.id, qty: 2, price: 1 })).status).toBe(409);
+    const made = expectOk(await buyer.post<{ order: Order; message: string }>("/api/shops/orders", { action: "buy", productId: pizza.id, qty: 2, price: 250_000 })).data;
+    expect(made.order).toMatchObject({ currency: "toman", total: 500_000, status: "PENDING", side: "buyer" });
+    expect(made.order.code).toMatch(/^\d{4}$/);
+    expect((await buyer.me()).coins).toBe(coins.buyer);
+    expect((await buyer.post("/api/shops/orders", { action: "buy", productId: pizza.id, qty: 2, price: 250_000 })).status).toBe(409); // only 1 left
+
+    // The seller sees it without the code; a wrong code is refused; the right one closes it.
+    const sellerView = expectOk(await seller.get<{ orders: Order[] }>("/api/shops/mine")).data.orders.find((o) => o.id === made.order.id)!;
+    expect(sellerView.code).toBeNull();
+    const wrong = made.order.code === "0000" ? "1111" : "0000";
+    expect((await seller.post("/api/shops/orders", { action: "handover", orderId: made.order.id, code: wrong })).status).toBe(400);
+    const done = expectOk(await seller.post<{ message: string }>("/api/shops/orders", { action: "handover", orderId: made.order.id, code: made.order.code })).data;
+    expect(done.message).toMatch(/toman/);
+    expect((await seller.me()).coins).toBe(coins.seller);
+    expect((await buyer.me()).coins).toBe(coins.buyer);
+
+    // A second order cancelled by the buyer: nothing to refund, the item goes back on the shelf.
+    const next = expectOk(await buyer.post<{ order: Order }>("/api/shops/orders", { action: "buy", productId: pizza.id, qty: 1, price: 250_000 })).data.order;
+    expectOk(await buyer.post("/api/shops/orders", { action: "cancel", orderId: next.id }));
+    expectOk(await buyer.post("/api/shops/orders", { action: "buy", productId: pizza.id, qty: 1, price: 250_000 }));
+    expect((await buyer.me()).coins).toBe(coins.buyer);
     for (const p of [admin, seller, buyer]) await p.dispose();
   });
 
@@ -117,7 +149,7 @@ test.describe("a shop's public page", () => {
     expect(html).toContain('"@type":"Store"');
     expect(html).toContain('"priceCurrency":"IRR"');
     expect(html).not.toContain("</script><b>x"); // user text can't break out of the JSON-LD
-    expect(html).toMatch(new RegExp(`rel="canonical" href="[^"]*/s/${shop.id}\\?lang=en"`));
+    expect(html).toMatch(new RegExp(`rel="canonical" href="[^"]*/s/${shop.id}"`)); // English: the plain URL (lib/seo.ts)
     expect(html).toContain(`/play?shop=${shop.id}`);
     expect(await (await buyer.ctx.get("/sitemap.xml")).text()).toContain(`/s/${shop.id}`);
     expect((await buyer.ctx.get("/s/nope")).status()).toBe(404);

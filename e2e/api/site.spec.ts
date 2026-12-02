@@ -16,7 +16,8 @@ test.describe("site & SEO", () => {
     const html = await r.text();
     expect(html).toMatch(/<title>[^<]*StreetQuest[^<]*<\/title>/);
     expect(html).toContain('rel="canonical"');
-    expect(html).toContain('"@type":"VideoGame"');
+    expect(html).toContain('"@type":"WebApplication"');
+    expect(html).toContain('"@type":"SearchAction"');
     expect(html).toContain('"@type":"FAQPage"');
     expect(html).toMatch(/<meta property="og:title"/);
     expect(html).toMatch(/<meta name="twitter:card" content="summary_large_image"/);
@@ -28,7 +29,8 @@ test.describe("site & SEO", () => {
       for (const path of ["/", "/events"]) {
         const html = await (await request.get(`${path}?lang=${l}`)).text();
         expect(html).toMatch(new RegExp(`<html lang="${l}"`));
-        expect(html).toMatch(new RegExp(`rel="canonical" href="[^"]*${path === "/" ? "/" : path}\\?lang=${l}"`));
+        // English is the plain URL (lib/seo.ts); the others carry ?lang=.
+        expect(html).toMatch(new RegExp(`rel="canonical" href="[^"]*${path === "/" ? "/" : path}${l === "en" ? "" : `\\?lang=${l}`}"`));
         for (const h of ["en", "fa-IR", "tr-TR", "x-default"]) expect(html).toMatch(new RegExp(`rel="alternate" hrefLang="${h}"`));
       }
     }
@@ -54,11 +56,12 @@ test.describe("site & SEO", () => {
       expect(r.status()).toBe(200);
       const page = await r.text();
       expect(page).toMatch(/<h1[^>]*>[^<]+<\/h1>/);
-      expect(page).toMatch(new RegExp(`rel="canonical" href="[^"]*/features/3d-city\\?lang=${l}"`));
+      expect(page).toMatch(new RegExp(`rel="canonical" href="[^"]*/features/3d-city${l === "en" ? "" : `\\?lang=${l}`}"`));
     }
     expect((await request.get("/features/no-such-thing")).status()).toBe(404);
     const xml = await (await request.get("/sitemap.xml")).text();
-    expect(xml).toMatch(/\/features\/street-arena/);
+    expect(xml).toMatch(/\/features\/post-free-ad/);
+    expect(xml).not.toMatch(/\/features\/street-arena/); // the game's page redirects to /features/3d-city (next.config.ts)
   });
 
   test("IndexNow key file is served and the Bing/Yandex verification files are there", async ({ request }) => {

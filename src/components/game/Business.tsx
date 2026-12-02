@@ -2,6 +2,7 @@
 // Business center: for real stores, cafés and restaurants. Claim your place on the map
 // (from inside the store), post missions that bring players through the door, redeem
 // their coupon codes at the till, watch the numbers, and pick a plan.
+import { S } from "@/lib/settings";
 import { useCallback, useEffect, useState } from "react";
 import { fmtNum, t, toAsciiDigits, dot } from "@/lib/i18n";
 import { formatDistance } from "@/lib/geo";
@@ -83,13 +84,12 @@ function Pitch({ data, onStart, onPlans }: { data: Data; onStart: () => void; on
     <>
       <div className="biz-hero">
         <div className="biz-hero-art">🏪✨</div>
-        <h3>{t("Bring players through your door")}</h3>
-        <p className="small">{t("Thousands of people walk and drive past your store in StreetQuest. Put it on the game map with its real name, post a mission, and they come in to check in — and spend.")}</p>
+        <h3>{t("Get your real store verified")}</h3>
+        <p className="small">{t("Show that the store is yours and it gets a verified badge on the map, in search and in the 3D city, with its real name, sign, phone and hours.")}</p>
       </div>
       <div className="biz-points">
-        <div><span>📍</span><b>{t("Your real store on the map")}</b><p className="small muted">{t("Claim it from inside the store. Players see your name, sign and missions — in 2D and in the 3D city.")}</p></div>
-        <div><span>🎯</span><b>{t("Missions at your door")}</b><p className="small muted">{t("“Check in for 50 coins”, “Free cookie with any coffee”. Every check-in is a verified visit.")}</p></div>
-        <div><span>🎟️</span><b>{t("Coupons you can count")}</b><p className="small muted">{t("Players show a code at your till; you type it in. That's a sale the game brought you.")}</p></div>
+        <div><span>📍</span><b>{t("Your real store on the map")}</b><p className="small muted">{t("Claim it from inside the store. People see your name, sign, hours and phone on the map, in search and in the 3D city.")}</p></div>
+        <div><span>🎟️</span><b>{t("Coupons you can count")}</b><p className="small muted">{t("Customers show a code at your till; you type it in. That's a sale we brought you.")}</p></div>
         <div><span>📈</span><b>{t("Numbers that matter")}</b><p className="small muted">{t("Visits, redemptions, new and repeat customers — month by month.")}</p></div>
       </div>
       <Button className="btn yellow block big-btn" onClick={onStart}>🏪 {t("Claim my store — free")}</Button>
@@ -220,11 +220,12 @@ function Dashboard({ b, data, reload, onCampaign, onEdit, onLook, onPlans, onAdd
         </div>
       </div>
 
-      <div className="row">
+      {/* Missions pay players coins: only with the game layer on (settings.ts cityGames), or to manage old ones. */}
+      {(S.cityGames || b.campaigns.length > 0) && <div className="row">
         <b className="grow">🎯 {t("Missions")} <span className="muted small">({fmtNum(live.length)}/{fmtNum(plan.campaigns)})</span></b>
-        <Button className="btn yellow small" disabled={live.length >= plan.campaigns} onClick={onCampaign}>➕ {t("New mission")}</Button>
-      </div>
-      {b.campaigns.length === 0 && <p className="small muted">{t("No missions yet. Create one and it appears on the map at your store right away.")}</p>}
+        {S.cityGames && <Button className="btn yellow small" disabled={live.length >= plan.campaigns} onClick={onCampaign}>➕ {t("New mission")}</Button>}
+      </div>}
+      {S.cityGames && b.campaigns.length === 0 && <p className="small muted">{t("No missions yet. Create one and it appears on the map at your store right away.")}</p>}
       {b.campaigns.map((c) => (
         <div key={c.id} className={`card biz-campaign ${c.live ? "" : "ended"}`}>
           <div className="row">

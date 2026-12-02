@@ -183,7 +183,7 @@ test.describe("party games", () => {
     return { here, host, guest, partyId: made.data.party.id, hostId: (await host.me()).id, guestId: (await guest.me()).id };
   }
 
-  test("checkpoint race: course limits, the start grid, checkpoints in order, a podium that pays", async ({ baseURL }) => {
+  test("checkpoint race: course limits, the start grid, checkpoints in order, a podium with medals (no coins)", async ({ baseURL }) => {
     test.slow();
     const { here, host, guest, partyId, hostId, guestId } = await party(baseURL!);
     const cps = [offset(here, 150), offset(here, 300), offset(here, 450)];
@@ -223,8 +223,9 @@ test.describe("party games", () => {
     expect(final.members.find((m) => m.userId === guestId)!.place).toBe(1);
     expect(final.members.find((m) => m.userId === hostId)!.place).toBe(2);
     expect(final.members.find((m) => m.userId === guestId)!.reward).toContain("🥇");
-    expect((await guest.me()).coins).toBeGreaterThan(coinsBefore.guest);
-    expect((await host.me()).coins).toBeGreaterThan(coinsBefore.host);
+    // Medals only: coin prizes come back with the 3D city's game layer (settings cityGames, off).
+    expect((await guest.me()).coins).toBe(coinsBefore.guest);
+    expect((await host.me()).coins).toBe(coinsBefore.host);
     await Promise.all([host.dispose(), guest.dispose()]);
   });
 
@@ -267,7 +268,17 @@ test.describe("party games", () => {
 });
 
 test.describe("street jobs", () => {
-  test("a thief stopped pays once per few minutes; a getaway pays by the stars; bad claims are refused", async ({ baseURL }) => {
+  test("without the 3D city's game layer street jobs pay nothing", async ({ baseURL }) => {
+    const p = await Player.create(baseURL!);
+    const r = expectOk(await p.post<{ reward: { xp: number; coins: number } }>("/api/drive/street", { job: "thief" })).data.reward;
+    expect(r).toEqual({ xp: 0, coins: 0 });
+    await p.dispose();
+  });
+
+  test("with the game layer on: a thief stopped pays once per few minutes; a getaway pays by the stars; bad claims are refused", async ({ baseURL }) => {
+    const admin = await adminPlayer(baseURL!);
+    expectOk(await admin.post("/api/admin", { action: "saveSettings", data: { cityGames: true } }));
+    try {
     const p = await Player.create(baseURL!);
     type R = { reward: { xp: number; coins: number } };
     const one = expectOk(await p.post<R>("/api/drive/street", { job: "thief" })).data.reward;
@@ -281,6 +292,10 @@ test.describe("street jobs", () => {
     expect((await p.post("/api/drive/street", { job: "robbery" })).status).toBe(400);
     expect((await p.post("/api/drive/street", { job: "getaway", stars: 9 })).status).toBe(400);
     await p.dispose();
+    } finally {
+      expectOk(await admin.post("/api/admin", { action: "saveSettings", data: {} }));
+      await admin.dispose();
+    }
   });
 
   test("setbacks: an arrest or a knock-out takes no coins by default (Admin can set a fine)", async ({ baseURL }) => {

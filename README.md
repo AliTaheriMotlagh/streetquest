@@ -26,13 +26,18 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
   before. Old coin orders keep their old rules. Shops are free (`shopOpenCost` / `shopRenewCost` /
   `shopFeePct` 0, 365 days).
 - **Me** (`MePanel.tsx`): my store and wallet, my ads & products, my orders, friends & chat, where to meet
-  (Vasatyab), events, jobs, notifications, verify my real store, settings (language, theme, sound, 3D, app).
+  (Vasatyab), events, jobs, notifications, verify my real store, saved places, settings (language, theme,
+  sound, 3D, app).
+- **Place card** (`StoreInfo.tsx`): a row of equal buttons on top — call, directions, see it in 3D, **Save**.
+  Saved places stay on the device (`lib/saved.ts`, localStorage `sq_saved`, up to 100) and are listed in
+  Me → Saved places with directions.
 - **Jobs: deliveries & rides** pay in **toman at the handover** (`lib/jobPay.ts`; `Delivery.currency`,
   `Ride.currency`), suggested from the distance (rides 40,000 + 15,000/km, parcels 30,000 + 10,000/km, rounded
   to 5,000). Nothing is held or refunded; old coin requests keep escrow.
 - **3D** is "see it in 3D": drive, walk, go into stores. Its game layer (guns and fist fights, crime → police
   and wanted stars, story missions, Street Arena, coin prizes for party games, Coin Rush) is behind
-  **Admin → Game settings → "Game layer in the 3D city"** (`cityGames`, off). Party races and tag stay.
+  **Admin → Game settings → "Game layer"** (`cityGames`, off). Party races and tag stay. Store missions in the
+  Business panel only show with the game layer on (or when a store still has an old campaign).
 - **Theme**: light and clean by default, dark when the device is dark, or pinned in Me → Settings
   (`lib/theme.ts` sets `data-theme` before the first paint; `app/simple.css` holds the tokens and the new
   screens; overlays use `rgb(var(--ink) / a)` so they flip; the 3D city and its loading screen stay dark).

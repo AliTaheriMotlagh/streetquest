@@ -192,8 +192,6 @@ const simple: Record<string, string> = {
   "See it in 3D": "3D gör",
   "Ads": "İlanlar",
   "Results": "Sonuçlar",
-  "Game layer in the 3D city": "3D şehirde oyun katmanı",
-  "Guns and fist fights, the police and wanted stars, and Street Arena matches. Off: the 3D city is for looking around, driving, walking and going into stores.": "Silahlar ve yumruk kavgaları, polis ve aranma yıldızları ve Street Arena maçları. Kapalı: 3D şehir etrafa bakmak, sürmek, yürümek ve mağazalara girmek içindir.",
   "Find food, stores, prices and ads near you, with phone, hours and directions. Post a free ad, put your store on the map, and see your street in 3D.": "Yakınındaki yemekleri, mağazaları, fiyatları ve ilanları telefon, saat ve yol tarifiyle bul. Ücretsiz ilan ver, mağazanı haritaya koy ve sokağını 3D gör.",
   "stores near me": "yakınımdaki mağazalar",
   "restaurants near me": "yakınımdaki restoranlar",
@@ -208,6 +206,14 @@ const simple: Record<string, string> = {
   "trip planner": "gezi planlayıcı",
   "Dark": "Koyu",
   "Your ride to {place} expired — ask again any time": "{place} yolculuğunun süresi doldu — istediğin zaman yeniden iste",
+  "Get your real store verified": "Gerçek mağazanı doğrulat",
+  "Show that the store is yours and it gets a verified badge on the map, in search and in the 3D city, with its real name, sign, phone and hours.": "Mağazanın senin olduğunu göster; haritada, aramada ve 3D şehirde gerçek adı, tabelası, telefonu ve saatleriyle onaylı rozeti alsın.",
+  "Claim it from inside the store. People see your name, sign, hours and phone on the map, in search and in the 3D city.": "Mağazanın içinden sahiplen. İnsanlar adını, tabelanı, saatlerini ve telefonunu haritada, aramada ve 3D şehirde görür.",
+  "Customers show a code at your till; you type it in. That's a sale we brought you.": "Müşteriler kasada bir kod gösterir; sen girersin. Bu, sana getirdiğimiz bir satış.",
+  "Game layer": "Oyun katmanı",
+  "Guns and fist fights, the police and wanted stars, Street Arena matches in the 3D city, and store missions that pay coins. Off: the 3D city is for looking around, driving, walking and going into stores.": "Silahlar ve yumruk kavgaları, polis ve aranma yıldızları, 3D şehirde Street Arena maçları ve jeton ödeyen mağaza görevleri. Kapalı: 3D şehir etrafa bakmak, sürmek, yürümek ve mağazalara girmek içindir.",
+  "Saved places": "Kaydedilen yerler",
+  "Nothing saved yet. Tap ★ Save on any place to keep it here.": "Henüz bir şey kaydetmedin. Burada tutmak için herhangi bir yerde ★ Kaydet'e dokun.",
 };
 
 export default simple;
