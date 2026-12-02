@@ -11,6 +11,7 @@
 //    the subtitle. Nothing runs while an arena match is on.
 import * as THREE from "three";
 import type { Frame } from "@/lib/city";
+import { S } from "@/lib/settings";
 import { getLocale, t, dot } from "@/lib/i18n";
 import { barkById } from "@/lib/street/barks";
 import { resolveScenario, type Probe } from "@/lib/scenarios/anchors";
@@ -198,7 +199,8 @@ export class Scenarios {
 
   // ------------------------------------------------------------ list and givers
   async load(test?: string | null) {
-    if (this.h.sim) return;
+    // Story missions are part of the 3D city's game layer (settings.ts cityGames); a test link still loads one.
+    if (this.h.sim || (!S.cityGames && !test)) return;
     try {
       const r = await api<{ scenarios: Offered[] }>(`/api/scenarios${test ? `?test=${encodeURIComponent(test)}` : ""}`);
       this.offered = r.scenarios;

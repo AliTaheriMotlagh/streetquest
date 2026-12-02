@@ -30,6 +30,7 @@
     "assets:find": "tsx scripts/sketchfab.ts find",
     "assets:get": "tsx --env-file-if-exists=.env scripts/sketchfab.ts get",
     "typecheck": "tsc --noEmit",
+    "og:fa": "tsx scripts/og-card.ts",
     "i18n:check": "tsx scripts/i18n-check.ts",
     "test": "npm run -s test:unit && npm run -s typecheck && npm run -s i18n:check",
     "test:unit": "tsx --test tests/*.test.ts",

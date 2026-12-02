@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Fredoka, Inter } from "next/font/google";
+import { Inter } from "next/font/google";
 import { preload } from "react-dom";
 import { Analytics } from "@/components/Analytics";
 import { DialogHost } from "@/components/Dialogs";
@@ -9,6 +9,7 @@ import { Pwa } from "@/components/Pwa";
 import { dirOf, LOCALE_META, dot } from "@/lib/i18n";
 import { SITE, siteText } from "@/lib/site";
 import { ALT_NAMES, siteVerification } from "@/lib/seo";
+import { THEME_BOOT, THEME_COLOR } from "@/lib/theme";
 import { getT, pageLocale } from "@/server/i18n";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
@@ -27,14 +28,13 @@ import "./gallery.css";
 import "./drive-talk.css";
 import "./map-pins.css";
 import "./loading.css";
+import "./simple.css";
 import "./compact.css";
 
 // Self-hosted at build time: no render-blocking request to Google, no layout shift.
 const inter = Inter({ subsets: ["latin", "latin-ext"], weight: ["400", "600", "800"], display: "swap", variable: "--font-inter" });
-// Display: rounded and friendly for numbers, buttons and labels. Titles: an engraved serif for the fantasy feel.
-// One weight each, so every weight a rule asks for renders the same face.
-const fredoka = Fredoka({ subsets: ["latin", "latin-ext"], weight: "600", display: "swap", variable: "--font-fredoka" });
-const cinzel = Cinzel({ subsets: ["latin", "latin-ext"], weight: "700", display: "swap", variable: "--font-cinzel" });
+// One family for everything (the old game's rounded display and engraved title faces are gone: fewer bytes, calmer
+// pages); app/simple.css points --display and --title at it.
 
 /** Persian UI font (public/fonts, @font-face in globals.css). Only Persian pages fetch it. */
 const VAZIRMATN = ["/fonts/Vazirmatn-UI-FD-Regular.woff2", "/fonts/Vazirmatn-UI-FD-Black.woff2"];
@@ -53,7 +53,7 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: SITE.name,
     openGraph: { type: "website", siteName: SITE.name, title: `${SITE.name} — ${s.tagline}`, description: s.description, url: SITE.url, locale: LOCALE_META[locale].og, images: [ogCard] },
     twitter: { card: "summary_large_image", title: SITE.name, description: s.description, images: [ogCard.url] },
-    appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: SITE.name },
+    appleWebApp: { capable: true, statusBarStyle: "default", title: SITE.name },
     icons: { icon: [{ url: "/icons/favicon-64.png", sizes: "64x64", type: "image/png" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },
     manifest: "/manifest.webmanifest",
     robots: { index: true, follow: true },
@@ -63,7 +63,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0b0e14",
+  // Light by default, dark with the phone (lib/theme.ts); a pinned theme rewrites these (components/game/theme.ts).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
+  colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -73,7 +78,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await pageLocale();
   if (locale === "fa") for (const href of VAZIRMATN) preload(href, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   return (
-    <html lang={locale} dir={dirOf(locale)} className={`${inter.variable} ${fredoka.variable} ${cinzel.variable}`}>
+    <html lang={locale} dir={dirOf(locale)} className={inter.variable} suppressHydrationWarning>
+      <head>
+        {/* Before the first paint: a theme pinned in Me → Settings (no flash of the other one). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body>
         <I18nProvider locale={locale}>
           {children}

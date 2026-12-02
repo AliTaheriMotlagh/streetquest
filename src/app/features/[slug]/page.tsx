@@ -11,7 +11,7 @@ import { getT } from "@/server/i18n";
 import "../../landing.css";
 import "../features.css";
 
-// One part of the game, told for search engines and people who haven't played yet (lib/features.ts).
+// One part of the app, told for search engines and people who haven't tried it yet (lib/features.ts).
 export const dynamicParams = false;
 export const generateStaticParams = () => FEATURES.map((f) => ({ slug: f.slug }));
 
@@ -50,7 +50,7 @@ export default async function FeaturePage({ params }: Props) {
       description: t(f.description),
       inLanguage: locale,
       isPartOf: { "@type": "WebSite", name: SITE.name, url: B },
-      about: { "@type": "VideoGame", name: SITE.name, url: B },
+      about: { "@type": "WebApplication", name: SITE.name, url: B, applicationCategory: "LifestyleApplication", operatingSystem: "Any (web browser)" },
     },
     breadcrumbLd(B, [
       [SITE.name, `/?lang=${locale}`],
@@ -73,7 +73,7 @@ export default async function FeaturePage({ params }: Props) {
           <h1>{t(f.h1)}</h1>
           <p className="lp-lead">{t(f.intro)}</p>
           <div className="lp-cta">
-            <Link href={f.play} className="lp-btn primary">▶ {t(f.cta)}</Link>
+            <Link href={f.play} className="lp-btn primary">{t(f.cta)}</Link>
             <Link href="/" className="lp-btn ghost">{t("About StreetQuest")}</Link>
           </div>
         </section>

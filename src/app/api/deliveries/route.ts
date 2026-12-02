@@ -2,7 +2,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/server/auth";
 import { body, HttpError, route, actionRoute } from "@/server/http";
-import { spendCoins, track } from "@/server/rewards";
+import { track } from "@/server/rewards";
+import { JOB_MAX_TOMAN, JOB_MIN_TOMAN } from "@/lib/jobPay";
 import { t } from "@/lib/i18n";
 
 const pub = { select: { id: true, username: true, avatar: true } } as const;
@@ -27,7 +28,7 @@ const Schema = z.object({
   dropoffLabel: z.string().trim().min(2).max(120),
   dropoffLat: Point.lat,
   dropoffLng: Point.lng,
-  reward: z.number().int().min(10).max(100_000),
+  reward: z.number().int().min(JOB_MIN_TOMAN).max(JOB_MAX_TOMAN),
 });
 
 export const POST = actionRoute(async (req) => {
@@ -35,9 +36,9 @@ export const POST = actionRoute(async (req) => {
   const d = await body(req, Schema);
   const open = await prisma.delivery.count({ where: { senderId: u.id, status: { in: ["OPEN", "ACCEPTED", "PICKED_UP"] } } });
   if (open >= 5) throw new HttpError(400, t("You already have 5 active delivery requests"));
-  await spendCoins(u.id, d.reward); // escrow
+  // Paid in toman at the handover (lib/jobPay.ts): nothing is held.
   const delivery = await prisma.delivery.create({
-    data: { ...d, senderId: u.id, dropoffCode: String(Math.floor(1000 + Math.random() * 9000)) },
+    data: { ...d, currency: "toman", senderId: u.id, dropoffCode: String(Math.floor(1000 + Math.random() * 9000)) },
   });
   await track("delivery_created", { userId: u.id });
   return { message: t("Request posted. Give code {code} to the recipient.", { code: delivery.dropoffCode }), delivery };

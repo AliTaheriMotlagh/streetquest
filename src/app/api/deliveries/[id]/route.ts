@@ -6,6 +6,7 @@ import { requireUser } from "@/server/auth";
 import { notify } from "@/server/hub";
 import { body, HttpError, actionRoute } from "@/server/http";
 import { grant, lastKnownLocation, unlock } from "@/server/rewards";
+import { currencyOfJob } from "@/lib/jobPay";
 import { t } from "@/lib/i18n";
 
 const Schema = z.object({ action: z.enum(["accept", "pickup", "deliver", "cancel"]), code: z.string().optional() });
@@ -50,18 +51,20 @@ export const POST = actionRoute(async (req, ctx) => {
       if (d.code !== del.dropoffCode) throw new HttpError(400, t("Wrong handover code — ask the recipient"));
       await move("PICKED_UP", { status: "DELIVERED", deliveredAt: new Date() });
       const km = distanceM({ lat: del.pickupLat, lng: del.pickupLng }, { lat: del.dropoffLat, lng: del.dropoffLng }) / 1000;
-      await grant(u.id, { coins: del.reward, xp: 200 + Math.round(km * 50) }, { raw: true });
+      const cash = currencyOfJob(del.currency) === "toman";
+      await grant(u.id, cash ? { xp: 200 + Math.round(km * 50) } : { coins: del.reward, xp: 200 + Math.round(km * 50) }, { raw: true });
       await grant(del.senderId, { xp: 50 });
       const done = await prisma.delivery.count({ where: { courierId: u.id, status: "DELIVERED" } });
       await unlock(u.id, "courier_1");
       if (done >= 10) await unlock(u.id, "courier_10");
       await notify(del.senderId, () => ({ kind: "delivery", title: t("✅ Delivered!"), body: t("“{title}” was handed over by {name}", { name: u.username, title: del.title }) }));
-      return { message: t("Delivered! +{n} coins", { n: del.reward }) };
+      return { message: cash ? t("Delivered! Collect {n} toman from the sender", { n: del.reward }) : t("Delivered! +{n} coins", { n: del.reward }) };
     }
     case "cancel": {
       if (isSender && del.status === "OPEN") {
         await move("OPEN", { status: "CANCELLED" });
-        await grant(u.id, { coins: del.reward }, { raw: true }); // refund escrow
+        if (currencyOfJob(del.currency) === "toman") return { message: t("Request cancelled") };
+        await grant(u.id, { coins: del.reward }, { raw: true }); // refund the old escrow
         return { message: t("Request cancelled, coins refunded") };
       }
       if (isCourier && del.status === "ACCEPTED") {

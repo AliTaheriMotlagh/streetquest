@@ -205,8 +205,6 @@ const travel: Record<string, string> = {
   "Guests": "Misafirler",
   "Check-out {day}": "Çıkış {day}",
   "Hotels & stays in {city}": "{city} otelleri ve konaklama",
-  "Sections": "Bölümler",
-  "View": "Görünüm",
   "Trips": "Seyahat",
   "Hostels & inns": "Hostel ve pansiyon",
   "Pool": "Havuz",

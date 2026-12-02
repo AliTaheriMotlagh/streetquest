@@ -7,8 +7,9 @@ import { body, route } from "@/server/http";
 export const GET = route(async () => {
   const u = await requireUser();
   const [items, unread] = await Promise.all([
-    prisma.notification.findMany({ where: { userId: u.id, hiddenAt: null }, orderBy: { createdAt: "desc" }, take: 60, select: { id: true, kind: true, tag: true, title: true, body: true, link: true, readAt: true, createdAt: true } }),
-    prisma.notification.count({ where: { userId: u.id, readAt: null, hiddenAt: null } }),
+    // (Not the old game's "it's ready" alerts — daily drop, empire dividend — still in some inboxes.)
+    prisma.notification.findMany({ where: { userId: u.id, hiddenAt: null, NOT: { tag: "ready" } }, orderBy: { createdAt: "desc" }, take: 60, select: { id: true, kind: true, tag: true, title: true, body: true, link: true, readAt: true, createdAt: true } }),
+    prisma.notification.count({ where: { userId: u.id, readAt: null, hiddenAt: null, NOT: { tag: "ready" } } }),
   ]);
   return { items, unread };
 });

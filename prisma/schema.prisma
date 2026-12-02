@@ -333,7 +333,8 @@ model Delivery {
   dropoffLabel String
   dropoffLat   Float
   dropoffLng   Float
-  reward       Int // coins held in escrow from the sender
+  reward       Int // toman, paid to the courier at the handover (lib/jobPay.ts); "coins" = old escrow
+  currency     String   @default("coins")
   dropoffCode  String // sender gives this to the recipient; courier enters it on handover
   status       String    @default("OPEN") // OPEN | ACCEPTED | PICKED_UP | DELIVERED | CANCELLED
   createdAt    DateTime  @default(now())
@@ -359,7 +360,8 @@ model Ride {
   dropoffLng   Float
   seats        Int       @default(1)
   note         String    @default("")
-  fare         Int // coins held in escrow from the rider
+  fare         Int // toman, paid to the driver at the drop-off (lib/jobPay.ts); "coins" = old escrow
+  currency     String   @default("coins")
   pin          String // rider tells the driver at pickup; proves they actually met
   status       String    @default("REQUESTED") // REQUESTED | ACCEPTED | ONBOARD | DONE | CANCELLED
   createdAt    DateTime  @default(now())
@@ -1214,8 +1216,9 @@ model ShopOrder {
   photoId     String?
   qty         Int
   unitPrice   Int // what the buyer paid per item (after discount)
-  total       Int // held in escrow until handover
+  total       Int // coins: held in escrow until handover; toman: what the buyer pays at pickup
   fee         Int       @default(0) // market fee, taken from the seller's payout
+  currency    String    @default("coins") // "toman": ordered for pickup, paid to the seller there (nothing held)
   code        String // the buyer shows it at pickup; the seller enters it
   note        String    @default("")
   status      String    @default("PENDING") // PENDING | DONE | CANCELLED

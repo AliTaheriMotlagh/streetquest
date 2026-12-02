@@ -81,7 +81,6 @@ const empire: Record<string, string> = {
   "Spend {n} walked steps for {m} minutes of income": "{n} adımını harca, {m} dakikalık geliri hemen al",
   "Rush": "Turbo",
   "{n} / {goal}": "{n} / {goal}",
-  "{n} of {goal} steps today — they power your Empire": "Bugün {goal} adımın {n} tanesi — İmparatorluğunun yakıtı",
 
   // ---- quests, goals, achievements, help
   "Ten Thousand Steps": "On Bin Adım",
@@ -95,8 +94,6 @@ const empire: Record<string, string> = {
   "Step Master": "Adım Ustası",
   "Steps walked": "Yürünen adımlar",
   "Empire ranks reached": "Ulaşılan imparatorluk rütbeleri",
-  "Idle street empire": "Sokak imparatorluğu (idle)",
-  "Build a business empire that earns while you're away — and every step you walk makes it grow faster.": "Sen yokken de kazanan bir iş imparatorluğu kur — yürüdüğün her adım onu daha hızlı büyütür.",
   "Your Street Empire idle game, story missions, GPS games and weekly goals with big rewards.": "Sokak İmparatorluğu idle oyunun, hikâye görevleri, GPS oyunları ve büyük ödüllü haftalık hedeflerin.",
   "Empire: an idle tycoon. Buy businesses, tap them to earn, hire managers so they earn on their own — even while you're away.": "İmparatorluk: boşta çalışan bir patron oyunu. İşletme al, kazanmak için dokun, müdür tut ki kendi kendine kazansınlar — sen yokken bile.",
   "Real-world GPS games around wherever you are. You've walked {d} so far.": "Bulunduğun her yerde gerçek dünyada GPS oyunları. Şimdiye kadar {d} yürüdün.",

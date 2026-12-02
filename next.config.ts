@@ -30,6 +30,13 @@ const config: NextConfig = {
     }
     return cfg;
   },
+  // The old game's feature pages (lib/features.ts FEATURE_MOVED): their visitors and their links go to the closest page now.
+  async redirects() {
+    return [
+      { source: "/features/street-arena", destination: "/features/3d-city", permanent: true },
+      { source: "/features/earn-money", destination: "/features/post-free-ad", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

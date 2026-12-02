@@ -1,12 +1,13 @@
-// Ride hailing: request a car (fare held in escrow) and see your current ride.
+// Ride hailing: request a car (the fare is paid to the driver in toman at the drop-off) and see your current ride.
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { distanceM } from "@/lib/geo";
-import { RIDE_MAX_FARE, RIDE_MIN_FARE, RIDE_MIN_TRIP_M } from "@/lib/rides";
+import { RIDE_MIN_TRIP_M } from "@/lib/rides";
 import { requireUser } from "@/server/auth";
 import { body, HttpError, route, actionRoute } from "@/server/http";
 import { isOnline } from "@/server/hub";
-import { spendCoins, track } from "@/server/rewards";
+import { track } from "@/server/rewards";
+import { JOB_MAX_TOMAN, JOB_MIN_TOMAN } from "@/lib/jobPay";
 import { expireRides } from "@/server/rides";
 import { t } from "@/lib/i18n";
 
@@ -54,7 +55,7 @@ const Schema = z.object({
   dropoffLng: Point.lng,
   seats: z.number().int().min(1).max(4).default(1),
   note: z.string().trim().max(200).default(""),
-  fare: z.number().int().min(RIDE_MIN_FARE).max(RIDE_MAX_FARE),
+  fare: z.number().int().min(JOB_MIN_TOMAN).max(JOB_MAX_TOMAN),
 });
 
 export const POST = actionRoute(async (req) => {
@@ -63,8 +64,8 @@ export const POST = actionRoute(async (req) => {
   if (distanceM({ lat: d.pickupLat, lng: d.pickupLng }, { lat: d.dropoffLat, lng: d.dropoffLng }) < RIDE_MIN_TRIP_M)
     throw new HttpError(400, t("The destination must be at least {m} m from the pickup", { m: RIDE_MIN_TRIP_M }));
   if (await prisma.ride.count({ where: { riderId: u.id, status: { in: ACTIVE } } })) throw new HttpError(400, t("You already have a ride on the way"));
-  await spendCoins(u.id, d.fare); // escrow
-  const ride = await prisma.ride.create({ data: { ...d, riderId: u.id, pin: String(Math.floor(1000 + Math.random() * 9000)) } });
+  // Paid in toman at the drop-off (lib/jobPay.ts): nothing is held.
+  const ride = await prisma.ride.create({ data: { ...d, currency: "toman", riderId: u.id, pin: String(Math.floor(1000 + Math.random() * 9000)) } });
   await track("ride_requested", { userId: u.id });
   return { message: t("🚕 Car requested — tell your driver PIN {pin} at pickup", { pin: ride.pin }), ride };
 });

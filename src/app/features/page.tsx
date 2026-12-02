@@ -10,12 +10,12 @@ import { getT } from "@/server/i18n";
 import "../landing.css";
 import "./features.css";
 
-// Every part of the game on one page, each linking to its own page (lib/features.ts) — the hub crawlers start from.
+// Every part of the app on one page, each linking to its own page (lib/features.ts) — the hub crawlers start from.
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getT();
   return {
     title: t("Everything you can do in StreetQuest"),
-    description: t("Drive your city in 3D, play online matches on real streets, find stores and prices, plan trips, ride the metro and pick up real money — all in your browser."),
+    description: t("Find stores, food and prices near you, post a free ad, put your store on the map, see your street in 3D, plan trips and ride the metro — free in your browser."),
     alternates: pageAlternates("/features", locale),
   };
 }
@@ -42,7 +42,7 @@ export default async function Features() {
       <div className="wrap">
         <section className="feat-hero">
           <h1>{t("Everything you can do in StreetQuest")}</h1>
-          <p className="lp-lead">{t("One app on your real streets: a 3D city to drive, matches with other players, stores and prices, trips, the metro and money to pick up. Free in your browser.")}</p>
+          <p className="lp-lead">{t("One app for everything near you: stores, food and prices, free ads, your own store page, your street in 3D, trips and the metro. Free in your browser.")}</p>
         </section>
         <section className="lp-section">
           <div className="lp-features">
@@ -58,9 +58,9 @@ export default async function Features() {
           </div>
         </section>
         <section className="lp-final">
-          <h2>{t("The streets are waiting.")}</h2>
+          <h2>{t("Everything near you, in one search.")}</h2>
           <p>{t("Free in your browser. No download, no sign-up.")}</p>
-          <Link href="/play" className="lp-btn primary">{t("Create your player")}</Link>
+          <Link href="/play" className="lp-btn primary">{t("Start searching")}</Link>
         </section>
       </div>
       <SiteFooter />

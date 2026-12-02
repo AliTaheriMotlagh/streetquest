@@ -60,16 +60,6 @@ const common: Record<string, string> = {
   "That callsign is taken": "Bu takma ad alınmış",
 
   // ---- the site (marketing copy: polite written Persian)
-  "Your city is the game map.": "Şehrin, oyunun haritası.",
-  "GPS game": "GPS oyunu",
-  "location-based game": "konum tabanlı oyun",
-  "real world game": "gerçek dünya oyunu",
-  "AR game": "AR oyunu",
-  "Pokémon GO alternative": "Pokémon GO alternatifi",
-  "city exploration game": "şehir keşif oyunu",
-  geocaching: "GPS hazine avı",
-  "outdoor game": "açık hava oyunu",
-  "courier game": "kurye oyunu",
 
   // ---- dialogs
   Cancel: "İptal",

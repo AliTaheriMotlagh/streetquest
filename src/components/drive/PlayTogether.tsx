@@ -15,6 +15,7 @@ import { formatDistance, type LatLng } from "@/lib/geo";
 import { fmtNum, t, dot } from "@/lib/i18n";
 import { GATHER_M, PARTY_GAMES, type PartyGame, type PartyView } from "@/lib/party";
 import { MODE_KEYS, MODES, type ModeKey } from "@/lib/arena/modes";
+import { S } from "@/lib/settings";
 import { VEHICLES, isVehicle } from "@/lib/vehicles";
 import { Button } from "@/components/Button";
 import { api } from "../game/client";
@@ -72,7 +73,8 @@ export function PlayTogether({ party: live, meId, canDrive, sim, combat, course,
   const [code, setCode] = useState("");
   const [game, setGameState] = useState<GameKey>(() => {
     const g = store.get(GAME_KEY);
-    return g && (isRound(g as GameKey) || (MODE_KEYS as string[]).includes(g)) ? (g as GameKey) : "tdm";
+    if (g && (isRound(g as GameKey) || (S.cityGames && (MODE_KEYS as string[]).includes(g)))) return g as GameKey;
+    return S.cityGames ? "tdm" : ROUNDS[0];
   });
   const [arena, setArena] = useState<ArenaSettings>(ARENA_DEFAULTS);
   const [busy, setBusy] = useState(false);
@@ -293,14 +295,15 @@ export function PlayTogether({ party: live, meId, canDrive, sim, combat, course,
           <>
             <div className="play-games" role="radiogroup" aria-label={t("Pick a game")}>
               <span className="lbl">🚗 {t("Party games")}</span>
-              {ROUNDS.map((g) => (
+              {ROUNDS.filter((g) => S.cityGames || g !== "coins").map((g) => (
                 <button key={g} role="radio" aria-checked={game === g} className={`play-game ${game === g ? "on" : ""}`} onClick={() => setGame(g)}>
                   <span className="ic">{PARTY_GAMES[g].emoji}</span>
                   {t(PARTY_GAMES[g].name)}
                 </button>
               ))}
-              <span className="lbl">🔫 {t("Street Arena")}</span>
-              {MODE_KEYS.map((k) => (
+              {/* Street Arena only with the city's game layer on (settings.ts cityGames). */}
+              {S.cityGames && <span className="lbl">🔫 {t("Street Arena")}</span>}
+              {S.cityGames && MODE_KEYS.map((k) => (
                 <button key={k} role="radio" aria-checked={game === k} className={`play-game ${game === k ? "on" : ""}`} onClick={() => setGame(k)}>
                   <span className="ic">{MODES[k].emoji}</span>
                   {t(MODES[k].name)}
@@ -325,7 +328,7 @@ export function PlayTogether({ party: live, meId, canDrive, sim, combat, course,
       </section>
 
       {/* ---- matches around me, and fighting in the open city */}
-      {combat && s && (
+      {combat && s && S.cityGames && (
         <section className="play-sec">
           <h4>📍 {t("Matches nearby")}</h4>
           <NearbyMatches combat={combat} s={s} canDrive={canDrive} onGo={onGo} />

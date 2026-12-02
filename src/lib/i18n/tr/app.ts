@@ -63,11 +63,6 @@ const app: Record<string, string> = {
   "Couldn't read that image": "Bu resim okunamadı",
   "That photo is too detailed — try another one": "Bu fotoğraf çok ayrıntılı — başka birini dene",
   "Link copied ✓": "Bağlantı kopyalandı ✓",
-  "Story missions": "Hikâye görevleri",
-  Story: "Hikâye",
-  "Story missions on real streets": "Gerçek sokaklarda hikâye görevleri",
-  "Weekly goals with your crew": "Ekibinle haftalık hedefler",
-  "Your city is the map": "Şehrin haritanın ta kendisi",
 };
 
 export default app;

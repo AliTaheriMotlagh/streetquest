@@ -12,6 +12,7 @@
 // Every finger is tracked by its pointer id, so a thumb on the stick, one on the look area and a
 // third on a button never steal each other's events. Everything writes straight into the combat
 // input (no React state while you play); the component is memoised so HUD updates never lag it.
+import { S } from "@/lib/settings";
 import { memo, useEffect, useRef, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
 import { t } from "@/lib/i18n";
 import type { CombatInput } from "./combat";
@@ -223,7 +224,9 @@ export const CombatPad = memo(function CombatPad({ input, sens, onReload, onSwap
 
   const slots = footLayout(prefs.left);
   // Switching guns is a tap on the gun's name and ammo (CombatHud), as in mobile shooters — one button fewer here.
-  const shown = new Set<string>(footActions({ nearCar, inMatch, hero }));
+  // Without the 3D city's game layer (settings.ts cityGames) there is nothing to fire, aim, reload or swap outside a match.
+  const armed = inMatch || S.cityGames;
+  const shown = new Set<string>(footActions({ nearCar, inMatch, hero }).filter((k) => armed || !["swap", "reload", "aim"].includes(k)));
   const rootCls = `cpad ${prefs.left ? "lh" : ""}`;
   const label: Record<string, string> = { swap: t("Switch gun"), reload: t("Reload"), crouch: hero ? t("Dive (in the air)") : t("Crouch"), jump: t("Jump"), aim: t("Aim"), car: t("Get in the car"), hook: t("Hook: tap to zip, hold to swing") };
   const onDown: Record<string, (e: RPointerEvent<HTMLElement>) => void> = {
@@ -255,14 +258,18 @@ export const CombatPad = memo(function CombatPad({ input, sens, onReload, onSwap
       </div>
       <div className="cpad-look" onPointerDown={(e) => lookDown(e)} onPointerMove={lookMoved} />
       {/* A second trigger under the other thumb: move, look and shoot at once (it doesn't turn the view). */}
-      <button className="cp-fire2" aria-label={bare ? t("Punch") : t("Fire")} onPointerDown={leftFireDown}>
-        <Icon d={bare ? "fist" : "crosshair"} />
-      </button>
-      <div className="cp-arc">
-        <button className="cp-fire" aria-label={bare ? t("Punch") : t("Fire")} onPointerDown={fireDown} onPointerMove={lookMoved}>
+      {armed && (
+        <button className="cp-fire2" aria-label={bare ? t("Punch") : t("Fire")} onPointerDown={leftFireDown}>
           <Icon d={bare ? "fist" : "crosshair"} />
         </button>
-        {!inMatch && (
+      )}
+      <div className="cp-arc">
+        {armed && (
+          <button className="cp-fire" aria-label={bare ? t("Punch") : t("Fire")} onPointerDown={fireDown} onPointerMove={lookMoved}>
+            <Icon d={bare ? "fist" : "crosshair"} />
+          </button>
+        )}
+        {!inMatch && armed && (
           <button className="cp-btn focus" aria-label={t("Dead-eye (slow motion while aiming)")} onPointerDown={focusDown}>
             <Icon d="eye" />
           </button>

@@ -9,8 +9,6 @@ const money: Record<string, string> = {
   "💵 Money": "💵 Para",
   "💵 Pick it up": "💵 Al",
   "💵 Toman": "💵 Tümen",
-  "💵 Money ({n})": "💵 Para ({n})",
-  "🏪 Stores ({n})": "🏪 Dükkânlar ({n})",
   "gone in {n} min": "{n} dakikada kaybolur",
   "Get within {m} m to pick it up": "Almak için {m} metre yakınına gel",
   "This money is gone": "Bu para gitti",
@@ -18,16 +16,11 @@ const money: Record<string, string> = {
   "Drive through it to pick it up": "Almak için içinden geç",
   "🕹️ Test mode — no toman": "🕹️ Test modu — tümen verilmiyor",
   "You've reached today's limit of {n} toman — come back tomorrow": "Bugünkü {n} tümen sınırına ulaştın — yarın tekrar gel",
-  "No money left nearby. Walk a few blocks — new money appears every 20 minutes.": "Yakınlarda para kalmadı. Birkaç sokak yürü — her 20 dakikada yeni para çıkar.",
-  "No store missions around here right now.": "Şu an burada dükkân görevi yok.",
-  "toman picked up": "tümen toplandı",
   "{n} toman per pickup": "Toplama başına {n} tümen",
   "🚶 Back to GPS — {n} toman per pickup": "🚶 GPS'e dön — toplama başına {n} tümen",
   "🛋️ Playing from home — tap the map to travel ({n} toman per pickup)": "🛋️ Evden oynuyorsun — gitmek için haritaya dokun (toplama başına {n} tümen)",
   "No GPS needed: tap the map and you travel there. Each pickup pays {n} toman instead of {gps}.": "GPS gerekmez: haritaya dokun, oraya gidersin. Her toplama {gps} tümen yerine {n} tümen öder.",
   "Tap the map — you travel there at {n} km/h.": "Haritaya dokun — {n} km/sa hızla oraya gidersin.",
-  "Each money pickup pays {gps} toman when you walk there, {home} toman from home. Sprints and walking goals need real walking.":
-    "Her para toplama, oraya yürüyerek gidersen {gps} tümen, evden {home} tümen öder. Sprint ve yürüyüş hedefleri gerçek yürüyüş ister.",
 
   // ---- wallet & cash-out
   Wallet: "Cüzdan",
@@ -133,17 +126,9 @@ const money: Record<string, string> = {
   "Money picked up": "Toplanan para",
   "Store missions done": "Tamamlanan dükkân görevleri",
   "Deliveries finished": "Tamamlanan teslimatlar",
-  "+{n} 🪙 — claim it in Play → Empire": "+{n} 🪙 — Oyna → İmparatorluk'tan al",
 
   // ---- HUD, panels, help, tour
-  "⚙️ Settings": "⚙️ Ayarlar",
-  "Don't miss a money drop": "Hiçbir para bırakmayı kaçırma",
-  "Get a notification when money is dropped near you, a cash-out is paid or your crew needs you — even when the game is closed. You can turn it off any time in Profile → Settings.":
-    "Yakınına para bırakıldığında, çekimin ödendiğinde ya da ekibin sana ihtiyaç duyduğunda — oyun kapalıyken bile — bildirim al. İstediğin zaman Profil → Ayarlar'dan kapatabilirsin.",
-  "Let your phone ring when your crew video-calls you — even when the game is closed — and hear about money drops too. You can turn it off any time in Profile → Settings.":
-    "Ekibin sana görüntülü aramayla ulaştığında — oyun kapalıyken bile — telefonun çalsın ve para bırakmalarından da haberdar ol. İstediğin zaman Profil → Ayarlar'dan kapatabilirsin.",
   "Rewards, cash-outs and crew news show up here.": "Ödüller, çekimler ve ekip haberleri burada görünür.",
-  "We'll tell you about money drops, cash-outs and your crew.": "Sana para bırakmalarından, çekimlerden ve ekibinden haber vereceğiz.",
   "You'll hear about money drops, cash-outs and your crew here.": "Para bırakmaları, çekimler ve ekibinle ilgili haberleri burada duyacaksın.",
   "gems · rush timers, buy coins": "elmas · süreleri hızlandır, jeton al",
   "The money and store missions closest to you. The map only shows the nearest few — pick some up and more appear.":
@@ -175,40 +160,6 @@ const money: Record<string, string> = {
     "Her toplamada tam tutar için gerçek sokaklarda GPS ile yürü, ya da evden oyna: haritaya dokun, oraya daha az ödülle git. İstediğin zaman Profil → Ayarlar'dan geçebilirsin.",
 
   // ---- landing page & site
-  "Real-world GPS money game": "Gerçek dünya GPS para oyunu",
-  "Money is lying around your real streets. Walk to it and pick it up — or play from home — then cash it out to your bank card.":
-    "Gerçek sokaklarında para yerde duruyor. Yürü, topla — ya da evden oyna — sonra banka kartına çek.",
-  "Cashed out": "Çekildi",
-  "Paid to your card": "Kartına ödendi",
-  "Pick up real money on your streets": "Sokaklarında gerçek para topla",
-  "Money appears around you on the map. Walk to it and it's yours — 10,000 toman a pickup, and 1,000 when you play from home.":
-    "Haritada etrafında para çıkar. Yürü, senin olsun — toplama başına 10.000 tümen, evden oynarsan 1.000 tümen.",
-  "Cash out to your bank card": "Banka kartına çek",
-  "Reach 1,000,000 toman and ask for a payout to your card or Sheba number. We check it and pay it.": "1.000.000 tümene ulaş ve kartına ya da Sheba numarana ödeme iste. Kontrol edip öderiz.",
-  "A job at every store": "Her dükkânda bir iş",
-  "Cafés, bakeries, groceries and pharmacies on the map each have a mission: check in, or pick up an order and deliver it for more toman.":
-    "Haritadaki kafeler, fırınlar, marketler ve eczaneler her birinin bir görevi var: check-in yap ya da bir siparişi al ve daha fazla tümen için teslim et.",
-  "Real buildings, shops and street names. Drive through your neighbourhood and pick money up as you pass.": "Gerçek binalar, dükkânlar ve sokak isimleri. Mahallende sür ve geçerken para topla.",
-  "Special money drops": "Özel para bırakmaları",
-  "Gold money appears on busy streets and at store openings — worth more, and gone when it's gone.": "Altın para kalabalık sokaklarda ve dükkân açılışlarında çıkar — daha değerli, ve bitince bitti.",
-  "Real GPS, real places. Money appears around you wherever you are, every 20 minutes.": "Gerçek GPS, gerçek mekânlar. Nerede olursan ol, her 20 dakikada etrafında para çıkar.",
-  "Add friends, see who's online, chat, call, and meet up at real places.": "Arkadaş ekle, kimin çevrimiçi olduğunu gör, sohbet et, ara ve gerçek mekânlarda buluş.",
-  "Level up, keep daily streaks and climb the leaderboards.": "Seviye atla, günlük serilerini koru ve liderlik tablolarında yüksel.",
-  "How much is the money on the map worth?": "Haritadaki para ne kadar değerli?",
-  "Each pickup is 10,000 toman when you walk there with GPS, and 1,000 toman when you play from home. Store missions and special drops can pay more.":
-    "GPS ile yürüyerek gidersen her toplama 10.000 tümen, evden oynarsan 1.000 tümen. Dükkân görevleri ve özel bırakmalar daha fazla ödeyebilir.",
-  "How do I cash out?": "Nasıl çekim yaparım?",
-  "Once your wallet reaches 1,000,000 toman, open Wallet, enter your name, mobile number and card or Sheba number, and ask for a payout. We check it and pay it to your account.":
-    "Cüzdanın 1.000.000 tümene ulaşınca Cüzdan'ı aç, adını, cep telefonu numaranı ve kart ya da Sheba numaranı gir ve ödeme iste. Kontrol edip hesabına öderiz.",
-  "Yes. Money appears from GPS coordinates, so it's everywhere on Earth, from big cities to small towns.": "Evet. Para GPS koordinatlarından çıkar; bu yüzden büyük şehirlerden küçük kasabalara dünyanın her yerinde.",
-  "Allow location, or play from home. Money and stores fill the map around you.": "Konuma izin ver ya da evden oyna. Etrafındaki harita para ve dükkânlarla dolar.",
-  "Get close to the money and pick it up. Do store missions for more.": "Paraya yaklaş ve topla. Daha fazlası için dükkân görevlerini yap.",
-  "Cash out": "Çek",
-  "Reach 1,000,000 toman and get paid to your bank card.": "1.000.000 tümene ulaş ve banka kartına ödeme al.",
-  "StreetQuest is a real-world GPS money game. Money appears on your real streets — walk to it and pick it up, or play from home — do missions at real stores, and cash your toman out to your bank card.":
-    "StreetQuest gerçek dünya GPS para oyunudur. Gerçek sokaklarında para çıkar — yürü ve topla ya da evden oyna — gerçek dükkânlarda görev yap ve tümenlerini banka kartına çek.",
-  "GPS money game": "GPS para oyunu",
-  "earn money walking": "yürüyerek para kazan",
 
   // ---- admin: settings
   "Money & cash-out": "Para ve çekim",

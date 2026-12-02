@@ -318,7 +318,6 @@ const drive: Record<string, string> = {
   "Radio: {name} — tap for the next station": "Radyo: {name} — sonraki istasyon için dokun",
   "Car radio": "Araç radyosu",
   "Car radio (N)": "Araç radyosu (N)",
-  "where to meet your friends": "arkadaşlarınla nerede buluşacağın",
   "Persian pop": "Pers pop",
   "Iranian traditional": "İran geleneksel",
   "Hits": "Güncel hitler",

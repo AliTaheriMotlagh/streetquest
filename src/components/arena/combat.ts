@@ -14,6 +14,7 @@
 //  - touch aim assist (slowdown + gentle pull near a target) and optional auto-fire;
 //  - the HUD's state, published through a tiny store (≤ 10 updates a second; the
 //    crosshair and hit marker are written straight to the DOM every frame).
+import { S } from "@/lib/settings";
 import { easeSlope } from "@/lib/walkSlope";
 import * as THREE from "three";
 import type { Frame } from "@/lib/city";
@@ -789,6 +790,7 @@ export class Combat {
     if (next === cur) return;
     if (next === "fists") return this.holster();
     if (!this.loadout.includes(next)) return;
+    if (!S.cityGames && !this.inMatch) return; // no guns in the city without its game layer (settings.ts cityGames)
     if (this.bare) this.setBare(false);
     this.weapon = next;
     this.reloadUntil = 0;
@@ -1573,7 +1575,7 @@ export class Combat {
       this.triggerWas = fireHeld;
       if (this.bare) {
         // Bare hands: held fire keeps punching, as fast as the combo allows.
-        if (fireHeld && !this.down && !frozen) this.punch(now);
+        if (fireHeld && !this.down && !frozen && (S.cityGames || this.inMatch)) this.punch(now);
         if (this.punchDue && now >= this.punchDue.at) this.land(me, this.punchDue.p);
       } else if (wants && canFire) {
         if ((this.ammo.get(this.weapon) ?? 0) <= 0) {

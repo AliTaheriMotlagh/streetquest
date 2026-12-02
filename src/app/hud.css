@@ -6,8 +6,8 @@
    small-phone sizes still apply on top. Logical properties throughout (RTL mirrors itself).
    ===================================================================== */
 .drive {
-  --hud-bg: rgba(14, 17, 24, .84); --hud-solid: #12151c; --hud-line: rgba(255, 255, 255, .1); --hud-hi: rgba(255, 255, 255, .06);
-  --hud-mute: rgba(255, 255, 255, .62); --hud-r: 10px; --hud-ease: cubic-bezier(.2, .8, .2, 1);
+  --hud-bg: rgba(14, 17, 24, .84); --hud-solid: #12151c; --hud-line: rgb(var(--ink) / .1); --hud-hi: rgb(var(--ink) / .06);
+  --hud-mute: rgb(var(--ink) / .62); --hud-r: 10px; --hud-ease: cubic-bezier(.2, .8, .2, 1);
   font-family: var(--body);
 }
 .drive :is(button, input, [tabindex]):focus-visible { outline: 2px solid var(--dpad-accent); outline-offset: 2px; }
@@ -59,7 +59,7 @@
 .drive-nav-tx span { font: 600 11px/1.25 var(--body); letter-spacing: .02em; }
 
 /* ---- minimap and gauge: flat instruments */
-.drive-mini { border: 1.5px solid rgba(255, 255, 255, .7); box-shadow: none; }
+.drive-mini { border: 1.5px solid rgb(var(--ink) / .7); box-shadow: none; }
 .drive-mini-tag { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--hud-line); background: var(--hud-solid); box-shadow: none; }
 .dgauge { background: var(--hud-bg); box-shadow: none; }
 .dg-speed { font: 700 20px/1 var(--body); }
@@ -153,7 +153,7 @@ html[dir="rtl"] .drive .pm-scrim { direction: rtl; }
 .pm-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; color: inherit; font: 600 13px/1.3 var(--body); text-align: start; cursor: pointer; }
 .pm .drive-job { min-height: 48px; padding: 8px 12px; gap: 12px; font-size: 13px; }
 .pm .drive-job .ic { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--hud-hi); color: var(--dpad-accent); font-size: inherit; }
-.pm .drive-job:hover, .pm .pm-row:hover, .pm .garage-car:not(:disabled):hover { background: rgba(255, 255, 255, .09); }
+.pm .drive-job:hover, .pm .pm-row:hover, .pm .garage-car:not(:disabled):hover { background: rgb(var(--ink) / .09); }
 .pm .small { font-size: 11px; }
 .pm .muted { color: var(--hud-mute); }
 .pm .drive-place { padding: 0; }
@@ -198,19 +198,19 @@ html[lang="en"] .pm-scroll b.small { text-transform: uppercase; letter-spacing: 
 .dp-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .dp-chips::-webkit-scrollbar { display: none; }
 .dp-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--hud-line); background: var(--hud-hi); color: inherit; font: 600 12px/1 var(--body); white-space: nowrap; cursor: pointer; transition: background .12s, border-color .12s; }
-.dp-chip:hover { background: rgba(255, 255, 255, .09); }
+.dp-chip:hover { background: rgb(var(--ink) / .09); }
 .dp-chip.on { background: var(--dpad-accent); border-color: transparent; color: #1a1200; }
 .dp-chip:focus-visible, .dp-go:focus-visible, .dplaces .dp-city:focus-visible { outline: 2px solid var(--dpad-accent); outline-offset: 2px; }
 .dplaces .dp-note { margin: 0 2px; min-height: 1.3em; }
 .dp-go { flex: none; width: 44px; height: 44px; margin-inline-end: 2px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--hud-line); background: transparent; color: var(--dpad-accent); cursor: pointer; }
-.dp-go:hover { background: rgba(255, 255, 255, .09); }
+.dp-go:hover { background: rgb(var(--ink) / .09); }
 .dplaces .dp-products { color: var(--dpad-accent); }
 
 /* The 3D city's loading screen is the shared loading scene now (app/loading.css). */
 
 /* Skydive (Drive): the altimeter on the left, speed / rings / target, the big «pull» button. */
 .sky-hud { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); z-index: 6; display: grid; gap: 8px; justify-items: start; pointer-events: none; max-width: min(46vw, 220px); }
-.sky-alt { position: relative; display: grid; padding: 8px 12px 8px 18px; border-radius: 12px; background: var(--hud-bg, rgba(10, 14, 22, .72)); border: 1px solid var(--hud-line, rgba(255, 255, 255, .12)); overflow: hidden; min-width: 104px; }
+.sky-alt { position: relative; display: grid; padding: 8px 12px 8px 18px; border-radius: 12px; background: var(--hud-bg, rgba(10, 14, 22, .72)); border: 1px solid var(--hud-line, rgb(var(--ink) / .12)); overflow: hidden; min-width: 104px; }
 .sky-alt b { font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
 .sky-alt small { font-size: 11px; opacity: .75; }
 .sky-alt i { position: absolute; inset-inline-start: 0; bottom: 0; width: 6px; background: linear-gradient(0deg, #ff4d4d, #ffd23f 30%, #46ff94 60%); transition: height .2s linear; }

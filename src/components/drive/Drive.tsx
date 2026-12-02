@@ -945,7 +945,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     };
     // A street job done (a thief stopped, the police shaken off): the server pays it, within its limits.
     street.onJob = (job, stars) => {
-      if (live.current.sim) return;
+      if (live.current.sim || !S.cityGames) return;
       api<{ reward: { xp: number; coins: number } }>("/api/drive/street", { body: { job, stars } })
         .then(({ reward }) => {
           live.current.toast({ kind: "reward", title: job === "thief" ? t("Thief stopped") : t("Clean getaway"), body: t("+{xp} XP · +{coins} coins", { xp: fmtNum(reward.xp), coins: fmtNum(reward.coins) }) });

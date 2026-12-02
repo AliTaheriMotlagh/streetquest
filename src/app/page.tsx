@@ -1,13 +1,12 @@
-import { APP_VIEWS } from "@/lib/appView";
-import { Icon } from "@/components/drive/icons";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Icon } from "@/components/drive/icons";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { AutoVideo } from "@/components/AutoVideo";
 import { VisitCount } from "@/components/VisitCount";
-import { ArtSprite, ArtUse } from "@/components/art/ArtSprite";
 import { prisma } from "@/lib/db";
+import { findCats } from "@/lib/findHome";
+import type { IconName } from "@/lib/iconPaths";
 import { ALT_NAMES, ldJson, pageAlternates } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { fmtNum, msg } from "@/lib/i18n";
@@ -20,73 +19,82 @@ export const dynamic = "force-dynamic";
 // hreflang links itself (below; React puts <link> into <head>).
 export const metadata: Metadata = {};
 
-/** The three big reasons to play, with their art. */
-const PILLARS = [
-  ["cash", msg("Pick up real money on your streets"), msg("Money appears around you on the map. Walk to it and it's yours — 10,000 toman a pickup, and 1,000 when you play from home."), true],
-  ["bank", msg("Cash out to your bank card"), msg("Reach 1,000,000 toman and ask for a payout to your card or Sheba number. We check it and pay it."), false],
-  ["shop", msg("A job at every store"), msg("Cafés, bakeries, groceries and pharmacies on the map each have a mission: check in, or pick up an order and deliver it for more toman."), false],
-] as const;
+// The home page: what StreetQuest is in one line, the three things you do with it, the case for shop owners, the
+// categories (each a link straight into Search), how it works and the questions people ask. Every claim here is
+// something the app really does (README.md); keep it that way.
 
-const FEATURES = [
-  ["raceCar", msg("Drive your real streets in 3D"), msg("Real buildings, shops and street names. Drive through your neighbourhood and pick money up as you pass.")],
-  ["moneybag", msg("Special money drops"), msg("Gold money appears on busy streets and at store openings — worth more, and gone when it's gone.")],
-  ["map", msg("Your streets, your map"), msg("Real GPS, real places. Money appears around you wherever you are, every 20 minutes.")],
-  ["bizTower", msg("Idle street empire"), msg("Build a business empire that earns while you're away — and every step you walk makes it grow faster.")],
-  ["box", msg("Real package deliveries"), msg("Players post real delivery requests. Carry them across town, hand over with a secret code, get paid.")],
-  ["pin", msg("Messages at places"), msg("Leave notes pinned to real locations. Only people who physically show up can read them.")],
-  ["people", msg("Crews & live events"), msg("Add friends, see who's online, chat, call, and meet up at real places.")],
-  ["trophy", msg("Levels, streaks, ranks"), msg("Level up, keep daily streaks and climb the leaderboards.")],
-] as const;
+/** The three things you do. */
+const PILLARS: [IconName, string, string, string, string][] = [
+  ["search", msg("Find anything near you"), msg("Restaurants, supermarkets, doctors, pharmacies, repair shops — with phone numbers, hours, menus, prices and directions, gathered from Snappfood, Divar, Torob and more into one list."), "/play", msg("Start searching")],
+  ["megaphone", msg("Post for free"), msg("Sell or rent anything with an ad, list your products with their prices, or put your whole store on the map. Buyers call, message, or order for pickup."), "/play?post=1", msg("Post an ad")],
+  ["cube", msg("See it in 3D before you go"), msg("Your real streets in 3D: drive there, walk the block, step inside a store and look at its shelves and prices."), "/play?drive=1", msg("See your street")],
+];
+
+/** Why a shop owner puts their store here. */
+const OWNER: [IconName, string][] = [
+  ["store", msg("A free store page on the map, in search and in the 3D city")],
+  ["tag", msg("Products with photos, prices and discounts")],
+  ["bag", msg("Orders for pickup with a pickup code — paid to you at the counter")],
+  ["wallet", msg("No fees, no commission: your own payment link if you like")],
+  ["check", msg("A verified badge once you show the store is yours")],
+  ["chat", msg("Customers call you or message you in the app")],
+];
 
 const FAQ = [
-  [msg("Is StreetQuest free?"), msg("Yes. StreetQuest is free to play in any modern mobile browser — no app store download needed. You can add it to your home screen like an app.")],
-  [msg("How much is the money on the map worth?"), msg("Each pickup is 10,000 toman when you walk there with GPS, and 1,000 toman when you play from home. Store missions and special drops can pay more.")],
-  [msg("How do I cash out?"), msg("Once your wallet reaches 1,000,000 toman, open Wallet, enter your name, mobile number and card or Sheba number, and ask for a payout. We check it and pay it to your account.")],
-  [msg("Does it work in my city?"), msg("Yes. Money appears from GPS coordinates, so it's everywhere on Earth, from big cities to small towns.")],
-  [msg("How do real package deliveries work?"), msg("A player posts a request with pickup and drop-off points and a coin reward held in escrow. A courier accepts, checks in at the pickup with GPS, and completes the delivery by entering a secret handover code the recipient receives from the sender.")],
-  [msg("Is my location shared?"), msg("Only friends see your precise position while you are online. Other players see an approximate location, and you can stop sharing anytime by closing the game.")],
+  [msg("Is StreetQuest free?"), msg("Yes. Searching, posting ads and having a store page are all free, in any phone's browser. You can add it to your home screen like an app — no app store needed.")],
+  [msg("Where does the information come from?"), msg("From public store and delivery sites — Snappfood, Divar, Torob, Takhfifan, cinemas and others — and from people and shop owners who post here. Every card says where it comes from.")],
+  [msg("How do I post an ad?"), msg("Tap ＋ Post, choose \"An ad\", add photos, a title and a price. It goes live after a quick automatic check, where you are on the map.")],
+  [msg("How do I put my store on the map?"), msg("Tap ＋ Post → \"My store\", give it a name, phone and hours, and add your products. To get the verified badge, show that the store is yours.")],
+  [msg("How do I pay for an order?"), msg("At the store when you pick it up — cash, card or the seller's own payment link. You get a pickup code to show. StreetQuest never holds your money.")],
+  [msg("Does it work in my city?"), msg("Yes, anywhere in Iran — Tehran, Mashhad, Isfahan, Shiraz, Tabriz and smaller towns — and in Turkey. The 3D city works anywhere on Earth.")],
+  [msg("Is my location shared?"), msg("No. Your location is used to find what's near you. Only friends you add can see where you are, and only while you have the app open.")],
 ];
 
 const STEPS = [
-  [msg("Open the map"), msg("Allow location, or play from home. Money and stores fill the map around you.")],
-  [msg("Walk there"), msg("Get close to the money and pick it up. Do store missions for more.")],
-  [msg("Cash out"), msg("Reach 1,000,000 toman and get paid to your bank card.")],
+  [msg("Open it"), msg("No download, no sign-up. Allow your location, or pick a city.")],
+  [msg("Search or tap a category"), msg("Food, shops, prices, ads, deals, health, travel, the metro.")],
+  [msg("Call, go, or order"), msg("Call them, get directions, see it in 3D, or order for pickup.")],
 ];
-
-const ART = ["cash", "moneybag", ...PILLARS.map((p) => p[0]), ...FEATURES.map((f) => f[0])];
 
 export default async function Home() {
   const { t, locale } = await getT();
-  const [announcements, players, events, visits] = await Promise.all([
+  const [announcements, people, visits] = await Promise.all([
     prisma.announcement.findMany({ where: { active: true }, orderBy: { createdAt: "desc" }, take: 2 }).catch(() => []),
     prisma.user.count().catch(() => 0),
-    prisma.event.count({ where: { endsAt: { gt: new Date() }, isPublic: true } }).catch(() => 0),
     visitTotals().catch(() => ({ total: 0, today: 0, unique: 0 })),
   ]);
+  const cats = findCats(true);
+  const catHref = (c: (typeof cats)[number]) => ("open" in c.go ? (c.go.open === "ads" ? "/play?view=list&cat=ads" : "/play?view=map") : `/play?view=list&cat=${c.key}`);
 
   const alt = pageAlternates("/", locale, SITE.url);
   const jsonLd = [
     {
       "@context": "https://schema.org",
-      "@type": "VideoGame",
+      "@type": "WebApplication",
       name: SITE.name,
       alternateName: ALT_NAMES,
       url: SITE.url,
       description: t(SITE.description),
       inLanguage: locale,
-      genre: ["Location-based game", "Adventure", "Augmented reality"],
-      gamePlatform: ["Web browser", "iOS", "Android"],
-      applicationCategory: "Game",
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      applicationCategory: "LifestyleApplication",
+      applicationSubCategory: "Local search",
+      operatingSystem: "Any (web browser)",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "IRR" },
     },
     // Who runs the site and its name in search results (sitelinks, the knowledge panel).
     { "@context": "https://schema.org", "@type": "Organization", name: SITE.name, alternateName: ALT_NAMES, url: SITE.url, logo: `${SITE.url}/icons/icon-512.png` },
-    { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, alternateName: ALT_NAMES, url: SITE.url, inLanguage: locale, description: t(SITE.tagline) },
+    // The sitelinks search box: a search on Google can land straight in Search (ListView reads ?q=).
     {
       "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: t(q), acceptedAnswer: { "@type": "Answer", text: t(a) } })),
+      "@type": "WebSite",
+      name: SITE.name,
+      alternateName: ALT_NAMES,
+      url: SITE.url,
+      inLanguage: locale,
+      description: t(SITE.tagline),
+      potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${SITE.url}/play?view=list&q={search_term_string}` }, "query-input": "required name=search_term_string" },
     },
+    { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: t(q), acceptedAnswer: { "@type": "Answer", text: t(a) } })) },
   ];
 
   return (
@@ -94,160 +102,132 @@ export default async function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(jsonLd) }} />
       <link rel="canonical" href={alt.canonical} />
       {Object.entries(alt.languages).map(([l, href]) => <link key={l} rel="alternate" hrefLang={l} href={href} />)}
-      <ArtSprite keys={ART} />
       <SiteHeader />
       <div className="wrap">
         {announcements.map((a) => (
           <div className="announce" key={a.id}>
-            <b dir="auto">📣 {a.title}</b>
+            <b dir="auto">{a.title}</b>
             <span className="grow muted" style={{ minWidth: 180 }} dir="auto">{a.body}</span>
-            {a.ctaUrl && (
-              <a className="btn yellow small" href={a.ctaUrl}>
-                {a.ctaLabel ?? t("Go")}
-              </a>
-            )}
+            {a.ctaUrl && <a className="lp-btn ghost small" href={a.ctaUrl}>{a.ctaLabel ?? t("Go")}</a>}
           </div>
         ))}
 
         <section className="lp-hero">
           <div className="lp-hero-copy">
-            <span className="lp-eyebrow">
-              <i className="lp-live" aria-hidden />
-              {t("Real-world GPS money game")}
-            </span>
-            <h1>
-              {t("Your city is")} <em>{t("the game map.")}</em>
-            </h1>
-            <p className="lp-lead">
-              {t("Money is lying around your real streets. Walk to it and pick it up — or play from home — then cash it out to your bank card.")}
-            </p>
+            <span className="lp-eyebrow">{t("Free · in your browser · no sign-up")}</span>
+            <h1>{t("Everything near you, in one search.")}</h1>
+            <p className="lp-lead">{t("Food, stores, prices, ads and trips around you — with phone numbers, hours and directions. Post your own ad or put your store on the map, free. And see your street in 3D.")}</p>
+            <form className="lp-search" action="/play" method="get" role="search">
+              <input type="hidden" name="view" value="list" />
+              <Icon name="search" size={20} />
+              <label htmlFor="lp-q" className="sr-only">{t("Search")}</label>
+              <input id="lp-q" name="q" type="search" placeholder={t("Pizza, a pharmacy, an iPhone, a flat…")} enterKeyHint="search" />
+              <button type="submit" className="lp-btn primary">{t("Search")}</button>
+            </form>
             <div className="lp-cta">
-              <Link href="/play" className="lp-btn primary">
-                {t("▶ Play now — no sign-up")}
-              </Link>
-              <Link href="/play?view=list" className="lp-btn ghost">
-                {t("Find stores & prices")}
-              </Link>
+              <Link href="/play?post=1" className="lp-btn ghost">＋ {t("Post a free ad")}</Link>
+              <Link href="/features/store-on-map" className="lp-btn ghost">{t("Put your store on the map")}</Link>
             </div>
-            <dl className="lp-stats">
-              <div>
-                <dt>{t("Players")}</dt>
-                <dd>{fmtNum(players, locale)}</dd>
-              </div>
-              <div>
-                <dt>{t("Live & upcoming events")}</dt>
-                <dd>{fmtNum(events, locale)}</dd>
-              </div>
-              <VisitCount total={visits.total} today={visits.today} unique={visits.unique} />
-              <div>
-                <dt>{t("Works in your browser")}</dt>
-                <dd>{t("Free")}</dd>
-              </div>
-            </dl>
           </div>
-          <div className="lp-device">
-            <div className="lp-glow" aria-hidden />
+
+          {/* A drawn phone with the real home screen: light, fast, and exactly what opens. */}
+          <div className="lp-device" aria-hidden>
             <div className="lp-phone">
-              {/* The 15 s gameplay trailer (muted autoplay; tap for sound). */}
               <div className="lp-screen">
-                <AutoVideo className="phone-video" src="/media/streetquest-ad.mp4" poster="/media/streetquest-ad.jpg" label={t("StreetQuest gameplay trailer")} />
+                <span className="m-where"><Icon name="pin" size={12} /> {t("Near you")}</span>
+                <b className="m-q">{t("What are you looking for?")}</b>
+                <span className="m-search"><Icon name="search" size={14} /> {t("Food, a product, an ad, a store, a phone number…")}</span>
+                <span className="m-cats">
+                  {cats.map((c) => (
+                    <span key={c.key} className="m-cat"><i><Icon name={c.icon} size={18} /></i>{t(c.label)}</span>
+                  ))}
+                </span>
+                <b className="m-h">{t("Near you")}</b>
+                {[["food", t("Restaurants & fast food"), t("{n} m", { n: 350 })], ["store", t("Supermarkets"), t("{n} m", { n: 600 })], ["medical", t("Pharmacies"), t("{n} m", { n: 900 })]].map(([ic, name, d]) => (
+                  <span key={ic} className="m-row"><i><Icon name={ic as IconName} size={16} /></i><span>{name}<small>{d}</small></span></span>
+                ))}
+                <span className="m-nav">
+                  {(["search", "map", "plus", "cube", "user"] as IconName[]).map((ic) => <i key={ic} className={ic === "plus" ? "post" : ic === "search" ? "on" : ""}><Icon name={ic} size={16} /></i>)}
+                </span>
               </div>
-            </div>
-            <div className="lp-float a" aria-hidden>
-              <ArtUse k="cash" size={30} />
-              <span>
-                <b>+{fmtNum(10000, locale)}</b>
-                <small>{t("toman picked up")}</small>
-              </span>
-            </div>
-            <div className="lp-float b" aria-hidden>
-              <ArtUse k="moneybag" size={30} />
-              <span>
-                <b>{t("Cashed out")}</b>
-                <small>{t("Paid to your card")}</small>
-              </span>
             </div>
           </div>
         </section>
 
-        {/* Three ways in: shoppers, explorers and players each land where they want to be. */}
-        <section className="lp-section lp-views" aria-label={t("Three ways to use it")}>
-          <h2 className="lp-h2">{t("Three ways to use it")}</h2>
-          <div className="lp-views-row">
-            {APP_VIEWS.map((v) => (
-              <Link key={v.key} href={`/play?view=${v.key}`} className={`lp-view v-${v.key}`}>
-                <span className="lp-view-ic"><Icon name={v.icon} size={28} /></span>
-                <b>{t(v.label)}</b>
-                <span>{t(v.hint)}</span>
-                <i aria-hidden>{t("Open →")}</i>
+        <section className="lp-section" aria-labelledby="lp-cats-h">
+          <h2 className="lp-h2" id="lp-cats-h">{t("What are you looking for?")}</h2>
+          <nav className="lp-cats">
+            {cats.map((c) => (
+              <Link key={c.key} href={catHref(c)} className="lp-cat">
+                <span className="lp-cat-ic"><Icon name={c.icon} size={26} /></span>
+                {t(c.label)}
               </Link>
             ))}
-          </div>
+            <Link href="/play?view=list&cat=hotels" className="lp-cat">
+              <span className="lp-cat-ic"><Icon name="bed" size={26} /></span>
+              {t("Hotels")}
+            </Link>
+          </nav>
         </section>
 
-        <section className="lp-pillars" aria-label={t("Features")}>
-          {PILLARS.map(([k, title, d, fresh]) => (
-            <article className="lp-pillar lp-reveal" key={k}>
-              <div className="lp-pillar-art">
-                <ArtUse k={k} size={76} />
-              </div>
-              {fresh && <span className="lp-new">{t("New")}</span>}
+        <section className="lp-pillars" aria-label={t("What you can do")}>
+          {PILLARS.map(([ic, title, d, href, cta]) => (
+            <article className="lp-pillar" key={title}>
+              <span className="lp-pillar-ic"><Icon name={ic} size={28} /></span>
               <h2>{t(title)}</h2>
               <p>{t(d)}</p>
+              <Link href={href} className="lp-more-link">{t(cta)} <span aria-hidden>{locale === "en" || locale === "tr" ? "→" : "←"}</span></Link>
             </article>
           ))}
         </section>
 
-        <section className="lp-section">
-          <h2 className="lp-h2">{t("Everything in the game")}</h2>
-          <div className="lp-features">
-            {FEATURES.map(([k, title, d]) => (
-              <article className="lp-feature lp-reveal" key={k}>
-                <span className="lp-feature-ic">
-                  <ArtUse k={k} size={34} />
-                </span>
-                <div>
-                  <h3>{t(title)}</h3>
-                  <p>{t(d)}</p>
-                </div>
-              </article>
-            ))}
+        <section className="lp-section lp-owner" aria-labelledby="lp-owner-h">
+          <div className="lp-owner-copy">
+            <span className="lp-eyebrow">{t("For shop owners")}</span>
+            <h2 className="lp-h2" id="lp-owner-h">{t("Bring the people nearby through your door.")}</h2>
+            <p className="lp-lead">{t("Shops, restaurants, cafés, salons and repair shops: open your store page in a minute. People near you find you on the map, in search, and walking down your street in 3D.")}</p>
+            <Link href="/play?post=1" className="lp-btn primary">{t("Put your store on the map — free")}</Link>
           </div>
-          {/* A plain link crawlers follow to every feature page (lib/features.ts). */}
-          <p className="lp-more">
-            <Link href="/features">{t("Every feature, in detail →")}</Link>
-          </p>
+          <ul className="lp-owner-list">
+            {OWNER.map(([ic, text]) => (
+              <li key={text}><span className="lp-tick"><Icon name={ic} size={20} /></span>{t(text)}</li>
+            ))}
+          </ul>
         </section>
 
         <section className="lp-section">
           <h2 className="lp-h2">{t("How it works")}</h2>
           <ol className="lp-steps">
             {STEPS.map(([title, d], i) => (
-              <li className="lp-step lp-reveal" key={title}>
+              <li className="lp-step" key={title}>
                 <span className="lp-step-n">{fmtNum(i + 1, locale)}</span>
                 <h3>{t(title)}</h3>
                 <p>{t(d)}</p>
               </li>
             ))}
           </ol>
+          <dl className="lp-stats">
+            <div><dt>{t("People using it")}</dt><dd>{fmtNum(people, locale)}</dd></div>
+            <VisitCount total={visits.total} today={visits.today} unique={visits.unique} />
+            <div><dt>{t("Price")}</dt><dd>{t("Free")}</dd></div>
+          </dl>
         </section>
 
         <section className="lp-section lp-faq">
-          <h2 className="lp-h2">{t("FAQ")}</h2>
+          <h2 className="lp-h2">{t("Questions")}</h2>
           {FAQ.map(([q, a]) => (
             <details key={q}>
               <summary>{t(q)}</summary>
               <p>{t(a)}</p>
             </details>
           ))}
+          <p className="lp-more"><Link href="/features">{t("Everything StreetQuest does, in detail →")}</Link></p>
         </section>
 
-        <section className="lp-final lp-reveal">
-          <h2>{t("The streets are waiting.")}</h2>
+        <section className="lp-final">
+          <h2>{t("Everything near you, in one search.")}</h2>
           <p>{t("Free in your browser. No download, no sign-up.")}</p>
-          <Link href="/play" className="lp-btn primary">
-            {t("Create your player")}
-          </Link>
+          <Link href="/play" className="lp-btn primary">{t("Start searching")}</Link>
         </section>
       </div>
       <SiteFooter />

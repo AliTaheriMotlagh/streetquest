@@ -60,16 +60,6 @@ const common: Record<string, string> = {
   "That callsign is taken": "این اسم رو قبلاً یکی دیگه برداشته",
 
   // ---- the site (marketing copy: polite written Persian)
-  "Your city is the game map.": "شهر شما، نقشهٔ بازی است.",
-  "GPS game": "بازی GPS",
-  "location-based game": "بازی مکان‌محور",
-  "real world game": "بازی در دنیای واقعی",
-  "AR game": "بازی واقعیت افزوده",
-  "Pokémon GO alternative": "جایگزین پوکمون گو",
-  "city exploration game": "بازی گشت‌وگذار شهری",
-  geocaching: "گنج‌یابی با GPS",
-  "outdoor game": "بازی در فضای باز",
-  "courier game": "بازی پیک",
 
   // ---- dialogs
   Cancel: "انصراف",

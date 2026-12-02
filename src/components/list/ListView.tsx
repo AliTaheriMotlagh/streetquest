@@ -1,93 +1,153 @@
 "use client";
-// The List view (lib/appView.ts "list"): StreetQuest as an ordinary website — no map, no game. One
-// full screen with a header (name, the sections, the way to the map and the game) and, under it, the
-// section's page: every store round you, products and prices, the trip planner, hotels and stays.
-// The screens are the same ones the map opens as sheets, drawn as pages (game/pageMode.tsx): on a
-// wide screen the filters sit in the sidebar beside the results, which become a grid of cards; on a
-// phone the filters stay one button away and the results one column. Styles: app/list.css.
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { t } from "@/lib/i18n";
-import { APP_VIEWS, type AppView } from "@/lib/appView";
+// Search — the app's home (lib/appView.ts "list"). One question, one box: "What are you looking for?",
+// eight category tiles under it (lib/findHome.ts) and the places nearest to you. Typing and pressing
+// Enter, or a tile, opens that section as a full page — the same screens the map opens as sheets
+// (game/pageMode.tsx: the store list, product prices, the trip planner, hotels). On a wide screen a
+// section's filters sit in the sidebar beside its results. Styles: app/list.css (.fh-*, .lv-*).
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { fmtNum, t } from "@/lib/i18n";
 import type { LatLng } from "@/lib/geo";
-import { LIST_TABS, parseListTab, LIST_TAB_KEY, type ListTab } from "@/lib/listTabs";
+import { findCat, findCats, sectionTitle, type FindCat } from "@/lib/findHome";
+import { LIST_TAB_KEY, parseListTab, type ListTab } from "@/lib/listTabs";
+import { filterListings, hayOf, type Listing, type ListingRef } from "@/lib/stores/listing";
+import type { StoreType } from "@/lib/stores/directory";
 import { PageMode } from "../game/pageMode";
+import { StoreRow } from "../game/StoreBrowser";
 import { Icon } from "../drive/icons";
 
-export type ListSections = Record<ListTab, () => ReactNode>;
+/** What a section is opened with: the words typed on the home, a tile's kinds of store, deals only. */
+export type SectionOpts = { q?: string; types?: StoreType[]; deals?: boolean; title: string; onClose: () => void; swap: (tab: ListTab) => void };
+export type ListSections = Record<ListTab, (o: SectionOpts) => ReactNode>;
 
-export function ListView({ sections, view, onView, place }: {
+type Open = { tab: ListTab; cat: string | null; q?: string; types?: StoreType[]; deals?: boolean; n: number };
+const NEAR_N = 6;
+
+export function ListView({ sections, place, listings, at, loading, hasMetro, onPick, onOther, onMap }: {
   /** Each section's page, drawn only while it's open. */
   sections: ListSections;
-  view: AppView;
-  onView: (v: AppView) => void;
   /** Where the lists are round (the neighbourhood's name, when known). */
   place?: string | null;
-  at?: LatLng | null;
+  /** Every store around (the "Near you" list is its closest few). */
+  listings: Listing[];
+  at: LatLng | null;
+  loading?: boolean;
+  hasMetro?: boolean;
+  onPick: (ref: ListingRef) => void;
+  /** A tile that opens another part of the app (the people's ads, the metro). */
+  onOther: (what: "ads" | "metro") => void;
+  onMap: () => void;
 }) {
-  const [tab, setTabState] = useState<ListTab>("stores");
+  const [open, setOpen] = useState<Open | null>(null);
+  const [q, setQ] = useState("");
+  const seq = useRef(0);
+  // A link can open a section: ?q=pizza (a search from the landing page or Google), ?cat=food (a tile), ?tab=hotels.
   useEffect(() => {
     try {
-      const asked = new URLSearchParams(location.search).get("tab");
-      setTabState(parseListTab(asked ?? localStorage.getItem(LIST_TAB_KEY)));
+      const sp = new URLSearchParams(location.search);
+      const words = sp.get("q")?.trim();
+      const c = findCat(sp.get("cat"));
+      if (words) setOpen({ tab: "stores", cat: null, q: words.slice(0, 80), n: ++seq.current });
+      else if (c) "open" in c.go ? onOther(c.go.open) : setOpen({ cat: c.key, ...c.go, n: ++seq.current });
+      else if (sp.get("tab")) setOpen({ tab: parseListTab(sp.get("tab")), cat: null, n: ++seq.current });
     } catch {}
-  }, []);
-  const setTab = (k: ListTab) => {
-    setTabState(k);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (o: Omit<Open, "n">) => {
+    setOpen({ ...o, n: ++seq.current });
     try {
-      localStorage.setItem(LIST_TAB_KEY, k);
+      localStorage.setItem(LIST_TAB_KEY, o.tab);
     } catch {}
-    main.current?.scrollTo({ top: 0 });
   };
+  const pick = (c: FindCat) => ("open" in c.go ? onOther(c.go.open) : go({ cat: c.key, ...c.go }));
+  const search = (e: React.FormEvent) => {
+    e.preventDefault();
+    const words = q.trim();
+    if (words) go({ tab: "stores", cat: null, q: words });
+  };
+  const cats = useMemo(() => findCats(!!hasMetro), [hasMetro]);
+  const near = useMemo(() => {
+    if (!listings.length) return [];
+    const m = new Map<string, string>();
+    const hay = (l: Listing) => m.get(l.key) ?? (m.set(l.key, hayOf(l, t)), m.get(l.key)!);
+    return filterListings(listings, { sort: "near" }, at, hay).rows.slice(0, NEAR_N);
+  }, [listings, at]);
+
   const [dock, setDock] = useState<HTMLElement | null>(null);
-  const main = useRef<HTMLElement>(null);
-  // The sliding marker under the open tab (app/list.css .lv-tabs::after): its place and width from the
-  // tab's own box, again when the bar resizes (a phone turned, the language switched).
-  const tabs = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const nav = tabs.current;
-    if (!nav) return;
-    const place = () => {
-      const on = nav.querySelector<HTMLElement>("button.on");
-      if (!on) return;
-      nav.style.setProperty("--ix", `${on.offsetLeft}px`);
-      nav.style.setProperty("--iw", `${on.offsetWidth}px`);
-      on.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    };
-    place();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
-    ro?.observe(nav);
-    return () => ro?.disconnect();
-  }, [tab]);
-  return (
-    <div className="lv" data-tab={tab}>
-      <header className="lv-top">
-        <div className="lv-brand">
-          <b>StreetQuest</b>
-          {place && <small dir="auto">📍 {place}</small>}
+  if (open) {
+    const title = open.q ? `«${open.q}»` : t(sectionTitle(open.tab, open.cat));
+    const close = () => setOpen(null);
+    return (
+      <div className="lv" data-tab={open.tab}>
+        <header className="lv-top lv-sub">
+          <button type="button" className="lv-back" onClick={close} aria-label={t("Back")}>
+            <Icon name="back" size={22} />
+          </button>
+          <h1 className="lv-title" dir="auto">{title}</h1>
+        </header>
+        <div className="lv-body">
+          <aside className="lv-side" ref={setDock} aria-label={t("Filters")} />
+          <main className="lv-main">
+            <PageMode dock={dock}>
+              <div key={open.n} className="lv-page">
+                {sections[open.tab]({ q: open.q, types: open.types, deals: open.deals, title, onClose: close, swap: (tab) => go({ tab, cat: null, q: open.q }) })}
+              </div>
+            </PageMode>
+          </main>
         </div>
-        <nav className="lv-tabs" ref={tabs} role="tablist" aria-label={t("Sections")}>
-          {LIST_TABS.map((s) => (
-            <button key={s.key} type="button" role="tab" aria-selected={tab === s.key} className={tab === s.key ? "on" : ""} onClick={() => setTab(s.key)}>
-              <span aria-hidden>{s.emoji}</span>
-              <span>{t(s.label)}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lv fh">
+      <main className="fh-main">
+        <header className="fh-top">
+          <span className="fh-where">
+            <Icon name="pin" size={16} />
+            <span dir="auto">{place || t("Near you")}</span>
+          </span>
+          <h1 className="fh-q">{t("What are you looking for?")}</h1>
+          <form role="search" className="fh-search" onSubmit={search}>
+            <Icon name="search" size={20} />
+            <label htmlFor="fh-q" className="sr-only">{t("Search")}</label>
+            <input id="fh-q" type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Food, a product, an ad, a store, a phone number…")} autoComplete="off" />
+            {q.trim() && <button type="submit" className="fh-go">{t("Search")}</button>}
+          </form>
+        </header>
+
+        <nav className="fh-cats" aria-label={t("Categories")}>
+          {cats.map((c) => (
+            <button key={c.key} type="button" className="fh-cat" onClick={() => pick(c)}>
+              <span className="fh-cat-ic"><Icon name={c.icon} size={26} /></span>
+              <span>{t(c.label)}</span>
             </button>
           ))}
         </nav>
-        <div className="lv-views" role="group" aria-label={t("View")}>
-          {APP_VIEWS.map((v) => (
-            <button key={v.key} type="button" className={view === v.key ? "on" : ""} aria-pressed={view === v.key} onClick={() => onView(v.key)} title={t(v.hint)}>
-              <Icon name={v.icon} size={18} />
-              <span>{t(v.label)}</span>
+
+        <section className="fh-near" aria-labelledby="fh-near-h">
+          <div className="fh-h">
+            <h2 id="fh-near-h">{t("Near you")}</h2>
+            <button type="button" className="link-btn" onClick={onMap}>{t("See on the map")}</button>
+          </div>
+          {near.length ? (
+            <ul className="fx-list">
+              {near.map(({ l, m }) => (
+                <li key={l.key}>
+                  <StoreRow l={l} m={at ? m : null} onPick={() => onPick(l.ref)} />
+                </li>
+              ))}
+            </ul>
+          ) : loading || !at ? (
+            <div className="fx-list" aria-hidden>{[0, 1, 2].map((i) => <div key={i} className="fx-skel" />)}</div>
+          ) : (
+            <p className="fx-empty">{t("Nothing listed right here yet — try the map or another area.")}</p>
+          )}
+          {listings.length > NEAR_N && (
+            <button type="button" className="btn ghost block fh-all" onClick={() => go({ tab: "stores", cat: null })}>
+              {t("All {n} places around", { n: fmtNum(listings.length) })}
             </button>
-          ))}
-        </div>
-      </header>
-      <div className="lv-body">
-        <aside className="lv-side" ref={setDock} aria-label={t("Filters")} />
-        <main className="lv-main" ref={main}>
-          <PageMode dock={dock}>{sections[tab]()}</PageMode>
-        </main>
-      </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }

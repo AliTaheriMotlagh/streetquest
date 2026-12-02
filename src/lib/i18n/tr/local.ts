@@ -234,7 +234,6 @@ const local: Record<string, string> = {
   "Places on the map": "Haritadaki mekânlar",
   Search: "Ara",
   "Products & prices": "Ürünler ve fiyatlar",
-  "Search stores & products": "Dükkân ve ürün ara",
   // Yemeksepeti / Getir (Turkey, lib/yemeksepeti.ts)
   "Order on Yemeksepeti": "Yemeksepeti'nden sipariş ver",
   "Find on Getir": "Getir'de bul",
@@ -296,7 +295,6 @@ const local: Record<string, string> = {
   "Merge": "Yola katılın",
   "Keep left at the fork": "Ayrımda soldan devam edin",
   "Keep right at the fork": "Ayrımda sağdan devam edin",
-  "tickets, stays and trips between cities": "şehirler arası bilet, konaklama ve gezi",
   "Own car": "Kendi aracınız",
   "Flight": "Uçuş",
   "Bus": "Otobüs",

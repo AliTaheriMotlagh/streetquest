@@ -6,25 +6,19 @@ import { NEURAL_PREFS, type NeuralPref, type NeuralWhy } from "@/lib/tts/neural"
 import { downloadMb, extrasOf, languageProgress, neuralNow, neuralPref, onNeuralChange, pickOf, previewVoice, setExtra, setNeuralPref, setPick, speakers, ttsLang, voiceState, warmLanguage } from "../drive/tts/neural";
 import { ROLES, type Role, type TtsLang, type VoiceFamily } from "@/lib/tts/sherpa";
 import { DownloadRow } from "./GameDownload";
-import { ACHIEVEMENTS } from "@/lib/progression";
-import { S } from "@/lib/settings";
-import { RARITY_COLOR, RARITY_LABEL } from "@/lib/catalog";
 import { distanceM, formatDistance, regionKey } from "@/lib/geo";
 import { api, fmtTime, type LatLng, type WorldDelivery, type WorldEvent, type WorldNote, type WorldRide } from "./client";
-import { RIDE_MAX_FARE, RIDE_MIN_FARE, RIDE_MIN_TRIP_M, RIDE_STATUS, suggestFare, type RideStatus } from "@/lib/rides";
+import { RIDE_MIN_TRIP_M, RIDE_STATUS, type RideStatus } from "@/lib/rides";
+import { JOB_MAX_TOMAN, JOB_MIN_TOMAN, currencyOfJob, suggestRideToman } from "@/lib/jobPay";
 import { MoveIcon, Sheet, Tabs, useGame } from "./ui";
-import { QuestsTab } from "./Hero";
 import { askConfirm } from "@/components/Dialogs";
-import { resizePhoto } from "./photo";
 import type { AudioOutput } from "@/lib/audio/spatial";
-import { audioOutput, isMuted, onMuteChange, panning, setAudioOutput, setMuted, sfx, surroundAvailable } from "./sfx";
+import { audioOutput, isMuted, onMuteChange, panning, setAudioOutput, setMuted, surroundAvailable } from "./sfx";
 import { MixSliders } from "./MixSliders";
 import { musicOn, musicVolume, onMusicChange, setMusicOn, setMusicVolume } from "./music";
 import { canInstall, currentPushSub, disablePush, enablePush, isIos, isStandalone, onPwaChange, promptInstall, pushSupported } from "@/components/pwaClient";
 import { Button } from "@/components/Button";
-import { ModeCards } from "./LocationUi";
 import { autoIsLite, onPerfChange, perfMode, setPerfMode, type PerfMode } from "@/components/perf";
-import { LanguagePicker } from "@/components/LanguageSwitch";
 
 const navUrl = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 
@@ -43,109 +37,6 @@ export function LocationField({ label, value, onChange }: { label: string; value
         </Button>
       </div>
     </>
-  );
-}
-
-// ---------------------------------------------------------------- Nearby
-export function NearbyPanel({ onClose, peek }: { onClose: () => void; peek: boolean }) {
-  const { world, pos, act, toast, teleport } = useGame();
-  const [tab, setTab] = useState<"money" | "stores" | "notes">("money");
-  const [note, setNote] = useState("");
-  const [photo, setPhoto] = useState<string | null>(null);
-  const [radius, setRadius] = useState(50);
-  const d = (p: LatLng) => (pos ? distanceM(pos, p) : 0);
-
-  const money = (world?.money ?? []).slice().sort((a, b) => d(a) - d(b));
-  const stores = (world?.places ?? []).slice().sort((a, b) => d(a.place) - d(b.place));
-  const row = (key: string, icon: string, title: string, sub: string, to: LatLng, gold?: boolean) => (
-    <div key={key} className="card list-item">
-      <div className={`icon-tile ${gold ? "money-tile gold" : ""}`}>{icon}</div>
-      <div className="grow">
-        <b>{title}</b>
-        <div className="small muted">{sub}</div>
-      </div>
-      {teleport && d(to) > 40 && <Button className="btn ghost small" onClick={() => teleport(to)}><MoveIcon /></Button>}
-    </div>
-  );
-
-  return (
-    <Sheet title={t("Nearby")} onClose={onClose} peek={peek} help="nearby">
-      <Tabs value={tab} onChange={setTab} tabs={[["money", t("💵 Money ({n})", { n: money.length })], ["stores", t("🏪 Stores ({n})", { n: stores.length })], ["notes", t("Posts ({n})", { n: world?.notes.length ?? 0 })]]} />
-      {tab === "money" &&
-        (money.length ? (
-          money.map((m) => row(m.id, "💵", m.drop ? `✨ ${m.drop.label}` : t("{n} toman", { n: m.amount }), `${m.drop ? `${t("{n} toman", { n: m.amount })}{dot()}` : ""}${formatDistance(d(m))}`, m, !!m.drop))
-        ) : (
-          <div className="empty">{t("No money left nearby. Walk a few blocks — new money appears every 20 minutes.")}</div>
-        ))}
-      {tab === "stores" &&
-        (stores.length ? (
-          stores.map((m) => row(m.id, m.emoji, `${t(m.title)}${dot()}${m.place.name}`, `${t("{n} toman", { n: m.toman })}${dot()}${formatDistance(d(m.place))}`, m.place))
-        ) : (
-          <div className="empty">{t("No store missions around here right now.")}</div>
-        ))}
-      {tab === "notes" && (
-        <>
-          <div className="card">
-            <b>📍 {t("Pin a post right here")}</b>
-            <p className="small muted" style={{ margin: "4px 0 8px" }}>
-              {t("Text and/or a photo. Only players who physically come within the radius can see it. Likes earn you XP.")}
-            </p>
-            <textarea rows={2} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("The best tacos in town are behind this wall…")} dir="auto" />
-            {photo && (
-              <div className="photo-preview">
-                <img src={photo} alt={t("Your photo")} />
-                <Button className="close" onClick={() => setPhoto(null)} aria-label={t("Remove photo")}>✕</Button>
-              </div>
-            )}
-            <div className="row wrap" style={{ marginTop: 8 }}>
-              <label className="btn ghost small" style={{ margin: 0 }}>
-                📸 {photo ? t("Change") : t("Photo")}
-                <input
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!f) return;
-                    try {
-                      setPhoto(await resizePhoto(f));
-                      sfx("photo");
-                    } catch (err) {
-                      toast({ kind: "error", title: (err as Error).message });
-                    }
-                  }}
-                />
-              </label>
-              <select value={radius} onChange={(e) => setRadius(Number(e.target.value))} style={{ width: "auto" }}>
-                {[20, 50, 100, 200].map((r) => (
-                  <option key={r} value={r}>
-                    {t("{n} m radius", { n: r })}
-                  </option>
-                ))}
-              </select>
-              <span className="grow" />
-              <Button
-                className="btn small"
-                disabled={!note.trim() && !photo}
-                onClick={async () => {
-                  const ok = await act(() => api("/api/notes", { body: { body: note, radiusM: radius, photo: photo ?? undefined } }));
-                  if (ok) {
-                    setNote("");
-                    setPhoto(null);
-                  }
-                }}
-              >
-                {t("Post · {n} 🪙", { n: photo ? 15 : 5 })}
-              </Button>
-            </div>
-          </div>
-          {world?.notes.map((n) => (
-            <NoteCard key={n.id} n={n} dist={d(n)} />
-          ))}
-        </>
-      )}
-    </Sheet>
   );
 }
 
@@ -184,6 +75,9 @@ export function NoteCard({ n, dist }: { n: WorldNote; dist: number }) {
 }
 
 // ---------------------------------------------------------------- Jobs (real deliveries)
+/** A job's pay: toman (paid in person at the handover) or, on a request from before the redesign, coins. */
+const pay = (n: number, c?: string) => (currencyOfJob(c) === "toman" ? t("{n} toman", { n: fmtNum(n) }) : `${fmtNum(n)} 🪙`);
+
 type MyDeliveries = {
   sent: (WorldDelivery & { dropoffCode: string; courier: { username: string } | null })[];
   carrying: (WorldDelivery & { sender: { username: string } })[];
@@ -233,11 +127,11 @@ export function JobsPanel({ onClose, peek }: { onClose: () => void; peek: boolea
 }
 
 function DeliveriesTab() {
-  const { world, act, me } = useGame();
+  const { world, act } = useGame();
   const [tab, setTab] = useState<"open" | "carrying" | "sent" | "new">("open");
   const [mine, setMine] = useState<MyDeliveries>({ sent: [], carrying: [] });
   const [codes, setCodes] = useState<Record<string, string>>({});
-  const [f, setF] = useState({ title: "", description: "", pickupLabel: "", dropoffLabel: "", reward: 50 });
+  const [f, setF] = useState({ title: "", description: "", pickupLabel: "", dropoffLabel: "", reward: 50_000 });
   const [pickup, setPickup] = useState<LatLng | null>(null);
   const [dropoff, setDropoff] = useState<LatLng | null>(null);
 
@@ -258,7 +152,7 @@ function DeliveriesTab() {
       }),
     );
     if (ok) {
-      setF({ title: "", description: "", pickupLabel: "", dropoffLabel: "", reward: 50 });
+      setF({ title: "", description: "", pickupLabel: "", dropoffLabel: "", reward: 50_000 });
       setTab("sent");
     }
   };
@@ -285,8 +179,8 @@ function DeliveriesTab() {
               <div key={d.id} className="card">
                 <div className="row">
                   <b className="grow" dir="auto">📦 {d.title}</b>
-                  <span className="tag" style={{ color: "var(--yellow)" }}>
-                    {fmtNum(d.reward)} 🪙
+                  <span className="tag" style={{ color: "var(--leaf)" }}>
+                    {pay(d.reward, d.currency)}
                   </span>
                 </div>
                 <div className="small muted">
@@ -311,7 +205,7 @@ function DeliveriesTab() {
                 <b className="grow" dir="auto">{d.title}</b>
                 <span className="tag">{STATUS[d.status]}</span>
               </div>
-              <div className="small muted">{t("for {name} · reward {n} 🪙", { name: d.sender.username, n: d.reward })}</div>
+              <div className="small muted">{t("for {name} · pays {n}", { name: d.sender.username, n: pay(d.reward, d.currency) })}</div>
               <DeliveryRoute d={d} />
               {d.status === "ACCEPTED" && (
                 <div className="row">
@@ -354,7 +248,7 @@ function DeliveriesTab() {
                 <span className="tag">{STATUS[d.status]}</span>
               </div>
               <div className="small muted">
-                {t("Reward {n} 🪙", { n: d.reward })} {d.courier && `· ${t("courier: {name}", { name: d.courier.username })}`}
+                {t("Pays {n}", { n: pay(d.reward, d.currency) })} {d.courier && `· ${t("courier: {name}", { name: d.courier.username })}`}
               </div>
               <DeliveryRoute d={d} />
               {d.status !== "DELIVERED" && d.status !== "CANCELLED" && (
@@ -364,7 +258,7 @@ function DeliveriesTab() {
               )}
               {d.status === "OPEN" && (
                 <Button className="btn ghost small" onClick={() => doAct(d.id, "cancel")}>
-                  {t("Cancel & refund")}
+                  {currencyOfJob(d.currency) === "toman" ? t("Cancel request") : t("Cancel & refund")}
                 </Button>
               )}
             </div>
@@ -376,7 +270,7 @@ function DeliveriesTab() {
       {tab === "new" && (
         <div>
           <div className="card small">
-            {t("⚠️ Only legal, safe items. No cash, valuables, weapons, drugs, food that can spoil or anything you wouldn't hand to a stranger. The reward is held in escrow and paid when the courier enters the handover code.")}
+            {t("⚠️ Only legal, safe items. No cash, valuables, weapons, drugs, food that can spoil or anything you wouldn't hand to a stranger. You pay the courier yourself, in cash or by card, when they hand it over with the code.")}
           </div>
           <label>{t("What is it?")}</label>
           <input value={f.title} maxLength={60} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={t("Book for my friend")} dir="auto" />
@@ -386,7 +280,7 @@ function DeliveriesTab() {
           <input value={f.pickupLabel} onChange={(e) => setF({ ...f, pickupLabel: e.target.value })} placeholder={t("e.g. Café entrance, 12 Main St")} style={{ marginTop: 6 }} dir="auto" />
           <LocationField label={t("Drop-off point")} value={dropoff} onChange={setDropoff} />
           <input value={f.dropoffLabel} onChange={(e) => setF({ ...f, dropoffLabel: e.target.value })} placeholder={t("e.g. Library front desk")} style={{ marginTop: 6 }} dir="auto" />
-          <label>{t("Reward (coins) — you have {n}", { n: me.coins })}</label>
+          <label>{t("You pay the courier (toman)")}</label>
           <input inputMode="numeric" value={String(f.reward)} onChange={(e) => setF({ ...f, reward: Number(toAsciiDigits(e.target.value).replace(/\D/g, "")) || 0 })} />
           <Button className="btn block" style={{ marginTop: 14 }} disabled={!pickup || !dropoff || f.title.length < 3} onClick={create}>
             {t("Post request")}
@@ -415,14 +309,14 @@ function RideRoute({ r }: { r: WorldRide }) {
       <div><span className="dot-pin a" /> <b dir="auto">{r.pickupLabel}</b> <GoTo lat={r.pickupLat} lng={r.pickupLng} /></div>
       <div className="ride-line" />
       <div><span className="dot-pin b" /> <b dir="auto">{r.dropoffLabel}</b> <GoTo lat={r.dropoffLat} lng={r.dropoffLng} /></div>
-      <div className="muted">{t("{d} trip · {n, plural, one {# seat} other {# seats}}", { d: formatDistance(distanceM(pickupOf(r), dropoffOf(r))), n: r.seats })} · <b style={{ color: "var(--yellow)" }}>{fmtNum(r.fare)} 🪙</b></div>
+      <div className="muted">{t("{d} trip · {n, plural, one {# seat} other {# seats}}", { d: formatDistance(distanceM(pickupOf(r), dropoffOf(r))), n: r.seats })} · <b style={{ color: "var(--leaf)" }}>{pay(r.fare, r.currency)}</b></div>
       {r.note && <div className="muted" dir="auto">“{r.note}”</div>}
     </div>
   );
 }
 
 function RidesTab() {
-  const { world, act, me, pos } = useGame();
+  const { world, act, pos } = useGame();
   const [mine, setMine] = useState<MyRides | null>(null);
   const [pin, setPin] = useState("");
   const [showHistory, setShowHistory] = useState(false);
@@ -458,7 +352,7 @@ function RidesTab() {
     }
     return ok;
   };
-  const suggested = pickup && dropoff ? suggestFare(pickup, dropoff) : RIDE_MIN_FARE;
+  const suggested = pickup && dropoff ? suggestRideToman(pickup, dropoff) : JOB_MIN_TOMAN;
   const price = fare === null ? suggested : Number(fare) || 0;
   const trip = pickup && dropoff ? distanceM(pickup, dropoff) : 0;
   // Say why the button is off instead of just greying it out.
@@ -472,12 +366,10 @@ function RidesTab() {
           ? t("Name the pickup spot so the driver can find you")
           : form.dropoffLabel.trim().length < 2
             ? t("Name the destination")
-            : price < RIDE_MIN_FARE
-              ? t("The minimum fare is {n} 🪙", { n: RIDE_MIN_FARE })
-              : price > RIDE_MAX_FARE
-                ? t("The maximum fare is {n} 🪙", { n: RIDE_MAX_FARE })
-                : price > me.coins
-                  ? t("Not enough coins — you have {n} 🪙", { n: me.coins })
+            : price < JOB_MIN_TOMAN
+              ? t("The minimum fare is {n} toman", { n: fmtNum(JOB_MIN_TOMAN) })
+              : price > JOB_MAX_TOMAN
+                ? t("The maximum fare is {n} toman", { n: fmtNum(JOB_MAX_TOMAN) })
                   : null;
   const request = async () => {
     if (!pickup || !dropoff || problem) return;
@@ -506,7 +398,7 @@ function RidesTab() {
             <b className="grow">🚕 {t("Your ride")}</b>
             <span className="tag">{t(RIDE_STATUS[r.status as RideStatus])}</span>
           </div>
-          {r.status === "REQUESTED" && <p className="small muted">{t("Waiting for a driver nearby… Your fare is held safely and refunded if nobody accepts.")}</p>}
+          {r.status === "REQUESTED" && <p className="small muted">{t("Waiting for a driver nearby… You pay them when you arrive.")}</p>}
           {r.driver && (
             <div className="ride-peer">
               <span className="ride-avatar">{r.driver.avatar}</span>
@@ -529,14 +421,14 @@ function RidesTab() {
           {r.status === "ONBOARD" && (
             <>
               <p className="small muted">{t("{d} to go.", { d: away(pos, dropoffOf(r)) })}</p>
-              <Button className="btn green block" onClick={() => askConfirm(t("Arrived?"), { body: t("This pays {name} the {n}-coin fare.", { name: r.driver?.username ?? t("your driver"), n: r.fare }), ok: t("🏁 I've arrived") }).then((ok) => ok && doAct(r.id, "arrive"))}>
+              <Button className="btn green block" onClick={() => askConfirm(t("Arrived?"), { body: t("Pay {name} {n} now.", { name: r.driver?.username ?? t("your driver"), n: pay(r.fare, r.currency) }), ok: t("🏁 I've arrived") }).then((ok) => ok && doAct(r.id, "arrive"))}>
                 {t("🏁 I've arrived")}
               </Button>
             </>
           )}
           {(r.status === "REQUESTED" || r.status === "ACCEPTED") && (
-            <Button className="btn ghost small" onClick={() => askConfirm(t("Cancel this ride?"), { body: t("Your fare is refunded in full."), ok: t("Cancel ride"), cancel: t("Keep waiting"), danger: true }).then((ok) => ok && doAct(r.id, "cancel"))}>
-              {t("Cancel & refund")}
+            <Button className="btn ghost small" onClick={() => askConfirm(t("Cancel this ride?"), { body: currencyOfJob(r.currency) === "toman" ? undefined : t("Your fare is refunded in full."), ok: t("Cancel ride"), cancel: t("Keep waiting"), danger: true }).then((ok) => ok && doAct(r.id, "cancel"))}>
+              {currencyOfJob(r.currency) === "toman" ? t("Cancel ride") : t("Cancel & refund")}
             </Button>
           )}
         </div>
@@ -573,7 +465,7 @@ function RidesTab() {
           )}
           {dr.status === "ONBOARD" && (
             <>
-              <Button className="btn green block" onClick={() => doAct(dr.id, "complete")}>{t("🏁 End ride · collect {n} 🪙", { n: dr.fare })}</Button>
+              <Button className="btn green block" onClick={() => doAct(dr.id, "complete")}>{t("🏁 End ride · collect {n}", { n: pay(dr.fare, dr.currency) })}</Button>
               <p className="small muted">{t("Both of you need to be at the drop-off — or your rider taps “I've arrived”.")}</p>
             </>
           )}
@@ -596,11 +488,11 @@ function RidesTab() {
               </select>
             </div>
             <div>
-              <label>{t("Fare (🪙) · you have {n}", { n: me.coins })}</label>
+              <label>{t("Fare (toman)")}</label>
               <input
                 type="text"
                 inputMode="numeric"
-                maxLength={5}
+                maxLength={8}
                 value={fare ?? String(suggested)}
                 onChange={(e) => setFare(toAsciiDigits(e.target.value).replace(/\D/g, "").replace(/^0+(?=\d)/, ""))}
                 onBlur={() => fare === "" && setFare(null)}
@@ -609,7 +501,7 @@ function RidesTab() {
           </div>
           {pickup && dropoff && (
             <p className="small muted">
-              {t("{d} trip · suggested {n} 🪙", { d: formatDistance(trip), n: suggested })}
+              {t("{d} trip · suggested {n} toman", { d: formatDistance(trip), n: fmtNum(suggested) })}
               {fare !== null && price !== suggested && <> · <a href="#" onClick={(e) => (e.preventDefault(), setFare(null))}>{t("use suggestion")}</a></>}
             </p>
           )}
@@ -621,11 +513,11 @@ function RidesTab() {
             disabled={!!problem}
             onClick={request}
           >
-            {t("Request car · {n} 🪙", { n: price })}
+            {t("Request car · {n} toman", { n: fmtNum(price) })}
           </Button>
           {problem && <p className="small" style={{ marginTop: 6, color: "var(--yellow)" }}>{problem}</p>}
           <p className="small muted" style={{ marginTop: 8 }}>
-            {t("⚠️ Rides are with other real players. Only get in with people you trust, wear a seatbelt and follow local laws. The fare is held until you arrive.")}
+            {t("⚠️ Rides are with other real players. Only get in with people you trust, wear a seatbelt and follow local laws. You pay the driver when you arrive.")}
           </p>
         </details>
       )}
@@ -666,7 +558,7 @@ function RidesTab() {
                   <span className="tag">{t(RIDE_STATUS[h.status as RideStatus])}</span>
                 </div>
                 <div className="muted">
-                  {h.mine === "rider" ? (h.driver ? t("with {name}", { name: h.driver.username }) : t("no driver")) : t("for {name}", { name: h.rider.username })} · {fmtNum(h.fare)} 🪙 · {fmtTime(h.createdAt)}
+                  {h.mine === "rider" ? (h.driver ? t("with {name}", { name: h.driver.username }) : t("no driver")) : t("for {name}", { name: h.rider.username })} · {pay(h.fare, h.currency)} · {fmtTime(h.createdAt)}
                 </div>
               </div>
             ))}
@@ -1034,242 +926,6 @@ export function EventsPanel({ onClose, peek }: { onClose: () => void; peek: bool
   );
 }
 
-// ---------------------------------------------------------------- Profile
-const AVATARS = ["🕶️", "😎", "🦊", "🐺", "🐯", "🤖", "👽", "🥷", "🧛", "🦸", "🐉", "💀"];
-
-export type HeroTabId = "quests" | "bag" | "awards" | "stats";
-export function ProfilePanel({ onClose, peek, initialTab = "quests" }: { onClose: () => void; peek: boolean; initialTab?: HeroTabId }) {
-  const { me, act, refresh, setHomeMode, startTour } = useGame();
-  const [tab, setTab] = useState<HeroTabId>(initialTab);
-  const refLink = typeof window !== "undefined" ? `${location.origin}/?ref=${me.referralCode}` : "";
-
-  return (
-    <Sheet title={t("Profile")} onClose={onClose} peek={peek} help="hero">
-      <div className="row" style={{ marginBottom: 12 }}>
-        <div className="avatar" style={{ width: 64, height: 64, fontSize: 36 }}>
-          {me.avatar}
-          <span className="lvl">{me.level}</span>
-        </div>
-        <div className="grow">
-          <h2 style={{ fontSize: 22 }}>{me.username}</h2>
-          <div className="small" style={{ color: "var(--yellow)" }}>
-            {me.title}
-          </div>
-          <div className="xpbar" style={{ width: "100%" }}>
-            <i style={{ width: `${me.levelPct * 100}%` }} />
-          </div>
-          <div className="small muted">
-            {t("{xp} / {next} XP", { xp: me.xp, next: me.nextLevelXp })}
-          </div>
-        </div>
-      </div>
-
-      {me.dailyAvailable && (
-        <div className="card hl row">
-          <div className="grow">
-            <b>🎁 {t("Daily drop ready")}</b>
-            <div className="small muted">
-              {t("Streak {n} → +{coins} coins, +{xp} XP", { n: me.streak, coins: me.dailyReward.coins, xp: me.dailyReward.xp })}{me.dailyReward.gems ? `, +${fmtNum(me.dailyReward.gems)} 💎` : ""}
-            </div>
-          </div>
-          <Button className="btn yellow small" onClick={() => act(() => api("/api/daily", { body: {} }))}>
-            {t("Claim")}
-          </Button>
-        </div>
-      )}
-
-      <div className="res-bar">
-        <span>💵 {t("{n} toman", { n: me.toman })}</span>
-        <span>💎 {fmtNum(me.gems)}</span>
-        <span>🪙 {fmtNum(me.coins)}</span>
-      </div>
-
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          ["quests", me.questsReady ? t("📜 Quests ({n})", { n: me.questsReady }) : t("📜 Quests")],
-          ["stats", t("⚙️ Settings")],
-          ["bag", t("Bag ({n})", { n: me.inventory.reduce((s, i) => s + i.qty, 0) })],
-          ["awards", t("Awards ({n})", { n: me.achievements.length })],
-        ]}
-      />
-
-      {tab === "stats" && (
-        <>
-          <label>{t("Language")}</label>
-          <LanguagePicker />
-          <label>{t("Play mode")}</label>
-          <ModeCards home={!!me.remotePlay} homeLocked={!S.remoteEnabled} onPick={(h) => h !== !!me.remotePlay && setHomeMode(h)} />
-          <p className="small muted">{t("Each money pickup pays {gps} toman when you walk there, {home} toman from home. Sprints and walking goals need real walking.", { gps: S.moneyGps, home: S.moneyHome })}</p>
-          <AppSettings />
-          <SoundSettings />
-          <GraphicsSettings />
-          <div className="row wrap" style={{ marginTop: 8 }}>
-            <Button className="btn cyan small" onClick={startTour}>📖 {t("Replay tutorial")}</Button>
-            <Button className="btn ghost small" onClick={() => { try { Object.keys(localStorage).filter((k) => k.startsWith("sq_help_")).forEach((k) => localStorage.removeItem(k)); } catch {} }}>💡 {t("Show all tips again")}</Button>
-          </div>
-          <div className="grid3">
-            <div className="stat"><b>{fmtNum(me.toman)}</b><span>{t("Toman")}</span></div>
-            <div className="stat"><b>🔥 {fmtNum(me.streak)}</b><span>{t("Streak")}</span></div>
-            <div className="stat"><b>{fmtNum(me.achievements.length)}</b><span>{t("Awards")}</span></div>
-          </div>
-          <label>{t("Callsign")}</label>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const username = String(new FormData(e.currentTarget).get("username") ?? "").trim();
-              if (username && username !== me.username) act(() => api("/api/me", { method: "PATCH", body: { username } }).then(() => ({ message: t("You're now {name}", { name: username }) })));
-            }}
-          >
-            <input name="username" defaultValue={me.username} maxLength={20} minLength={3} pattern="[A-Za-z0-9_]+" dir="ltr" title={t("Letters, numbers and _ only (English letters)")} />
-            <Button className="btn ghost small">{t("Save")}</Button>
-          </form>
-          <p className="small muted">{t("No account needed — your progress is saved in this browser.")}</p>
-          <label>{t("Avatar")}</label>
-          <div className="row wrap">
-            {AVATARS.map((a) => (
-              <Button
-                key={a}
-                className="btn ghost small"
-                style={{ fontSize: 20, outline: a === me.avatar ? "2px solid var(--pink)" : undefined }}
-                onClick={() => api("/api/me", { method: "PATCH", body: { avatar: a } }).then(refresh)}
-              >
-                {a}
-              </Button>
-            ))}
-          </div>
-          <label>{t("Invite friends — you both get {n} coins", { n: S.referralCoins })}</label>
-          <div className="row">
-            <input readOnly value={refLink} className="mono small" dir="ltr" onFocus={(e) => e.target.select()} />
-            <Button
-              className="btn cyan small"
-              onClick={() => (navigator.share ? navigator.share({ title: t("Play StreetQuest with me"), url: refLink }).catch(() => {}) : navigator.clipboard.writeText(refLink))}
-            >
-              {t("Share")}
-            </Button>
-          </div>
-          <p className="small muted">
-            {t("Timezone: {tz} (daily reset at your local midnight)", { tz: me.timezone })}
-          </p>
-          <div className="row wrap" style={{ marginTop: 10 }}>
-            {me.role === "ADMIN" && (
-              <a className="btn yellow small" href="/admin">
-                {t("Admin panel")}
-              </a>
-            )}
-
-          </div>
-        </>
-      )}
-
-      {tab === "quests" && <QuestsTab />}
-
-      {tab === "bag" && <BagTab />}
-
-      {tab === "awards" && (
-        <div className="ach">
-          {ACHIEVEMENTS.map((a) => (
-            <div key={a.key} className={me.achievements.includes(a.key) ? "" : "locked"} title={t(a.desc)}>
-              <b>{a.emoji}</b>
-              {t(a.name)}
-            </div>
-          ))}
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
-// ---------------------------------------------------------------- Bag (multi-select selling)
-const RARITY_ORDER = { legendary: 0, epic: 1, rare: 2, common: 3 } as const;
-
-function BagTab() {
-  const { me, act } = useGame();
-  const [sel, setSel] = useState<Record<string, number>>({});
-  const [selecting, setSelecting] = useState(false);
-  const [filter, setFilter] = useState<"all" | "food" | "common" | "rare" | "epic" | "legendary">("all");
-  const price = (key: string) => Math.round((me.inventory.find((i) => i.key === key)?.def.value ?? 0) * S.sellMult);
-  const items = [...me.inventory]
-    .filter((i) => filter === "all" || (filter === "food" ? !!i.def.food : i.def.rarity === filter))
-    .sort((a, b) => RARITY_ORDER[a.def.rarity] - RARITY_ORDER[b.def.rarity] || b.def.value - a.def.value);
-  const chosen = Object.entries(sel).filter(([k, q]) => q > 0 && me.inventory.some((i) => i.key === k));
-  const total = chosen.reduce((s, [k, q]) => s + price(k) * q, 0);
-  const count = chosen.reduce((s, [, q]) => s + q, 0);
-  const bagValue = me.inventory.reduce((s, i) => s + price(i.key) * i.qty, 0);
-  const toggle = (key: string, qty: number) => setSel((s) => ({ ...s, [key]: s[key] ? 0 : qty }));
-  const setQty = (key: string, q: number, max: number) => setSel((s) => ({ ...s, [key]: Math.max(0, Math.min(max, q)) }));
-  // Items are tiles, not buttons: guard against a double tap opening two sell dialogs.
-  const selling = useRef(false);
-  const sellNow = async (list: [string, number][]) => {
-    const n = list.reduce((s, [, q]) => s + q, 0);
-    const coins = list.reduce((s, [k, q]) => s + price(k) * q, 0);
-    if (!n || selling.current) return;
-    selling.current = true;
-    await askConfirm(t("Sell {n, plural, one {# item} other {# items}} for {coins} coins?", { n, coins }), { ok: t("Sell for {n} 🪙", { n: coins }), danger: true }).then(async (ok) => {
-      if (!ok) return;
-      const done = await act(() => api("/api/inventory", { body: { action: "sellMany", items: list.map(([itemKey, qty]) => ({ itemKey, qty })) } }));
-      if (done) {
-        setSel({});
-        setSelecting(false);
-      }
-    }).finally(() => (selling.current = false));
-  };
-
-  if (!me.inventory.length) return <div className="empty">{t("🎒 Your bag is empty. Go collect something!")}</div>;
-  return (
-    <>
-      <div className="row wrap" style={{ marginBottom: 8, justifyContent: "space-between" }}>
-        <span className="small muted">{t("{n} items · worth {coins} 🪙", { n: me.inventory.reduce((s, i) => s + i.qty, 0), coins: bagValue })}</span>
-        <div className="row">
-          {selecting && <Button className="btn ghost small" onClick={() => setSel(Object.fromEntries(items.map((i) => [i.key, i.qty])))}>{t("Select all")}</Button>}
-          <Button className={`btn small ${selecting ? "yellow" : "ghost"}`} onClick={() => (setSelecting(!selecting), setSel({}))}>{selecting ? t("Done") : t("☑️ Select")}</Button>
-        </div>
-      </div>
-      <div className="tabs">
-        {(["all", "food", "common", "rare", "epic", "legendary"] as const).map((f) => (
-          <Button key={f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)} style={f !== "all" && f !== "food" ? { color: RARITY_COLOR[f] } : undefined}>{f === "all" ? t("All") : f === "food" ? t("🍔 Food") : t(RARITY_LABEL[f])}</Button>
-        ))}
-      </div>
-      <p className="small muted">{selecting ? t("Tap items to pick them, adjust how many with − / +, then sell them in one go.") : t("Tap an item to sell it, or use ☑️ Select to sell many at once. Food can be eaten in Hero → Life.")}</p>
-      <div className="inv">
-        {items.map((i) => {
-          const q = sel[i.key] ?? 0;
-          return (
-            <div
-              key={i.key}
-              className={`inv-item ${i.def.rarity} ${q ? "picked" : ""}`}
-              style={{ borderColor: RARITY_COLOR[i.def.rarity] }}
-              title={t(i.def.blurb)}
-              onClick={() => (selecting ? toggle(i.key, i.qty) : sellNow([[i.key, 1]]))}
-            >
-              <span className="q">×{fmtNum(i.qty)}</span>
-              {q > 0 && <span className="check">✓</span>}
-              <div className="e">{i.def.emoji}</div>
-              <div className="n">{t(i.def.name)}</div>
-              <div className="v">{fmtNum(price(i.key))} 🪙</div>
-              {selecting && q > 0 && (
-                <div className="stepper" onClick={(e) => e.stopPropagation()}>
-                  <Button onClick={() => setQty(i.key, q - 1, i.qty)} aria-label={t("Fewer")}>−</Button>
-                  <b>{fmtNum(q)}</b>
-                  <Button onClick={() => setQty(i.key, q + 1, i.qty)} aria-label={t("More")}>+</Button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {selecting && (
-        <div className="sell-bar">
-          <span className="grow">{count ? <>{t("Selected")} <b>{fmtNum(count)}</b> · <b style={{ color: "var(--yellow)" }}>{fmtNum(total)} 🪙</b></> : t("Nothing selected")}</span>
-          <Button className="btn yellow" disabled={!count} onClick={() => sellNow(chosen)}>💰 {t("Sell selected")}</Button>
-        </div>
-      )}
-    </>
-  );
-}
-
 // ---------------------------------------------------------------- sound & music
 
 const AUDIO_OUTS: [AudioOutput, string][] = [
@@ -1278,7 +934,7 @@ const AUDIO_OUTS: [AudioOutput, string][] = [
   ["speakers", msg("Speakers")],
   ["surround", msg("5.1")],
 ];
-function SoundSettings() {
+export function SoundSettings() {
   const [, force] = useState(0);
   useEffect(() => {
     const a = onMusicChange(() => force((n) => n + 1));
@@ -1430,7 +1086,7 @@ const PERF_MODES: [PerfMode, string][] = [
   ["lite", msg("Lite")],
   ["full", msg("Full")],
 ];
-function GraphicsSettings() {
+export function GraphicsSettings() {
   const [, force] = useState(0);
   useEffect(() => onPerfChange(() => force((n) => n + 1)), []);
   const mode = perfMode();
@@ -1458,7 +1114,7 @@ function GraphicsSettings() {
 }
 
 // ---------------------------------------------------------------- app install + notifications
-function AppSettings() {
+export function AppSettings() {
   const { act, toast } = useGame();
   const [, force] = useState(0);
   const [push, setPush] = useState<"unknown" | "on" | "off" | "blocked" | "unsupported">("unknown");
@@ -1479,7 +1135,7 @@ function AppSettings() {
       } else {
         await enablePush();
         setPush("on");
-        toast({ kind: "reward", title: t("🔔 Notifications on"), body: t("We'll tell you about money drops, cash-outs and your crew.") });
+        toast({ kind: "reward", title: t("🔔 Notifications on"), body: t("We'll tell you about orders, messages and replies to your ads.") });
       }
     } catch (e) {
       toast({ kind: "error", title: (e as Error).message });
@@ -1504,7 +1160,7 @@ function AppSettings() {
           )}
         </div>
         <div className="row">
-          <span className="grow">🔔 {t("Notifications")}<div className="small muted">{push === "blocked" ? t("Blocked — allow them in your browser's site settings") : push === "unsupported" ? (isIos() ? t("Install the app first (iOS 16.4+)") : t("Not supported in this browser")) : t("Raids on your base, rewards, crew messages")}</div></span>
+          <span className="grow">🔔 {t("Notifications")}<div className="small muted">{push === "blocked" ? t("Blocked — allow them in your browser's site settings") : push === "unsupported" ? (isIos() ? t("Install the app first (iOS 16.4+)") : t("Not supported in this browser")) : t("Orders, messages, replies to your ads")}</div></span>
           {push === "on" || push === "off" ? (
             <Button className={`btn small ${push === "on" ? "green" : "ghost"}`} disabled={busy} onClick={toggle}>{push === "on" ? t("On") : t("Off")}</Button>
           ) : null}

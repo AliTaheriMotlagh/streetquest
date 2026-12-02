@@ -81,7 +81,6 @@ const empire: Record<string, string> = {
   "Spend {n} walked steps for {m} minutes of income": "{n} قدم خرج کن و درآمد {m} دقیقه رو همین الان بگیر",
   "Rush": "توربو",
   "{n} / {goal}": "{n} / {goal}",
-  "{n} of {goal} steps today — they power your Empire": "{n} از {goal} قدم امروز — سوخت امپراتوریت",
 
   // ---- quests, goals, achievements, help
   "Ten Thousand Steps": "ده هزار قدم",
@@ -95,8 +94,6 @@ const empire: Record<string, string> = {
   "Step Master": "استاد قدم",
   "Steps walked": "قدم‌های برداشته‌شده",
   "Empire ranks reached": "رتبه‌های امپراتوری",
-  "Idle street empire": "امپراتوری خیابونی",
-  "Build a business empire that earns while you're away — and every step you walk makes it grow faster.": "یه امپراتوری تجاری بساز که وقتی نیستی هم پول درمیاره — و هر قدمی که برمی‌داری سریع‌ترش می‌کنه.",
   "Your Street Empire idle game, story missions, GPS games and weekly goals with big rewards.": "بازی امپراتوری خیابونیت، مأموریت‌های داستانی، بازی‌های GPS و هدف‌های هفتگی با جایزه‌های بزرگ.",
   "Empire: an idle tycoon. Buy businesses, tap them to earn, hire managers so they earn on their own — even while you're away.": "امپراتوری: یه بازی سرمایه‌داری. کسب‌وکار بخر، روش بزن تا پول دربیاره، مدیر استخدام کن تا خودش پول دربیاره — حتی وقتی نیستی.",
   "Real-world GPS games around wherever you are. You've walked {d} so far.": "بازی‌های GPS توی دنیای واقعی، هر جا که باشی. تا حالا {d} پیاده‌روی کردی.",

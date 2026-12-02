@@ -51,5 +51,6 @@ describe("map styles", () => {
   it("start on the default look, and an unknown id falls back to it", () => {
     assert.equal(mapStyle("nope"), DEFAULT_STYLE);
     assert.equal(mapStyle(null), DEFAULT_STYLE);
+    assert.equal(DEFAULT_STYLE.id, "classic", "the plain street map, not the game's fantasy look");
   });
 });

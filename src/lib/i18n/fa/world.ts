@@ -134,9 +134,7 @@ const world: Record<string, string> = {
   Gas: "گاز",
   "W/↑ gas · S/↓ brake · A D/← → steer · Space drift · Z focus · Shift nitro · H horn · C camera": "W/↑ گاز • S/↓ ترمز • A D/← → فرمون • Space دریفت • Z تمرکز • Shift نیترو • H بوق • C دوربین",
   DRIFT: "دریفت",
-  "Drive the 3D city": "توی شهر سه‌بعدی رانندگی کن",
   "See your street in 3D": "خیابونت رو سه‌بعدی ببین",
-  DRIVE: "رانندگی",
   "3D": "سه‌بعدی",
   "Map style": "ظاهر نقشه",
   "{style} map can't load on this connection — pick another style": "نقشهٔ {style} با این اینترنت باز نمی‌شه — یه ظاهر دیگه انتخاب کن",
@@ -225,7 +223,6 @@ const world: Record<string, string> = {
   // ---- business center
   "Business center": "مرکز کسب‌وکار",
   "Own a real store?": "مغازهٔ واقعی داری؟",
-  "Put it on the game map and bring players through your door.": "بذارش روی نقشهٔ بازی و بازیکن‌ها رو بکشون دمِ درت.",
   "Put your store on the map": "مغازه‌ات رو بذار روی نقشه",
   "Store details": "مشخصات مغازه",
   "New mission": "مأموریت جدید",

@@ -1,13 +1,7 @@
 // The game shell: HUD, banners, floating buttons and the tap-on-map cards (Game.tsx).
 const game: Record<string, string> = {
   // ---- HUD & time of day
-  NIGHT: "شب",
-  DAWN: "سحر",
-  DAY: "روز",
-  DUSK: "غروب",
   "Gem store": "فروشگاه جم",
-  "Driving: the map zooms out and walking goals pause": "در حال رانندگی: نقشه دورتر رو نشون می‌ده و هدف‌های پیاده‌روی متوقف می‌شن",
-  "Playing from home — tap to switch back to GPS": "بازی از خونه — بزن تا برگردی به GPS",
   "Turn test mode off": "خاموش کردن حالت آزمایشی",
   TEST: "آزمایشی",
   "Claim reward!": "جایزه‌ات رو بگیر!",
@@ -84,9 +78,7 @@ const game: Record<string, string> = {
   "HQ level": "سطح مقر",
 
   // ---- map card: pings, flags, strikes, players
-  "In your crew": "تو اکیپته",
   "~ approximate location": "~ موقعیت تقریبی",
-  "Add to crew": "اضافه به اکیپ",
 
   // ---- who's online (Online.tsx)
   "Players online now — tap to see who": "بازیکن‌های آنلاین — بزن تا ببینی کی‌ان",
@@ -130,10 +122,6 @@ const game: Record<string, string> = {
   "Tabriz": "تبریز",
   "Three ways to use it: List for shopping, Map for the stores around you, Game for everything. Your wallet is the green chip up top.": "سه جور می‌شه استفاده کرد: «فهرست» برای خرید، «نقشه» برای مغازه‌های اطرافت، «بازی» برای همه‌چیز. کیف پولت همون دکمهٔ سبز بالاست.",
   "List": "فهرست",
-  "Stores and prices, no map": "مغازه‌ها و قیمت‌ها، بدون نقشه",
-  "Stores and places on the map": "مغازه‌ها و جاها روی نقشه",
-  "Money on the streets, missions, the 3D city": "پول توی خیابون‌ها، مأموریت‌ها، شهر سه‌بعدی",
-  "Stores, prices and a game — on your real streets": "مغازه‌ها، قیمت‌ها و یه بازی — توی خیابون‌های واقعی خودت",
   "Location isn't available on this device": "موقعیت‌یابی روی این دستگاه در دسترس نیست",
   "You're back where you really are": "برگشتی همون‌جایی که واقعاً هستی",
   "Couldn't get your real location — is location allowed?": "موقعیت واقعی‌ات پیدا نشد — دسترسی موقعیت رو دادی؟",

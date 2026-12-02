@@ -2,14 +2,13 @@
 import { Guard } from "../Guard";
 import dynamic from "next/dynamic";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { fmtNum, msg, t, toAsciiDigits, dot } from "@/lib/i18n";
+import { fmtNum, msg, t, dot } from "@/lib/i18n";
 import { useT } from "@/components/I18nProvider";
 import { applyConfig } from "@/lib/config";
 import { S } from "@/lib/settings";
 import { distanceM, formatDistance } from "@/lib/geo";
 import { homeSpeedKmh, stepWalk, walkOf, type Walk } from "@/lib/homeWalk";
 import { INTERACT_RADIUS_M } from "@/lib/reach";
-import type { HeroTabId } from "./Panels";
 import { countryAt, deliveryAt, sourceAt, type CountrySource } from "@/lib/region";
 import { api, fmtTime, type LatLng, type Me, type Selected, type World, type WorldPlayer, type WorldSpot } from "./client";
 import { ExploreBar } from "./Explore";
@@ -17,7 +16,6 @@ import { EXPLORE_PLACES, exploreMoved } from "@/lib/explore";
 import { NoteCard } from "./Panels";
 import { LotteryCard } from "./Lottery";
 import { sfx, isMuted, setMuted, onMuteChange } from "./sfx";
-import { setMusicMood, startMusic } from "./music";
 import { InboxPanel } from "./Inbox";
 import { Tour, TOUR_KEY } from "./Help";
 import { isQuiet } from "@/lib/quiet";
@@ -25,30 +23,28 @@ import { stepText, TURN_ICON } from "@/lib/routeSteps";
 import { enablePush, pushSupported, reportAway, swEnabled, syncPush } from "@/components/pwaClient";
 import { askConfirm } from "@/components/Dialogs";
 import { CallScreen, type CallInvite, type CallPeer } from "./Call";
-import { CrewPanel, EventsPanel, JobsPanel, NearbyPanel, ProfilePanel } from "./Panels";
-import { MarketPanel } from "./Market";
+import { CrewPanel, EventsPanel, JobsPanel } from "./Panels";
+import { MarketPanel, type MarketStart } from "./Market";
+import { MePanel } from "./MePanel";
+import { PostSheet } from "./PostSheet";
 import { SHOP_WARN_MS } from "@/lib/shops";
 import { Ctx, MoveIcon, Sheet, useGame, type GameCtx, type PanelId, type Toast } from "./ui";
 import { getLocation, useLocation, useWakeLock } from "./useLocation";
 import { GpsChip, LocationGate, markModeAsked, ModePrompt, useModePrompt } from "./LocationUi";
 import { guardPageZoom } from "./zoomGuard";
-import { AdModal, type AdOffer, celebrate, CelebrationLayer, Directions, GpsBanner, PlayPanel, StorePanel, useGpsGame } from "./Play";
+import { AdModal, type AdOffer, celebrate, CelebrationLayer, Directions, GpsBanner, useGpsGame } from "./Play";
 import { flyRewards, parseRewards } from "./Rewards";
 import { Toasts, toastLife } from "./Toasts";
 import { AskCards } from "./Asks";
 import { ASKS_CHANGED, askOfTag, asksFrom, mergeAsks, syncAsks, type Ask } from "@/lib/asks";
-import { ReadyTray, Wallet } from "./Hud";
 import { Button } from "@/components/Button";
 import { EmojiArtLayer } from "@/components/art/EmojiArt";
-import { Art } from "@/components/art/Art";
-import { Icon, type IconName } from "../drive/icons";
+import { Icon } from "../drive/icons";
 import { LoadingScene } from "../LoadingScene";
 import { DownloadLine } from "./GameDownload";
 import { shouldAutoDownload, startGameDownload } from "./downloader";
-import { APP_VIEWS, layerShown, parseView, VIEW_KEY, type AppView } from "@/lib/appView";
+import { activeTab, APP_TABS, layerShown, parseView, VIEW_KEY, type AppView } from "@/lib/appView";
 import { queueScenario } from "../drive/scenarioLink";
-import { pedometer, useSteps } from "./steps";
-import { STEP_GOAL } from "@/lib/idle";
 import { BizCard, PlaceCard, SpotCard } from "./PlaceCards";
 import { SiktirSheet, type SiktirTarget } from "./Siktir";
 import { useSiktirSpots } from "./siktirSpots";
@@ -63,7 +59,7 @@ import { focusOf, metroPaths, onFocus } from "@/lib/transit/draw";
 import "./samples";
 import { BusStopCard, LiveBusCard, MetroSheet, StationCard } from "./TransitCard";
 import type { TransitPins } from "./GameMap";
-import { OnlineChip, OnlineSheet } from "./Online";
+import { OnlineSheet } from "./Online";
 import { oneEach, VENDOR_KIND_KEYS, VENDOR_KINDS, type Deal, type DivarArea, type TorobPlace, type Vendor, type VendorKind } from "@/lib/localData";
 import { PLACE_CATS, type PlaceCat } from "@/lib/places";
 import { MapFilter } from "./MapFilter";
@@ -96,17 +92,6 @@ const Drive = memo(dynamic(() => {
   ssr: false,
   loading: () => <LoadingScene className="dboot" title={t("StreetQuest")} sub={t("Your real city, in 3D")} stage={t("Loading the 3D city…")} note={<DownloadLine />} />,
 }));
-
-// Line icons, one set with the pins and the 3D HUD (the bottom bar never draws an emoji).
-const NAV: [PanelId, IconName, string][] = [
-  ["nearby", "target", msg("Nearby")],
-  ["wallet", "wallet", msg("Wallet")],
-  ["play", "gamepad", msg("Play")],
-  ["market", "bag", msg("Market")],
-  ["jobs", "box", msg("Jobs")],
-  ["social", "globe", msg("Social")],
-  ["me", "user", msg("Profile")],
-];
 
 const TEST_MODE_KEY = "sq_test_mode";
 /** The game's poll (/api/sync): how often while in use, and once idle this long (Game's sync effect). */
@@ -186,8 +171,6 @@ function offRouteM(p: LatLng, line: [number, number][]) {
 const FLUSH_WAIT_MS = 2500;
 const TOAST_OUT_MS = 220;
 
-const PHASE_ICON = { night: "🌙", dawn: "🌅", day: "☀️", dusk: "🌇" } as const;
-const PHASE_LABEL = { night: msg("NIGHT"), dawn: msg("DAWN"), day: msg("DAY"), dusk: msg("DUSK") } as const;
 
 export default function Game() {
   // The loading screen is also rendered on the server: it needs the request's language.
@@ -206,9 +189,10 @@ export default function Game() {
   const [panel, setPanel] = useState<PanelId | null>(null);
   // Opening a panel mounts a lot of UI. It renders as a transition, so the tapped tab
   // lights up at once and the phone stays responsive while the panel builds.
-  const [panelPending, startPanel] = useTransition();
-  const [navTo, setNavTo] = useState<PanelId | null>(null);
+  const [, startPanel] = useTransition();
   const [marketFocus, setMarketFocus] = useState<string | null>(null); // a shop tapped on the map
+  // Where the Market opens (＋ Post → a new ad, Me → my orders…); a new start remounts it there.
+  const [marketStart, setMarketStart] = useState<MarketStart>("browse");
   const [selected, setSelected] = useState<Selected | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [toasts, setToasts] = useState<(Toast & { out?: boolean })[]>([]);
@@ -238,18 +222,17 @@ export default function Game() {
   // The 3D city (drive mode), optionally heading somewhere; and a profile to open in Social.
   const [driveOn, setDriveOn] = useState<{ goal: LatLng | null } | null>(null);
   const [vasaOpen, setVasaOpen] = useState(false);
-  // List · Map · Game (lib/appView.ts): shopping only, the stores on the map, or the whole game.
-  const [view, setViewState] = useState<AppView>("game");
+  // Search (the home) or the Map (lib/appView.ts); ＋ Post, 3D and Me open over them.
+  const [view, setViewState] = useState<AppView>("list");
   useEffect(() => {
     try {
-      // A link can choose it (the landing page's "three ways", a campaign): /play?view=list|map|game.
+      // A link can choose it (the landing page, a campaign): /play?view=list|map (the old "game" opens Search).
       const asked = new URLSearchParams(location.search).get("view");
       const v = parseView(asked ?? localStorage.getItem(VIEW_KEY));
       if (asked) localStorage.setItem(VIEW_KEY, v);
       setViewState(v);
     } catch {}
   }, []);
-  const isGame = view === "game";
   const setView = (v: AppView) => {
     setViewState(v);
     try {
@@ -262,7 +245,7 @@ export default function Game() {
     setFilterOpen(false);
   };
   const [profileFocus, setProfileFocus] = useState<string | null>(null);
-  // How the map looks: the illustrated fantasy map (default), satellite, terrain… (mapStyles.ts).
+  // How the map looks: the plain street map (default), the illustrated fantasy map, satellite, terrain… (mapStyles.ts).
   const [mapStyle, setMapStyle] = useState<MapStyle>(styleById(null));
   const [stylesOpen, setStylesOpen] = useState(false);
   useEffect(() => {
@@ -601,13 +584,14 @@ export default function Game() {
     () =>
       world && {
         ...world,
-        money: isGame && layers.includes("money") ? world.money : [],
-        places: isGame && layers.includes("jobs") ? world.places : [],
-        // Friends are on the map in every view (others only in the game's): you can always find your crew.
-        players: isGame && layers.includes("players") ? world.players : world.players.filter((p) => p.friend),
-        businesses: isGame && layers.includes("biz") ? world.businesses : [],
+        // No game on the map any more: no money drops or timed runs; of the people, only your friends.
+        money: [],
+        places: [],
+        players: world.players.filter((p) => p.friend),
+        // Real stores their owners put on the map.
+        businesses: layers.includes("biz") ? world.businesses : [],
       },
-    [world, layers, isGame],
+    [world, layers],
   );
   /** The filter's chips, each with how many there are around. */
   const filterGroups = useMemo(() => {
@@ -629,7 +613,7 @@ export default function Game() {
     for (const k of MAP_SITES) count[siteLayer(k)] = dirData.stores.filter((d) => d.site === k || d.also?.includes(k)).length;
     // In Turkey the menus are Yemeksepeti's.
     const title = (g: string) => (g === DELIVERY_GROUP && deliveryAt(look) === "yemeksepeti" ? msg("Menus from Yemeksepeti") : g);
-    return LAYER_GROUPS.map((g) => ({ title: title(g), items: MAP_LAYERS.filter((l) => l.group === g && layerShown(view, l.key) && layerHere(l.key, look)).map((l) => ({ key: l.key, emoji: l.emoji, label: l.label, count: l.key === "traffic" ? undefined : count[l.key] })) })).filter((g) => g.items.length);
+    return LAYER_GROUPS.map((g) => ({ title: title(g), items: MAP_LAYERS.filter((l) => l.group === g && layerShown(l.key) && layerHere(l.key, look)).map((l) => ({ key: l.key, emoji: l.emoji, label: l.label, count: l.key === "traffic" ? undefined : count[l.key] })) })).filter((g) => g.items.length);
   }, [world, vendors, torobShops, cinemas, transit, deals, divar, siktirSpots, dirData, view, lookCountry]); // eslint-disable-line react-hooks/exhaustive-deps
   const kindChips = useMemo(() => {
     const n = new Map<string, number>();
@@ -638,7 +622,6 @@ export default function Game() {
   }, [spotsAround]);
   // The filter button's badge: layers off, plus one when the stores are narrowed to some types / kinds.
   const hiddenCount = ALL_LAYERS.length - layers.length + (hiddenTypes.length || hiddenKinds.some((k) => kindChips.some((c) => c.key === k)) ? 1 : 0);
-  const [meTab, setMeTab] = useState<HeroTabId>("quests");
   const [adOpen, setAdOpen] = useState<AdOffer | null>(null);
   const lastWorldFetch = useRef<{ at: number; pos: LatLng } | null>(null);
 
@@ -845,19 +828,21 @@ export default function Game() {
   }, [countdowns]);
   // Keep the screen on while moving (driving with the map open) or playing a GPS game.
   useWakeLock(geo.speed > 2 || !!gps.view);
-  const driving = geo.speed > 7;
 
   // The page itself never scrolls while the game is open (globals.css html.game-on): only its panels do.
   useEffect(() => {
     document.documentElement.classList.add("game-on");
     return () => document.documentElement.classList.remove("game-on");
   }, []);
-  // First-run tutorial, once the map is up (real GPS or play-from-home).
+  // First visit, once the map is up.
   const mapReady = !!geo.pos;
   useEffect(() => {
     if (!me || !mapReady) return;
     try {
-      if (!localStorage.getItem(TOUR_KEY) && !isQuiet()) setTimeout(() => setTour(true), 1200);
+      // No tutorial (the app explains itself). Notifications are offered once, on a later visit — not to a stranger.
+      if (isQuiet()) return;
+      if (!localStorage.getItem(TOUR_KEY)) localStorage.setItem(TOUR_KEY, "1");
+      else if (pushSupported() && swEnabled() && Notification.permission === "default" && !localStorage.getItem("sq_push_asked")) setTimeout(() => setAskPush("general"), 20_000);
     } catch {}
   }, [me?.id, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
   // Notifications already on: re-register this device for whoever is signed in now.
@@ -916,18 +901,7 @@ export default function Game() {
   }, [me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  // A crisp tap on every game button.
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.closest?.(".btn, .nav button, .fab, .tabs button, .close")) sfx("tap");
-    };
-    document.addEventListener("pointerdown", onDown, { passive: true });
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, []);
-
-  // Background music: day/night mood, silent during first-person fights.
-  useEffect(() => startMusic(), []);
-  useEffect(() => setMusicMood(world?.phase === "night" || world?.phase === "dusk" ? "night" : "day"), [world?.phase]);
+  // (An app, not a game: no tap sounds and no background music on the map; the 3D city keeps its own sound.)
 
   const [muted, setMutedState] = useState(false);
   useEffect(() => {
@@ -1059,11 +1033,19 @@ export default function Game() {
       setPanel("market");
       return;
     }
-    // Home-screen shortcuts: /play?panel=wallet|play|me…
-    const want = sp.get("panel");
-    if (want && me && ["nearby", "wallet", "play", "market", "jobs", "crew", "me", "store", "inbox", "events"].includes(want)) {
+    // Home-screen shortcuts and links: /play?post=1 (＋ Post), /play?panel=wallet|market|me… (the old game's panels open Me).
+    if (sp.get("post") === "1" && me) {
       history.replaceState(null, "", "/play");
-      setPanel(want as PanelId);
+      setPanel("post");
+      return;
+    }
+    const want = sp.get("panel");
+    if (want && me && ["nearby", "wallet", "play", "market", "jobs", "crew", "me", "store", "inbox", "events", "social", "biz", "post"].includes(want)) {
+      history.replaceState(null, "", "/play");
+      if (want === "market") {
+        setMarketStart("orders");
+        setPanel("market");
+      } else setPanel(want === "nearby" || want === "play" || want === "store" ? "me" : (want as PanelId));
       return;
     }
     const id = sp.get("event");
@@ -1257,7 +1239,8 @@ export default function Game() {
   );
 
   // Coming back to the game: a quick "walking or from home?" (not in test mode or mid-tour).
-  const [modeAsk, closeModeAsk] = useModePrompt(!!me && S.remoteEnabled && !simMode && !tour);
+  // "Walking or from home?" belonged to the game: never asked now (Explore covers looking around from afar).
+  const [modeAsk, closeModeAsk] = useModePrompt(false);
 
   const toggleSim = () => {
     // Test mode and play-from-home are exclusive: test mode teleports, home mode travels.
@@ -1288,6 +1271,13 @@ export default function Game() {
       patchWorld((w) => ({ ...w, money: w.money.filter((m) => m.id !== id) }));
     });
   driveFns.current = { onDriveMove, leaveDrive, collect, select: handleSelect, profile: () => setPanel("me") };
+  /** The Market, opened on one of its screens (a new start remounts it there). */
+  const openMarket = (start: MarketStart) => {
+    setSelected(null);
+    setMarketFocus(null);
+    setMarketStart(start);
+    setPanel("market");
+  };
 
   const ctx = useMemo<GameCtx | null>(
     () =>
@@ -1310,13 +1300,17 @@ export default function Game() {
         setPanel,
         openLink: (link) => {
           setSelected(null);
-          if (link.startsWith("me:")) {
-            setMeTab(link.slice(3) as HeroTabId);
-            setPanel("me");
+          // The old game's links (quests, play, the gem store, money nearby) land on Me; an order's on the orders.
+          if (link.startsWith("me:") || link === "play" || link === "store" || link === "nearby") setPanel("me");
+          else if (link === "market") {
+            setMarketFocus(null);
+            setMarketStart("orders");
+            setPanel("market");
           } else setPanel(link as PanelId);
         },
         openShop: (id) => {
           setSelected(null);
+          setMarketStart("browse");
           setMarketFocus(id);
           setPanel("market");
         },
@@ -1392,7 +1386,7 @@ export default function Game() {
             <Button className="btn" onClick={() => loadMe()}>{T("Retry")}</Button>
           </div>
         ) : (
-          <LoadingScene title="StreetQuest" sub={T("Stores, prices and a game — on your real streets")} stage={T("LOADING…")} />
+          <LoadingScene title="StreetQuest" sub={T("Everything near you, in one search.")} stage={T("LOADING…")} />
         )}
       </div>
     );
@@ -1409,10 +1403,6 @@ export default function Game() {
       n: me.questsReady || (me.dailyAvailable ? "!" : 0),
       sig: `${me.questsReady}|${me.dailyAvailable}|${me.level}`,
     },
-  };
-  const showBadge = (id: PanelId) => {
-    const b = badges[id];
-    return b && b.n ? (seen[id] === b.sig ? null : b.n) : null;
   };
   const openPanel = (id: PanelId) => {
     setPanel(id);
@@ -1476,34 +1466,15 @@ export default function Game() {
         {siktirAt && <SiktirSheet target={siktirAt} onClose={() => setSiktirAt(null)} />}
         {exploreOn && <ExploreBar hasMe={!!pos} onJump={(at) => startExplore(at)} onExit={stopExplore} />}
 
-        {/* HUD: who I am on one side, my wallet and status on the other — one tidy row. */}
-        <div className="hud">
-          <div className="player-card" onClick={() => setPanel("me")} role="button" title={t("Profile")}>
-            <div className="avatar">
-              {me.avatar}
-              <span className="lvl">{me.level}</span>
-            </div>
-            <div className="pc-text">
-              <div className="pc-name">{me.username}</div>
-              <div className="pc-title small">{me.title}</div>
-              <div className="xpbar" data-fx-target="xp">
-                <i style={{ width: `${me.levelPct * 100}%` }} />
-              </div>
-            </div>
-          </div>
-          <div className="hud-right" data-tour="wallet">
-            <Wallet me={me} inbox={inbox} onWallet={() => openPanel("wallet")} onStore={() => setPanel("store")} onInbox={() => setPanel("inbox")} />
-            {/* One quiet pill of status: mood, steps, and only the warnings that apply right now. */}
+        {/* The map's top bar: one search box (Search has its own screen) and only the status that matters now. */}
+        {view === "map" && !driveOn && (
+          <div className="hud map-top">
+            <button type="button" className="map-search" onClick={() => (setDirOpen(true), setFilterOpen(false), setMoreOpen(false))}>
+              <Icon name="search" size={20} />
+              <span>{t("Search this area")}</span>
+            </button>
             <div className="hud-status">
-              <OnlineChip total={world?.onlineTotal} onOpen={() => setOnlineOpen(true)} />
-              <StepChip onOpen={() => openPanel("play")} />
-              {driving && !geo.simulated && <div className="chip small" title={t("Driving: the map zooms out and walking goals pause")}>🚗 {t("{n} km/h", { n: Math.round(geo.speed * 3.6) })}</div>}
               <GpsChip geo={geo} />
-              {homeMode && (
-                <Button className="chip small home-chip" onClick={() => (setMeTab("stats"), setPanel("me"))} title={t("Playing from home — tap to switch back to GPS")}>
-                  🛋️ {t("{n} toman", { n: S.moneyHome })}
-                </Button>
-              )}
               {geo.simulated && !homeMode && (
                 <Button className="chip small" style={{ color: "var(--yellow)", cursor: "pointer" }} onClick={toggleSim} title={t("Turn test mode off")}>
                   🕹️ <span>{t("TEST")}</span>
@@ -1511,20 +1482,7 @@ export default function Game() {
               )}
             </div>
           </div>
-        </div>
-
-        {/* Everything waiting on you (or the current quest), folded into one line under the profile. */}
-        <ReadyTray
-          me={me}
-          now={now}
-          hidden={!!run || !!picker || !!panel || (homeMode && !!travel)}
-          news={announce}
-          onNewsSeen={() => setAnnounce(null)}
-          onQuest={() => {
-            setMeTab("quests");
-            setPanel("me");
-          }}
-        />
+        )}
 
         {route && !run && <RouteChip route={route} pos={pos} onClear={() => setRoute(null)} />}
         {onlineOpen && <OnlineSheet onClose={() => setOnlineOpen(false)} />}
@@ -1613,9 +1571,6 @@ export default function Game() {
         {/* Floating buttons: only what you need right now; the rest lives behind ⋯ */}
         <div className="fab-col">
           <VasatyabDock onView={setVasa} open={vasaOpen} setOpen={(o) => (setVasaOpen(o), o && (setMoreOpen(false), setFilterOpen(false)))} />
-          <Button className="fab" title={t("Search stores & products")} aria-label={t("Search stores & products")} aria-haspopup="dialog" onClick={() => (setDirOpen(true), setFilterOpen(false), setMoreOpen(false))}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M16 16l4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-          </Button>
           <Button className={`fab map-filter-fab ${filterOpen ? "on" : ""}`} title={t("Filter the map")} aria-label={t("Filter the map")} aria-expanded={filterOpen} onClick={() => (setFilterOpen(!filterOpen), setMoreOpen(false))}>
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 5h16l-6.2 7.4V18l-3.6 1.8v-7.4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
             {hiddenCount > 0 && <span className="badge">{fmtNum(hiddenCount)}</span>}
@@ -1663,20 +1618,6 @@ export default function Game() {
                 <Icon name="compass" size={18} />
                 <span className="mm-t">{exploreOn ? t("Exploring — tap to go back to me") : t("Explore the map (no location needed)")}</span>
               </Button>
-              {look && transitCityAt(look) && (
-                <Button role="menuitem" aria-haspopup="dialog" onClick={() => (setMetroOpen(true), setMoreOpen(false))}>
-                  <Icon name="train" size={18} />
-                  <span className="mm-t">{t("Metro")}<span className="small mm-sub">{t("lines, trip planner, guide")}</span></span>
-                </Button>
-              )}
-              <Button role="menuitem" aria-haspopup="dialog" onClick={() => (setTripPlan({}), setMoreOpen(false))}>
-                <Icon name="plane" size={18} />
-                <span className="mm-t">{t("Travel")}<span className="small mm-sub">{t("tickets, stays and trips between cities")}</span></span>
-              </Button>
-              <Button role="menuitem" aria-haspopup="dialog" onClick={() => (setVasaOpen(true), setMoreOpen(false))}>
-                <Icon name="people" size={18} />
-                <span className="mm-t">{t("Vasatyab")}<span className="small mm-sub">{t("where to meet your friends")}</span></span>
-              </Button>
               <Button role="menuitem" aria-haspopup="menu" onClick={() => setStylesOpen(true)}>
                 <Icon name="palette" size={18} />
                 <span className="mm-t">{t("Map style")} <span className="small mm-sub">{t(mapStyle.name)}</span></span>
@@ -1698,35 +1639,36 @@ export default function Game() {
           </Button>
         </div>
 
-        {/* Get in the car: the 3D city */}
-        {!panel && !selected && !picker && !run && (pos || me.lastPos) && (
-          <Button className="drive-fab" data-tour="drive" onClick={() => ctx.drive?.()} title={homeMode || simMode ? t("Drive the 3D city") : t("See your street in 3D")}>
-            <span className="drive-fab-ic"><Icon name="wheel" size={22} /></span>
-            <span className="drive-fab-lb">{homeMode || simMode ? t("DRIVE") : t("3D")}</span>
-          </Button>
-        )}
-
         <Toasts toasts={toasts} onDismiss={dismissToast} onOpen={(l) => ctx.openLink(l)} />
 
         <LeaveGuard />
-        {view === "list" && !panel && !driveOn && (
+        {/* Search, the home: stays mounted under a panel or a card, so going back finds it as it was. */}
+        {view === "list" && !driveOn && (
           <Guard where="list" onExit={() => setView("map")} exitLabel={t("Back to the map")}>
           <ListView
-            view={view}
-            onView={setView}
+            listings={listings}
+            at={look ?? null}
+            loading={dirData.pending}
+            hasMetro={!!(look && transitCityAt(look))}
+            onPick={(ref) => setSelected(ref as Selected)}
+            onMap={() => setView("map")}
+            onOther={(w) => (w === "metro" ? setMetroOpen(true) : openMarket("browse"))}
             sections={{
-              stores: () => (
+              stores: (o) => (
                 <StoreBrowser
                   listings={listings}
                   at={look ?? null}
                   loading={dirData.pending}
+                  initial={{ q: o.q, types: o.types, deals: o.deals }}
+                  title={o.title}
                   onPick={(ref) => setSelected(ref as Selected)}
-                  onClose={() => setView("map")}
+                  onClose={o.onClose}
                   onServices={() => setServicesOpen(true)}
+                  onProducts={() => o.swap("products")}
                 />
               ),
-              products: () => <ProductSearch at={look ?? null} onClose={() => setView("map")} />,
-              travel: () => <Travel at={look ?? pos ?? null} onClose={() => setView("map")} onExplore={(at) => startExplore(at)} />,
+              products: (o) => <ProductSearch at={look ?? null} initialQ={o.q} onClose={o.onClose} onStores={() => o.swap("stores")} />,
+              travel: (o) => <Travel at={look ?? pos ?? null} onClose={o.onClose} onExplore={(at) => (setView("map"), startExplore(at))} />,
               hotels: () => <HotelFinder at={look ?? pos ?? null} />,
             }}
           />
@@ -1756,68 +1698,40 @@ export default function Game() {
           />
         )}
 
-        {panel === "nearby" && <NearbyPanel onClose={close} peek={peek} />}
         {panel === "wallet" && <WalletPanel onClose={close} peek={peek} />}
         {panel === "jobs" && <JobsPanel onClose={close} peek={peek} />}
-        {panel === "market" && <MarketPanel onClose={close} peek={peek} focus={marketFocus} onFocused={() => setMarketFocus(null)} />}
+        {panel === "market" && <MarketPanel key={marketStart} start={marketStart} onClose={close} peek={peek} focus={marketFocus} onFocused={() => setMarketFocus(null)} />}
         {panel === "crew" && <CrewPanel onClose={close} peek={peek} chat={chat} setChat={setChat} />}
         {panel === "events" && <EventsPanel onClose={close} peek={peek} />}
         {panel === "inbox" && <InboxPanel onClose={close} peek={peek} onRead={() => setInbox(0)} />}
-        {panel === "play" && <PlayPanel onClose={close} peek={peek} onStarted={loadMe} />}
-        {panel === "store" && <StorePanel onClose={close} peek={peek} onWatch={setAdOpen} />}
         {panel === "social" && <SocialPanel onClose={close} peek={peek} profileId={profileFocus} onProfileShown={() => setProfileFocus(null)} />}
         {panel === "biz" && <BusinessPanel onClose={close} peek={peek} />}
-        {panel === "me" && (
-          <ProfilePanel
-            key={meTab}
-            initialTab={meTab}
-            onClose={() => {
-              close();
-              setMeTab("quests");
-            }}
-            peek={peek}
-          />
-        )}
+        {panel === "post" && <PostSheet onClose={close} peek={peek} onMarket={openMarket} onVerify={() => setPanel("biz")} />}
+        {panel === "me" && <MePanel onClose={close} peek={peek} onOpen={openPanel} onMarket={openMarket} onMeet={() => (setView("map"), setVasaOpen(true))} inbox={inbox} />}
 
-        {/* Phones hide it under an open panel; tablets/desktop keep it beside the side panel (CSS). */}
-        <nav className={`nav ${panel || selected ? "with-sheet" : ""}`}>
-          {/* Outside the game: List · Map · Game, and Profile. In the game: Map (back out) first, the wallet stays on its chip up top. */}
-          {(isGame ? APP_VIEWS.filter((v) => v.key === "map") : APP_VIEWS).map((v) => (
-            <Button key={v.key} data-tour={`nav-view-${v.key}`} title={t(v.hint)} aria-label={t(v.hint)} aria-current={view === v.key && !panel ? "page" : undefined} className={view === v.key && !panel ? "on" : ""} onClick={() => setView(v.key)}>
-              <span className="ic"><Icon name={v.icon} size={22} /></span>
-              <span className="nav-lb">{t(v.label)}</span>
-            </Button>
-          ))}
-          {NAV.filter(([id]) => (isGame ? id !== "wallet" : id === "me")).map(([id, ic, label]) => {
-            const b = showBadge(id);
-            // Crew & chat opens from Social, so Social stays lit (and closes it) while it's open.
-            const showing = panelPending && navTo ? navTo : panel;
-            const on = showing === id || (id === "social" && showing === "crew");
+        {/* The five tabs (lib/appView.ts). Phones hide the bar under an open panel; tablets/desktop keep it beside (CSS). */}
+        <nav className={`nav nav-tabs ${panel || selected ? "with-sheet" : ""}`} aria-label={t("Main menu")}>
+          {APP_TABS.map((tab) => {
+            const on = activeTab(view, { post: panel === "post", me: panel === "me", drive: !!driveOn }) === tab.key;
+            const badge = tab.key === "me" ? (me.shop?.pending ?? 0) + inbox + me.pendingFriends + unread : 0;
+            const go = () => {
+              if (tab.key === "find" || tab.key === "map") return setView(tab.key === "find" ? "list" : "map");
+              if (tab.key === "3d") {
+                if (ctx.drive) return ctx.drive();
+                return toast({ title: t("Allow your location, or explore the map, to see the city in 3D") });
+              }
+              const id = tab.key === "post" ? "post" : "me";
+              if (panel === id) return close();
+              startPanel(() => {
+                setSelected(null);
+                openPanel(id);
+              });
+            };
             return (
-              <Button
-                key={id}
-                data-tour={`nav-${id}`}
-                title={t(label)}
-                aria-label={b != null ? t("{label}, {n} new", { label: t(label), n: b }) : t(label)}
-                aria-current={on ? "page" : undefined}
-                onClick={() => {
-                  if (on) {
-                    close();
-                    if (id === "me") setMeTab("quests");
-                    return;
-                  }
-                  setNavTo(id);
-                  startPanel(() => {
-                    setSelected(null);
-                    if (panel === "me") setMeTab("quests");
-                    openPanel(id);
-                  });
-                }}
-                className={on ? "on" : ""}
-              >
-                <span className="ic"><Icon name={ic} size={22} /></span>
-                <span className="nav-lb">{t(label)}</span>
-                {b != null && <span className="badge pop">{typeof b === "number" ? fmtNum(b) : b}</span>}
+              <Button key={tab.key} data-tour={`nav-${tab.key}`} className={`${on ? "on" : ""} ${tab.key === "post" ? "nav-post" : ""}`} aria-current={on ? "page" : undefined} aria-label={badge ? t("{label}, {n} new", { label: t(tab.label), n: badge }) : t(tab.label)} onClick={go}>
+                <span className="ic"><Icon name={tab.icon} size={tab.key === "post" ? 26 : 22} strokeWidth={tab.key === "post" ? 2.4 : 1.9} /></span>
+                <span className="nav-lb">{t(tab.label)}</span>
+                {badge > 0 && <span className="badge pop">{fmtNum(badge)}</span>}
               </Button>
             );
           })}
@@ -1873,12 +1787,12 @@ export default function Game() {
               {askPush === "call" ? (
                 <>
                   <h2>{t("Don't miss a call")}</h2>
-                  <p className="muted small" style={{ lineHeight: 1.5 }}>{t("Let your phone ring when your crew video-calls you — even when the game is closed — and hear about money drops too. You can turn it off any time in Profile → Settings.")}</p>
+                  <p className="muted small" style={{ lineHeight: 1.5 }}>{t("Let your phone ring when a friend calls you, even when the app is closed. You can turn it off any time in Me → Settings.")}</p>
                 </>
               ) : (
                 <>
-                  <h2>{t("Don't miss a money drop")}</h2>
-                  <p className="muted small" style={{ lineHeight: 1.5 }}>{t("Get a notification when money is dropped near you, a cash-out is paid or your crew needs you — even when the game is closed. You can turn it off any time in Profile → Settings.")}</p>
+                  <h2>{t("Don't miss an order or a message")}</h2>
+                  <p className="muted small" style={{ lineHeight: 1.5 }}>{t("Get a notification when someone orders from you, answers your ad or messages you, even when the app is closed. You can turn it off any time in Me → Settings.")}</p>
                 </>
               )}
               <div className="row wrap" style={{ justifyContent: "center" }}>
@@ -1904,36 +1818,6 @@ export default function Game() {
   );
 }
 
-// ---------------------------------------------------------------- HUD step counter
-function StepChip({ onOpen }: { onOpen: () => void }) {
-  const { today } = useSteps();
-  const [tick, setTick] = useState(false);
-  useEffect(
-    () =>
-      pedometer.onStep(() => {
-        setTick(true);
-        setTimeout(() => setTick(false), 360);
-      }),
-    [],
-  );
-  const R = 11;
-  const C = 2 * Math.PI * R;
-  return (
-    <Button className={`chip small step-chip ${tick ? "tick" : ""}`} onClick={onOpen} title={t("{n} of {goal} steps today — they power your Empire", { n: today, goal: STEP_GOAL })} data-tour="steps">
-      <span className="mini-ring">
-        <svg viewBox="0 0 26 26" aria-hidden="true">
-          <circle cx="13" cy="13" r={R} className="track" />
-          <circle cx="13" cy="13" r={R} className="fill" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, today / STEP_GOAL))} />
-        </svg>
-        <Art k="sneaker" />
-      </span>
-      {fmtNum(today)}
-    </Button>
-  );
-}
-
-// ---------------------------------------------------------------- navigation
-/** The route being followed: where to, how long in today's traffic, and the next turn. */
 function RouteChip({ route, pos, onClear }: { route: LiveRoute & { to: LatLng; name?: string }; pos: LatLng | null; onClear: () => void }) {
   const left = pos ? distanceM(pos, route.to) : route.distanceM;
   // The next turn: the first step start still ahead of the closest one.
@@ -2105,7 +1989,7 @@ function InfoCard({ sel, onClose, onCollect }: { sel: Selected; onClose: () => v
   return (
     <Sheet title={`${p.avatar} ${p.username}`} onClose={onClose} actions={<button className="close" onClick={() => openProfile(p.id)} title={t("Profile")} aria-label={t("Profile")}>👤</button>}>
       <p className="muted">
-        {t("Level {n}", { n: p.level })} · {p.friend ? t("In your crew") : t("~ approximate location")}
+        {p.friend ? t("Your friend") : t("~ approximate location")}
       </p>
       {p.friend ? (
         <div className="row">
@@ -2115,7 +1999,7 @@ function InfoCard({ sel, onClose, onCollect }: { sel: Selected; onClose: () => v
         </div>
       ) : (
         <div className="row wrap">
-          <Button className="btn ghost" onClick={() => act(() => api("/api/friends", { body: { action: "request", username: p.username } }))}>➕ {t("Add to crew")}</Button>
+          <Button className="btn ghost" onClick={() => act(() => api("/api/friends", { body: { action: "request", username: p.username } }))}>➕ {t("Add friend")}</Button>
           <Button className="btn ghost" onClick={() => openProfile(p.id)}>👤 {t("Profile")}</Button>
         </div>
       )}

@@ -9,7 +9,7 @@ import { usePage } from "./pageMode";
 import type { LatLng, Me, World } from "./client";
 
 export type Toast = { id?: number; title: string; body?: string | null; kind?: "info" | "reward" | "social" | "delivery" | "event" | "error"; tag?: string | null; link?: string | null };
-export type PanelId = "nearby" | "wallet" | "jobs" | "market" | "crew" | "events" | "me" | "play" | "store" | "inbox" | "social" | "biz";
+export type PanelId = "nearby" | "wallet" | "jobs" | "market" | "crew" | "events" | "me" | "play" | "store" | "inbox" | "social" | "biz" | "post";
 
 export type GameCtx = {
   me: Me;

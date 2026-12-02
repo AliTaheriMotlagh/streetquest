@@ -1,6 +1,52 @@
-# StreetQuest — real-world GPS war game
+# StreetQuest — everything near you, in one search
 
-Three games stacked on one real-world map:
+A local search app with a 3D city, in any phone's browser (Persian, English, Turkish). Find food, stores,
+prices, ads and trips around you with phone numbers, hours and directions; post a free ad, list products or
+put your store on the map; and see your real street in 3D before you go.
+
+## The app (2026-12 redesign)
+
+The app used to be a GPS game with a search tool inside; friends found it confusing. Since December 2026 it is
+a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked there.
+
+- **Bottom bar: Search · Map · ＋ Post · 3D · Me** (`lib/appView.ts`, `Game.tsx`). The old Game tab, coins,
+  gems, quests and the HUD wallet are gone from the app. Old links (`?view=game`, `?panel=play|store|nearby`) open
+  Search or Me.
+- **Search** (`components/list/ListView.tsx`, `lib/findHome.ts`): one question ("What are you looking for?"),
+  one box, eight category tiles (food, shops, prices, ads, deals, health, travel, then the metro where there is
+  one, else hotels) and the places nearest to you. A tile or a search opens that section as a full page (back ·
+  title). Links: `/play?view=list&q=pizza`, `&cat=food`, `&tab=hotels`.
+- **Map**: the same places on the plain street map (the fantasy look and the others stay in the style picker),
+  with a "Search this area" bar on top. Money drops, timed jobs and strangers are no longer drawn; friends are.
+- **＋ Post** (`PostSheet.tsx`): three kinds, all free: an ad (Divar-like; a personal shop is made on the
+  first one), a product with its price (Torob-like), or my store / menu (Snappfood-like). Every post is checked
+  automatically; a new seller's first three are also seen by a person. `?post=1` opens it.
+- **Buying**: ads by call or chat. Store products are **ordered for pickup and paid at the shop** (cash, card
+  or the seller's own payment link): `ShopOrder.currency = "toman"`, no escrow, no fee, the pickup code as
+  before. Old coin orders keep their old rules. Shops are free (`shopOpenCost` / `shopRenewCost` /
+  `shopFeePct` 0, 365 days).
+- **Me** (`MePanel.tsx`): my store and wallet, my ads & products, my orders, friends & chat, where to meet
+  (Vasatyab), events, jobs, notifications, verify my real store, settings (language, theme, sound, 3D, app).
+- **Jobs: deliveries & rides** pay in **toman at the handover** (`lib/jobPay.ts`; `Delivery.currency`,
+  `Ride.currency`), suggested from the distance (rides 40,000 + 15,000/km, parcels 30,000 + 10,000/km, rounded
+  to 5,000). Nothing is held or refunded; old coin requests keep escrow.
+- **3D** is "see it in 3D": drive, walk, go into stores. Its game layer (guns and fist fights, crime → police
+  and wanted stars, story missions, Street Arena, coin prizes for party games, Coin Rush) is behind
+  **Admin → Game settings → "Game layer in the 3D city"** (`cityGames`, off). Party races and tag stay.
+- **Theme**: light and clean by default, dark when the device is dark, or pinned in Me → Settings
+  (`lib/theme.ts` sets `data-theme` before the first paint; `app/simple.css` holds the tokens and the new
+  screens; overlays use `rgb(var(--ink) / a)` so they flip; the 3D city and its loading screen stay dark).
+- **Landing & SEO** (`app/page.tsx`, `landing.css`): a search-engine hero with the real home screen drawn in a
+  phone, category links into the app, three pillars, a block for shop owners, steps, FAQ (FAQPage JSON-LD,
+  WebSite SearchAction, WebApplication, Organization). Feature pages: `stores-prices`, `post-free-ad`,
+  `store-on-map`, `3d-city`, `travel`, `metro`; `/features/street-arena` and `/features/earn-money` redirect
+  (next.config.ts). The link preview is `app/og-card` (English) and `public/og/fa.png` (Persian, rendered with
+  Vazirmatn by `npm run og:fa`).
+
+## Older game features
+
+Most of what follows is the game StreetQuest used to be. Its code and admin settings are still there, but the
+app no longer shows it (see above). Three games stacked on one real-world map:
 
 - **Strategy (Generals: Zero Hour style)** — pick a faction, plant a base where you stand, build power /
   supply / barracks / factory / airfield / turrets on real timers, train an army, capture oil derricks

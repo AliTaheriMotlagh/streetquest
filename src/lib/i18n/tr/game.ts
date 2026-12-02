@@ -1,13 +1,7 @@
 // The game shell: HUD, banners, floating buttons and the tap-on-map cards (Game.tsx).
 const game: Record<string, string> = {
   // ---- HUD & time of day
-  NIGHT: "GECE",
-  DAWN: "ŞAFAK",
-  DAY: "GÜNDÜZ",
-  DUSK: "ALACAKARANLIK",
   "Gem store": "Elmas mağazası",
-  "Driving: the map zooms out and walking goals pause": "Araba sürülüyor: harita uzaklaşır ve yürüme hedefleri duraklar",
-  "Playing from home — tap to switch back to GPS": "Evden oynanıyor — GPS'e dönmek için dokun",
   "Turn test mode off": "Test modunu kapat",
   TEST: "TEST",
   "Claim reward!": "Ödülünü al!",
@@ -84,9 +78,7 @@ const game: Record<string, string> = {
   "HQ level": "Merkez seviyesi",
 
   // ---- map card: pings, flags, strikes, players
-  "In your crew": "Ekibinde",
   "~ approximate location": "~ yaklaşık konum",
-  "Add to crew": "Ekibe ekle",
 
   // ---- who's online (Online.tsx)
   "Players online now — tap to see who": "Şu an çevrimiçi oyuncular — kimler olduğunu görmek için dokun",
@@ -130,10 +122,6 @@ const game: Record<string, string> = {
   "Tabriz": "Tebriz",
   "Three ways to use it: List for shopping, Map for the stores around you, Game for everything. Your wallet is the green chip up top.": "Üç şekilde kullanabilirsin: alışveriş için «Liste», etrafındaki mağazalar için «Harita», her şey için «Oyun». Cüzdanın üstteki yeşil simge.",
   "List": "Liste",
-  "Stores and prices, no map": "Mağazalar ve fiyatlar, harita yok",
-  "Stores and places on the map": "Haritadaki mağazalar ve yerler",
-  "Money on the streets, missions, the 3D city": "Sokaklardaki para, görevler, 3B şehir",
-  "Stores, prices and a game — on your real streets": "Mağazalar, fiyatlar ve bir oyun — gerçek sokaklarında",
   "Location isn't available on this device": "Bu cihazda konum kullanılamıyor",
   "You're back where you really are": "Gerçekte bulunduğun yere geri döndün",
   "Couldn't get your real location — is location allowed?": "Gerçek konumun alınamadı — konuma izin verildi mi?",

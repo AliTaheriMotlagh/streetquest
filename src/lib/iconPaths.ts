@@ -106,6 +106,14 @@ export const ICON_PATHS = {
   dots: "M5 12h.01M12 12h.01M19 12h.01",
   radio: "M4 9h16v11H4V9Zm3-4 10 4M8 15a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm5-2.5h4m-4 3h4",
   locate: "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm0-3v3m0 14v3M2 12h3m14 0h3m-7 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  plus: "M12 5v14M5 12h14",
+  cube: "M12 3 4 7.5v9L12 21l8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9",
+  bookmark: "M6 3h12v18l-6-4-6 4V3Z",
+  chat: "M4 5h16v11H9l-5 4V5Z",
+  calendar: "M4 6h16v14H4V6Zm0 4h16M8 3v4m8-4v4",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-12a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4m0 4h.01",
+  percent: "M5 19 19 5M7 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
+  door: "M6 21V4h10v17M4 21h16m-7-9h.01",
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

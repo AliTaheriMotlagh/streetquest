@@ -9,8 +9,6 @@ const money: Record<string, string> = {
   "💵 Money": "💵 پول",
   "💵 Pick it up": "💵 برش دار",
   "💵 Toman": "💵 تومان",
-  "💵 Money ({n})": "💵 پول ({n})",
-  "🏪 Stores ({n})": "🏪 فروشگاه‌ها ({n})",
   "gone in {n} min": "{n} دقیقه دیگه ناپدید می‌شه",
   "Get within {m} m to pick it up": "تا {m} متری‌اش برو تا بتونی برش داری",
   "This money is gone": "این پول دیگه نیست",
@@ -18,16 +16,11 @@ const money: Record<string, string> = {
   "Drive through it to pick it up": "از روش رد شو تا برش داری",
   "🕹️ Test mode — no toman": "🕹️ حالت آزمایشی — تومانی تعلق نمی‌گیره",
   "You've reached today's limit of {n} toman — come back tomorrow": "به سقف امروز یعنی {n} تومان رسیدی — فردا برگرد",
-  "No money left nearby. Walk a few blocks — new money appears every 20 minutes.": "این اطراف پولی نمونده. چند تا کوچه اون‌طرف‌تر برو — هر ۲۰ دقیقه پول تازه پیدا می‌شه.",
-  "No store missions around here right now.": "الان این اطراف مأموریت فروشگاهی نیست.",
-  "toman picked up": "تومان برداشتی",
   "{n} toman per pickup": "هر پول {n} تومان",
   "🚶 Back to GPS — {n} toman per pickup": "🚶 برگشتی به GPS — هر پول {n} تومان",
   "🛋️ Playing from home — tap the map to travel ({n} toman per pickup)": "🛋️ بازی از خونه — روی نقشه بزن تا بری اونجا (هر پول {n} تومان)",
   "No GPS needed: tap the map and you travel there. Each pickup pays {n} toman instead of {gps}.": "GPS لازم نیست: روی نقشه بزن و می‌ری اونجا. هر پول به جای {gps} تومان، {n} تومان می‌ارزه.",
   "Tap the map — you travel there at {n} km/h.": "روی نقشه بزن — با سرعت {n} کیلومتر بر ساعت می‌ری اونجا.",
-  "Each money pickup pays {gps} toman when you walk there, {home} toman from home. Sprints and walking goals need real walking.":
-    "اگه پیاده بری سراغ پول، هر کدوم {gps} تومان می‌ارزه و از خونه {home} تومان. دوی سرعت و هدف‌های پیاده‌روی، پیاده‌روی واقعی می‌خوان.",
 
   // ---- wallet & cash-out
   Wallet: "کیف پول",
@@ -133,17 +126,9 @@ const money: Record<string, string> = {
   "Money picked up": "پول‌های برداشته",
   "Store missions done": "مأموریت‌های فروشگاهی انجام‌شده",
   "Deliveries finished": "تحویل‌های انجام‌شده",
-  "+{n} 🪙 — claim it in Play → Empire": "+{n} 🪙 — از بازی ← امپراتوری بگیرش",
 
   // ---- HUD, panels, help, tour
-  "⚙️ Settings": "⚙️ تنظیمات",
-  "Don't miss a money drop": "هیچ پولی رو از دست نده",
-  "Get a notification when money is dropped near you, a cash-out is paid or your crew needs you — even when the game is closed. You can turn it off any time in Profile → Settings.":
-    "وقتی نزدیکت پول ریخته می‌شه، برداشتت واریز می‌شه یا اکیپت لازمت داره، خبردار شو — حتی وقتی بازی بسته‌ست. هر وقت خواستی از پروفایل ← تنظیمات خاموشش کن.",
-  "Let your phone ring when your crew video-calls you — even when the game is closed — and hear about money drops too. You can turn it off any time in Profile → Settings.":
-    "وقتی اکیپت باهات تماس تصویری می‌گیره گوشی‌ات زنگ بخوره — حتی وقتی بازی بسته‌ست — و از پول‌های تازه هم باخبر شو. هر وقت خواستی از پروفایل ← تنظیمات خاموشش کن.",
   "Rewards, cash-outs and crew news show up here.": "جایزه‌ها، برداشت‌ها و خبرهای اکیپ اینجا میان.",
-  "We'll tell you about money drops, cash-outs and your crew.": "از پول‌های تازه، برداشت‌ها و اکیپت خبرت می‌کنیم.",
   "You'll hear about money drops, cash-outs and your crew here.": "خبر پول‌های تازه، برداشت‌ها و اکیپت رو اینجا می‌شنوی.",
   "gems · rush timers, buy coins": "جم • تموم کردن فوری زمان‌ها، خرید سکه",
   "The money and store missions closest to you. The map only shows the nearest few — pick some up and more appear.":
@@ -175,40 +160,6 @@ const money: Record<string, string> = {
     "با GPS تو خیابون‌های واقعی راه برو و برای هر پول مبلغ کامل رو بگیر، یا از خونه بازی کن: روی نقشه بزن تا بری اونجا، با مبلغ کمتر. هر وقت خواستی از پروفایل ← تنظیمات عوضش کن.",
 
   // ---- landing page & site
-  "Real-world GPS money game": "بازی پول با GPS در دنیای واقعی",
-  "Money is lying around your real streets. Walk to it and pick it up — or play from home — then cash it out to your bank card.":
-    "تو خیابون‌های واقعی‌ات پول ریخته. برو سراغش و برش دار — یا از خونه بازی کن — بعد به کارت بانکی‌ات برداشتش کن.",
-  "Cashed out": "برداشت شد",
-  "Paid to your card": "واریز به کارتت",
-  "Pick up real money on your streets": "تو خیابون‌هات پول واقعی بردار",
-  "Money appears around you on the map. Walk to it and it's yours — 10,000 toman a pickup, and 1,000 when you play from home.":
-    "روی نقشه دورت پول پیدا می‌شه. برو سراغش تا مال تو بشه — هر پول ۱۰٬۰۰۰ تومان و اگه از خونه بازی کنی ۱٬۰۰۰ تومان.",
-  "Cash out to your bank card": "برداشت به کارت بانکی",
-  "Reach 1,000,000 toman and ask for a payout to your card or Sheba number. We check it and pay it.": "به ۱٬۰۰۰٬۰۰۰ تومان برس و درخواست واریز به کارت یا شبا بده. بررسی می‌کنیم و واریز می‌کنیم.",
-  "A job at every store": "یه کار تو هر فروشگاه",
-  "Cafés, bakeries, groceries and pharmacies on the map each have a mission: check in, or pick up an order and deliver it for more toman.":
-    "کافه‌ها، شیرینی‌فروشی‌ها، سوپرمارکت‌ها و داروخونه‌های روی نقشه هر کدوم یه مأموریت دارن: ثبت حضور، یا گرفتن و تحویل سفارش برای تومان بیشتر.",
-  "Real buildings, shops and street names. Drive through your neighbourhood and pick money up as you pass.": "ساختمون‌ها، مغازه‌ها و اسم خیابون‌های واقعی. تو محله‌ات رانندگی کن و سر راه پول بردار.",
-  "Special money drops": "پول‌های ویژه",
-  "Gold money appears on busy streets and at store openings — worth more, and gone when it's gone.": "پول طلایی تو خیابون‌های شلوغ و افتتاحیهٔ فروشگاه‌ها پیدا می‌شه — بیشتر می‌ارزه و وقتی تموم شد، تموم شد.",
-  "Real GPS, real places. Money appears around you wherever you are, every 20 minutes.": "GPS واقعی، جاهای واقعی. هر جا باشی، هر ۲۰ دقیقه دورت پول پیدا می‌شه.",
-  "Add friends, see who's online, chat, call, and meet up at real places.": "دوست اضافه کن، ببین کی آنلاینه، گپ بزن، تماس بگیر و تو جاهای واقعی قرار بذار.",
-  "Level up, keep daily streaks and climb the leaderboards.": "سطحت رو بالا ببر، روزهای پشت‌سرهم رو حفظ کن و تو جدول رتبه‌ها بالا برو.",
-  "How much is the money on the map worth?": "پول‌های روی نقشه چقدر می‌ارزن؟",
-  "Each pickup is 10,000 toman when you walk there with GPS, and 1,000 toman when you play from home. Store missions and special drops can pay more.":
-    "هر پول اگه با GPS پیاده بری سراغش ۱۰٬۰۰۰ تومان و اگه از خونه بازی کنی ۱٬۰۰۰ تومان می‌ارزه. مأموریت فروشگاه‌ها و پول‌های ویژه می‌تونن بیشتر بدن.",
-  "How do I cash out?": "چطور برداشت کنم؟",
-  "Once your wallet reaches 1,000,000 toman, open Wallet, enter your name, mobile number and card or Sheba number, and ask for a payout. We check it and pay it to your account.":
-    "وقتی کیف پولت به ۱٬۰۰۰٬۰۰۰ تومان رسید، کیف پول رو باز کن، اسم، شمارهٔ موبایل و شمارهٔ کارت یا شبا رو وارد کن و درخواست واریز بده. بررسی می‌کنیم و به حسابت واریز می‌کنیم.",
-  "Yes. Money appears from GPS coordinates, so it's everywhere on Earth, from big cities to small towns.": "آره. پول‌ها از روی مختصات GPS ساخته می‌شن، پس همه‌جای دنیا هستن، از شهرهای بزرگ تا شهرهای کوچیک.",
-  "Allow location, or play from home. Money and stores fill the map around you.": "اجازهٔ موقعیت مکانی بده یا از خونه بازی کن. نقشهٔ دورت پر از پول و فروشگاه می‌شه.",
-  "Get close to the money and pick it up. Do store missions for more.": "برو نزدیک پول و برش دار. برای درآمد بیشتر مأموریت فروشگاه‌ها رو انجام بده.",
-  "Cash out": "برداشت",
-  "Reach 1,000,000 toman and get paid to your bank card.": "به ۱٬۰۰۰٬۰۰۰ تومان برس و به کارت بانکی‌ات واریز بگیر.",
-  "StreetQuest is a real-world GPS money game. Money appears on your real streets — walk to it and pick it up, or play from home — do missions at real stores, and cash your toman out to your bank card.":
-    "استریت‌کوئست یه بازی پول با GPS در دنیای واقعیه. تو خیابون‌های واقعی‌ات پول پیدا می‌شه — پیاده برو سراغش و برش دار یا از خونه بازی کن — تو فروشگاه‌های واقعی مأموریت انجام بده و تومان‌هات رو به کارت بانکی‌ات برداشت کن.",
-  "GPS money game": "بازی پول GPS",
-  "earn money walking": "کسب درآمد با پیاده‌روی",
 
   // ---- admin: settings
   "Money & cash-out": "پول و برداشت",

@@ -2,16 +2,16 @@ import { msg, type Vars } from "./i18n";
 
 export const SITE = {
   name: "StreetQuest",
-  tagline: msg("Your city is the game map."),
+  tagline: msg("Everything near you, in one search."),
   description: msg(
-    "StreetQuest is a real-world GPS money game. Money appears on your real streets — walk to it and pick it up, or play from home — do missions at real stores, and cash your toman out to your bank card.",
+    "Find food, stores, prices and ads near you, with phone, hours and directions. Post a free ad, put your store on the map, and see your street in 3D.",
   ),
   // NEXT_PUBLIC_SITE_URL wins; on Vercel fall back to the project's production domain.
   url: (
     process.env.NEXT_PUBLIC_SITE_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")
   ).replace(/\/$/, ""),
-  keywords: [msg("GPS game"), msg("location-based game"), msg("real world game"), msg("AR game"), msg("Pokémon GO alternative"), msg("city exploration game"), msg("geocaching"), msg("outdoor game"), msg("courier game"), msg("GPS money game"), msg("earn money walking")],
+  keywords: [msg("stores near me"), msg("restaurants near me"), msg("prices near me"), msg("free classified ads"), msg("post a free ad"), msg("local search"), msg("store directory"), msg("put my store on the map"), msg("order for pickup"), msg("3D city map"), msg("trip planner")],
 };
 
 /** The marketing copy in the reader's language. */

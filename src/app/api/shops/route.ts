@@ -103,7 +103,7 @@ export const POST = actionRoute(async (req) => {
     if (await prisma.shop.findUnique({ where: { ownerId: u.id }, select: { id: true } })) throw new HttpError(409, t("You already have a shop"));
     const cover = d.cover ? decodePhoto(d.cover) : null;
     const here = await lastKnownLocation(u.id);
-    await spendCoins(u.id, S.shopOpenCost);
+    if (S.shopOpenCost > 0) await spendCoins(u.id, S.shopOpenCost);
     const { action: _a, cover: _c, ...details } = d;
     const shop = await prisma.shop.create({ data: { ...details, ownerId: u.id, lat: here.lat, lng: here.lng, expiresAt: new Date(now + shopPeriodMs()) } });
     if (cover) {
@@ -112,7 +112,7 @@ export const POST = actionRoute(async (req) => {
     }
     await unlock(u.id, "shopkeeper");
     await track("shop_opened", { userId: u.id });
-    return { message: t("🏪 {name} is open for {days} days — add your first products!", { name: shop.name, days: S.shopDays }), shopId: shop.id };
+    return { message: t("🏪 {name} is open — add your first products!", { name: shop.name }), shopId: shop.id };
   }
 
   const shop = await prisma.shop.findUnique({ where: { ownerId: u.id }, select: { id: true, coverId: true, expiresAt: true, name: true } });
@@ -142,7 +142,7 @@ export const POST = actionRoute(async (req) => {
   const period = shopPeriodMs();
   const ahead = shop.expiresAt.getTime() - now;
   if (ahead > period * (MAX_PREPAID_PERIODS - 1)) throw new HttpError(400, t("Already paid {days} days ahead — renew closer to the end", { days: Math.floor(ahead / 86_400_000) }));
-  await spendCoins(u.id, S.shopRenewCost);
+  if (S.shopRenewCost > 0) await spendCoins(u.id, S.shopRenewCost);
   const until = new Date(Math.max(now, shop.expiresAt.getTime()) + period);
   await prisma.shop.update({ where: { id: shop.id }, data: { expiresAt: until, warnedAt: null } });
   return { message: t("🔁 {name} renewed for {days} more days", { name: shop.name, days: S.shopDays }), expiresAt: until.getTime() };

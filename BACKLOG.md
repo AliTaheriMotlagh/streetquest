@@ -96,6 +96,36 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
 | Moderation | **Post-moderation + automatic pre-checks** (banned words, price sanity, phone format, duplicate text) + report button; a new seller's first 3 listings are pre-moderated. | Fast for good sellers, safe against spam. |
 | Stores per user | **One**; more for verified businesses / paid plans. | Simple; ties into the plans. |
 
+## Redesign decisions (answered 2026-12-02 — the app becomes simple; follow these, don't re-ask)
+
+| Question | Decision |
+|---|---|
+| What the app is | **Local search + 3D city, equal.** Bottom bar: Find · Map · ＋ Post · 3D · Me. |
+| Game parts | **Remove coins, gems, the Game/Play tab**, daily rewards, quests, empire, lottery, ready tray. Hide in UI first; drop DB columns later. |
+| 3D city | **"View in 3D"**: drive / walk the street / walk into stores — no game rules (no coins, quests, wanted stars, police, Street Arena). |
+| Extras kept | Travel + metro, friends/chat/events (+ Vasatyab), jobs (deliveries & rides), wallet (toman, cash out). |
+| Posting | **One ＋ Post button, 3 kinds:** Ad (like Divar) · Product with price in a store (like Torob) · My store / menu (like Snappfood). Free. |
+| Buying | Ads: call / chat. Store products: Order → cash on pickup or the seller's own pay link. No money through us. |
+| Promotion | **Free for now**, paid (toman) later with enamad + gateway. Replaces "self-serve ads paid in coins". |
+| Look | **Light & clean, auto dark**: one brand colour, big readable Persian text. |
+| Name | Keep **StreetQuest**. |
+| Process | Clickable mockup first → user approves → build in phases. |
+
+Mockup (8 screens, Persian, clickable): https://claude.ai/artifact/XqH3hQoc5i3goQ3cg5rCR1 — user OK'd it 2026-12-02 ("do it all better, SEO and marketing").
+Build (2026-12-03, branch `redesign/simple`, **not committed**; npm test clean, 360×740 fa screenshots of landing, Search, Me, ＋ Post, Map, dark Search):
+- [x] 1. Game out of the app: wallet/coin chips, Game tab, ready tray, quests/daily reward alerts (server/alerts.ts deleted, old "ready" notices hidden), Profile + Nearby panels deleted. 3D game layer behind `S.cityGames` (off): no crime/police/stars, guns, punches, story missions, Street Arena, party coin prizes, Coin Rush.
+- [x] 2. New shell: Search · Map · ＋ · 3D · Me, Search home (lib/findHome.ts), Me (MePanel.tsx), light theme + auto dark (lib/theme.ts, app/simple.css), plain street map by default.
+- [ ] 3. Place page redesign (call · directions · go inside in 3D · save at the top). Today's StoreInfo card works but still has its old layout — do it next.
+- [x] 4. ＋ Post (PostSheet.tsx): ad / product / my store, free; pickup orders paid at the shop (ShopOrder.currency "toman"); shops free; jobs paid in toman at the handover (lib/jobPay.ts).
+- [~] 5. Landing + feature pages + SEO + link previews rewritten (og:fa renders public/og/fa.png). **Not done:** speed pass (measure first screen on a mid phone), new manifest screenshots (removed: they showed the game).
+Unverified / to do next:
+- Prod needs `prisma db push` for `ShopOrder.currency`, `Delivery.currency`, `Ride.currency` (defaults "coins"; CF deploys skip schema sync).
+- e2e specs that click the old Game tab / Play panel / coin orders (`e2e/`) were not run; expect failures to fix.
+- Old game announcements in Admin (e.g. "Launch week: double chest loot!") still show on the landing page: remove them in Admin.
+- Dark map pins on the light map look heavy; consider light pin styles (map-pins.css).
+- 3D view not opened after the change (cityGames gate): check on the iPad sim that walking has no fire buttons and the police never come.
+- Remaining coin screens reachable from elsewhere (Business panel ad campaigns in coins, the Wallet's coin parts) — check and hide. (Lotteries are no longer drawn on the map.)
+
 ## Now — run top-down (tools + best practice per step)
 
 0000. **One server on Arvan — LIVE at https://streetquest.remixt.app** (2026-11-28, verified: 200, /api/health ok, LE cert by DNS-01): box `root@37.152.178.0` (Ubuntu 26.04,

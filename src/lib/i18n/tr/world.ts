@@ -134,9 +134,7 @@ const world: Record<string, string> = {
   Gas: "Gaz",
   "W/↑ gas · S/↓ brake · A D/← → steer · Space drift · Z focus · Shift nitro · H horn · C camera": "W/↑ gaz · S/↓ fren · A D/← → direksiyon · Space drift · Z odak · Shift nitro · H korna · C kamera",
   DRIFT: "DRİFT",
-  "Drive the 3D city": "3D şehirde sür",
   "See your street in 3D": "Sokağını 3D'de gör",
-  DRIVE: "SÜR",
   "3D": "3D",
   "Map style": "Harita stili",
   "{style} map can't load on this connection — pick another style": "{style} haritası bu bağlantıyla açılmıyor — başka bir stil seç",
@@ -225,7 +223,6 @@ const world: Record<string, string> = {
   // ---- business center
   "Business center": "İşletme merkezi",
   "Own a real store?": "Gerçek bir dükkânın mı var?",
-  "Put it on the game map and bring players through your door.": "Oyun haritasına ekle ve oyuncuları kapından içeri getir.",
   "Put your store on the map": "Dükkânını haritaya ekle",
   "Store details": "Dükkân bilgileri",
   "New mission": "Yeni görev",

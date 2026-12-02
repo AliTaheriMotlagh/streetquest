@@ -44,8 +44,9 @@ export const DEFAULT_TILES: Tiles = {
 const DARKEN = !process.env.NEXT_PUBLIC_TILE_URL || process.env.NEXT_PUBLIC_TILE_DARKEN === "1";
 
 const PROVIDER_STYLES: MapStyle[] = [
-  { id: "fantasy", emoji: "🗺️", name: msg("Fantasy"), css: "fantasy", fx: true },
+  // The plain street map first: it's the default since the 2026-12 redesign (a search app, not a game).
   { id: "classic", emoji: "🧭", name: msg("Street") },
+  { id: "fantasy", emoji: "🗺️", name: msg("Fantasy"), css: "fantasy", fx: true },
   { id: "dark", emoji: "🌃", name: msg("Night ops"), css: DARKEN ? "darken" : undefined },
   { id: "satellite", emoji: "🛰️", name: msg("Satellite"), tiles: esri("World_Imagery", 18), css: "photo" },
   { id: "hybrid", emoji: "🌏", name: msg("Satellite + names"), tiles: esri("World_Imagery", 18), labels: esri("Reference/World_Boundaries_and_Places", 18), css: "photo" },

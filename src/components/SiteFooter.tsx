@@ -13,7 +13,7 @@ export async function SiteFooter() {
       <div className="wrap row wrap">
         <span>© {fmtNum(new Date().getFullYear(), locale).replace(/٬|,/g, "")} {t(SITE.name)}</span>
         <span className="grow" />
-        <span>{t("Play safe: stay aware of your surroundings, respect private property and traffic laws.")}</span>
+        <span>{t("Meet in public places, see what you buy before you pay, and never share a bank code.")}</span>
         <Link href="/features">{t("Features")}</Link>
         <Link href="/events">{t("Events")}</Link>
         <a href="/developers">{t("Developers")}</a>

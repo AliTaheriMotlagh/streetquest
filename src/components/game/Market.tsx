@@ -22,7 +22,6 @@ import { AdSlot } from "@/components/AdSlot";
 import { useUrlParam } from "@/components/useUrlParam";
 import { listOf, oneOf, text } from "@/lib/urlState";
 import { Chip, SortMenu } from "./Filters";
-import { Advertise } from "./Advertise";
 import { api, fmtTime, type ShopCard, type ShopDeal, type ShopOrder, type ShopProduct, type ShopView } from "./client";
 import { fmtCountdown } from "./Lottery";
 import { Directions } from "./Play";
@@ -44,7 +43,7 @@ type View =
   | { v: "product"; shopId: string; productId: string }
   | { v: "mine" }
   | { v: "setup" }
-  | { v: "edit"; productId: string | null }
+  | { v: "edit"; productId: string | null; kind?: ProductKind }
   | { v: "orders"; side?: "buying" | "selling"; highlight?: string }
   | { v: "seller" };
 type Root = "browse" | "mine" | "orders";
@@ -82,9 +81,29 @@ function useNow(on = true) {
 }
 
 // ---------------------------------------------------------------- the panel
-export function MarketPanel({ onClose, peek, focus, onFocused }: { onClose: () => void; peek: boolean; focus?: string | null; onFocused?: () => void }) {
-  const { me, setPanel } = useGame();
-  const [stack, setStack] = useState<View[]>(() => [focus ? { v: "shop", id: focus } : { v: "browse" }]);
+/** Where the Market opens: ＋ Post lands straight on a new ad or product, Me on the seller's own screens. */
+export type MarketStart = "browse" | "mine" | "orders" | "setup" | "newAd" | "newProduct";
+const startStack = (start: MarketStart, hasShop: boolean): View[] =>
+  start === "mine" ? [{ v: "mine" }]
+  : start === "orders" ? [{ v: "orders" }]
+  : start === "setup" ? [{ v: "mine" }, { v: "setup" }]
+  : start === "newProduct" ? (hasShop ? [{ v: "mine" }, { v: "edit", productId: null }] : [{ v: "mine" }, { v: "setup" }])
+  : start === "newAd" ? [{ v: "mine" }, { v: "edit", productId: null, kind: "ad" }]
+  : [{ v: "browse" }];
+
+export function MarketPanel({ onClose, peek, focus, onFocused, start = "browse" }: { onClose: () => void; peek: boolean; focus?: string | null; onFocused?: () => void; start?: MarketStart }) {
+  const { me, setPanel, act, refresh } = useGame();
+  const [stack, setStack] = useState<View[]>(() => (focus ? [{ v: "shop", id: focus }] : startStack(start, !!me.shop)));
+  // An ad needs no shop of its own: the first one opens a personal shop under the poster's name, where they stand.
+  const [making, setMaking] = useState(start === "newAd" && !me.shop);
+  useEffect(() => {
+    if (!making) return;
+    void act(() => api("/api/shops", { body: { action: "create", name: me.username.length >= 2 ? me.username : t("My ads"), emoji: "📢", category: "other" } })).then((ok) => {
+      setMaking(false);
+      if (ok) refresh();
+      else setStack([{ v: "mine" }]);
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const view = stack[stack.length - 1];
   const go = useCallback((v: View) => setStack((s) => [...s, v]), []);
   const back = useCallback(() => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)), []);
@@ -124,7 +143,7 @@ export function MarketPanel({ onClose, peek, focus, onFocused }: { onClose: () =
       {view.v === "browse" && (
         <button className="biz-banner" onClick={() => setPanel("biz")}>
           <span className="ic">🏪</span>
-          <span className="grow"><b>{t("Own a real store?")}</b><span className="small">{t("Put it on the game map and bring players through your door.")}</span></span>
+          <span className="grow"><b>{t("Own a real store?")}</b><span className="small">{t("Put it on the map for free and bring people through your door.")}</span></span>
           <span aria-hidden>›</span>
         </button>
       )}
@@ -159,7 +178,7 @@ export function MarketPanel({ onClose, peek, focus, onFocused }: { onClose: () =
         />
       )}
       {view.v === "setup" && <ShopForm onDone={back} />}
-      {view.v === "edit" && <ProductForm productId={view.productId} onDone={back} />}
+      {view.v === "edit" && (making ? <div className="empty">{t("Loading…")}</div> : <ProductForm productId={view.productId} kind={view.kind} onDone={back} />)}
       {view.v === "orders" && <Orders initialSide={view.side ?? (pending > 0 ? "selling" : "buying")} highlight={view.highlight} onShop={(id) => go({ v: "shop", id })} />}
     </Sheet>
   );
@@ -480,6 +499,8 @@ function ProductPage({ shopId, productId, onShop, onBought, onEdit }: { shopId: 
   const n = Math.max(1, Math.min(qty, max));
   const total = unit * n;
   const toman = p.currency === "toman";
+  // A store's product in toman is ordered for pickup and paid there; a classified ad is a call or a message.
+  const orderable = toman && p.kind !== "ad";
   const kind = KINDS[p.kind];
   const rows = detailRows(p.kind, p.details, kindFmt);
   const why = !s.live ? t("This shop is closed right now") : p.over ? t("That's already over") : p.stock === 0 ? t("Sold out") : !toman && total > me.coins ? t("Not enough coins — you have {n}", { n: me.coins }) : null;
@@ -490,9 +511,11 @@ function ProductPage({ shopId, productId, onShop, onBought, onEdit }: { shopId: 
     if (g) setSlide(Math.round(Math.abs(g.scrollLeft) / g.clientWidth));
   };
   const buy = () =>
-    askConfirm(t("Buy {qty}× {title}?", { qty: n, title: p.title }), {
-      body: t("{n} coins are held safely until you pick it up at {shop}. You'll get a pickup code to show the seller.", { n: total, shop: s.name }),
-      ok: t("Buy for {n} 🪙", { n: total }),
+    askConfirm(orderable ? t("Order {qty}× {title}?", { qty: n, title: p.title }) : t("Buy {qty}× {title}?", { qty: n, title: p.title }), {
+      body: orderable
+        ? t("You pay {n} toman at {shop} when you pick it up. You'll get a pickup code to show the seller.", { n: fmtNum(total), shop: s.name })
+        : t("{n} coins are held safely until you pick it up at {shop}. You'll get a pickup code to show the seller.", { n: total, shop: s.name }),
+      ok: orderable ? t("Order for pickup") : t("Buy for {n} 🪙", { n: total }),
     }).then(async (ok) => {
       if (!ok) return;
       let orderId = "";
@@ -502,7 +525,7 @@ function ProductPage({ shopId, productId, onShop, onBought, onEdit }: { shopId: 
         return r;
       });
       if (done) {
-        sfx("coin");
+        if (!orderable) sfx("coin");
         onBought(orderId);
       } else reload();
     });
@@ -556,10 +579,30 @@ function ProductPage({ shopId, productId, onShop, onBought, onEdit }: { shopId: 
 
       {s.mine ? (
         <Button className="btn yellow block" onClick={onEdit}>✏️ {t("Edit product")}</Button>
+      ) : orderable && p.stock > 0 && s.live && !p.over ? (
+        <div className="card buy-box">
+          <div className="row">
+            <span className="grow">{t("Quantity")}</span>
+            <div className="stepper qty-stepper">
+              <button onClick={() => setQty(Math.max(1, n - 1))} disabled={n <= 1} aria-label={t("Fewer")}>−</button>
+              <b>{fmtNum(n)}</b>
+              <button onClick={() => setQty(Math.min(max, n + 1))} disabled={n >= max} aria-label={t("More")}>+</button>
+            </div>
+          </div>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={SHOP_LIMITS.note} placeholder={t("Note for the seller (size, color, when you'll come…)")} style={{ marginTop: 10 }} />
+          <Button className="btn green block" style={{ marginTop: 10 }} onClick={buy}>
+            🛍️ {total > 0 ? t("Order for pickup · {n} toman", { n: fmtNum(total) }) : t("Order for pickup")}
+          </Button>
+          <p className="small muted" style={{ margin: "8px 0 0" }}>{t("Pay at the shop when you pick it up: cash, card or the seller's own payment link. Cancel any time before.")}</p>
+          <div className="row wrap" style={{ marginTop: 8 }}>
+            {contact.phone && <a className="btn ghost small" href={`tel:${contact.phone}`} dir="ltr">📞 {t("Call")}</a>}
+            <Button className="btn ghost small" onClick={() => openChat(shopRoom(s.id, me.id), `${s.emoji} ${s.name}`)}>💬 {t("Message the seller")}</Button>
+          </div>
+        </div>
       ) : toman ? (
         <div className="card buy-box contact-box">
           <b>🤝 {t("Paid to the seller directly")}</b>
-          <p className="small muted" style={{ margin: "4px 0 10px" }}>{t("The game doesn't hold this money: agree with the seller, then pay them in person, by card, or on their payment page.")}</p>
+          <p className="small muted" style={{ margin: "4px 0 10px" }}>{t("We never hold this money: agree with the seller, then pay them in person, by card, or on their payment page.")}</p>
           {why && <p className="small" style={{ color: "var(--yellow)", margin: "0 0 8px" }}>{why}</p>}
           <div className="row wrap">
             {contact.phone && <a className="btn green small" href={`tel:${contact.phone}`} dir="ltr">📞 {t("Call")} {contact.phone}</a>}
@@ -640,19 +683,18 @@ function MyShop({ go }: { go: (v: View) => void }) {
       <div className="shop-intro">
         <div className="shop-intro-art">🏪</div>
         <h3>{t("Open your own shop")}</h3>
-        <p className="muted">{t("Sell anything to players around you — right where you stand.")}</p>
+        <p className="muted">{t("Sell to people near you — on the map, in search and in the 3D city.")}</p>
         <ul className="shop-perks">
           <li>📸 {t("Products with photos, prices and stock")}</li>
           <li>🔥 {t("Discounts with an end date, shown with the old price struck out")}</li>
-          <li>🪟 {t("A shop window for your best products")}</li>
-          <li>🔒 {t("Buyers pay in coins held safely until they pick up")}</li>
+          <li>🛍️ {t("Buyers order for pickup and pay you at the shop")}</li>
+          <li>📞 {t("Your phone, hours and payment link on your page")}</li>
         </ul>
-        <p className="small muted">{t("{cost} coins opens it for {days} days. Renew whenever you like.", { cost: S.shopOpenCost, days: S.shopDays })}</p>
+        <p className="small muted">{S.shopOpenCost > 0 ? t("{cost} coins opens it for {days} days. Renew whenever you like.", { cost: S.shopOpenCost, days: S.shopDays }) : t("Free — no fees, no commission.")}</p>
         <Button className="btn yellow block big-btn" disabled={!S.shopsEnabled} onClick={() => go({ v: "setup" })}>
           🏪 {t("Open a shop")}
         </Button>
         {!S.shopsEnabled && <p className="small muted">{t("Shops are closed right now")}</p>}
-        <Advertise />
       </div>
     );
 
@@ -662,7 +704,10 @@ function MyShop({ go }: { go: (v: View) => void }) {
   const toggle = (p: ShopProduct, field: "featured" | "active") =>
     act(() => api("/api/shops/products", { body: { action: "update", productId: p.id, [field]: !p[field] } })).then((ok) => ok && reload());
   const renew = () =>
-    askConfirm(t("Renew {name}?", { name: s.name }), { body: t("{cost} coins keeps it open for {days} more days.", { cost: S.shopRenewCost, days: S.shopDays }), ok: t("Renew · {n} 🪙", { n: S.shopRenewCost }) }).then(
+    (S.shopRenewCost > 0
+      ? askConfirm(t("Renew {name}?", { name: s.name }), { body: t("{cost} coins keeps it open for {days} more days.", { cost: S.shopRenewCost, days: S.shopDays }), ok: t("Renew · {n} 🪙", { n: S.shopRenewCost }) })
+      : Promise.resolve(true)
+    ).then(
       (ok) => ok && act(() => api("/api/shops", { body: { action: "renew" } })).then((done) => done && (reload(), refresh())),
     );
 
@@ -674,12 +719,14 @@ function MyShop({ go }: { go: (v: View) => void }) {
           <h3 dir="auto">{s.name}</h3>
           <div className="row wrap small">
             <span className={`tag ${s.live ? "tag-open" : "tag-closed"}`}>{s.live ? t("Open") : !s.open ? t("Paused") : t("Closed")}</span>
-            <span className={left < SHOP_WARN_MS ? "warn-text" : "muted"}>
-              {left > 0 ? t("{n, plural, one {# day left} other {# days left}}", { n: daysLeft(s.expiresAt) }) : t("Time ran out — renew to reopen")}
-            </span>
+            {left < SHOP_WARN_MS && (
+              <span className="warn-text">
+                {left > 0 ? t("{n, plural, one {# day left} other {# days left}}", { n: daysLeft(s.expiresAt) }) : t("Time ran out — renew to reopen")}
+              </span>
+            )}
           </div>
           <div className="row wrap" style={{ marginTop: 10 }}>
-            <Button className={`btn small ${left < SHOP_WARN_MS ? "yellow" : "ghost"}`} onClick={renew}>🔁 {t("Renew · {n} 🪙", { n: S.shopRenewCost })}</Button>
+            {left < SHOP_WARN_MS && <Button className="btn small yellow" onClick={renew}>🔁 {S.shopRenewCost > 0 ? t("Renew · {n} 🪙", { n: S.shopRenewCost }) : t("Keep it open")}</Button>}
             <Button className="btn ghost small" onClick={() => go({ v: "shop", id: s.id })}>👀 {t("View as a buyer")}</Button>
             <ShareButton title={s.name} text={s.tagline || undefined} url={shopUrl(s.id)} className="btn cyan small" />
             {left > 0 && (
@@ -694,7 +741,7 @@ function MyShop({ go }: { go: (v: View) => void }) {
       <div className="grid3" style={{ margin: "10px 0" }}>
         <div className="stat"><b>{fmtNum(data.stats?.pending ?? 0)}</b><span>{t("To hand over")}</span></div>
         <div className="stat"><b>{fmtNum(data.stats?.sold ?? 0)}</b><span>{t("Sold")}</span></div>
-        <div className="stat"><b>{fmtNum(data.stats?.earned ?? 0)}</b><span>{t("Coins earned")}</span></div>
+        <div className="stat"><b>{fmtNum(s.products.length)}</b><span>{t("Products")}</span></div>
       </div>
 
       <ScanCard shopId={s.id} />
@@ -769,8 +816,7 @@ function MyShop({ go }: { go: (v: View) => void }) {
           📍 {t("Move it here")}
         </Button>
       </div>
-      {me.shop && <p className="small muted" style={{ marginTop: 10 }}>{t("Market fee: {n}% of each sale, taken when you hand an order over.", { n: S.shopFeePct })}</p>}
-      <Advertise />
+      {me.shop && S.shopFeePct > 0 && <p className="small muted" style={{ marginTop: 10 }}>{t("Market fee: {n}% of each sale, taken when you hand an order over.", { n: S.shopFeePct })}</p>}
     </>
   );
 }
@@ -890,17 +936,21 @@ function ShopForm({ onDone }: { onDone: () => void }) {
       <input type="tel" inputMode="tel" dir="ltr" value={f.phone} onChange={set("phone")} maxLength={30} placeholder="0912…" aria-invalid={badPhone} />
       <label>{t("Your payment page (optional)")}</label>
       <input type="url" inputMode="url" dir="ltr" value={f.payLink} onChange={set("payLink")} maxLength={300} placeholder="https://zarinp.al/…" aria-invalid={badLink} />
-      <p className="small muted">{badPhone ? <span className="warn-text">{t("That phone number doesn't look right")}</span> : badLink ? <span className="warn-text">{t("The payment link must be a full https:// address")}</span> : t("Shown on products you price in toman: buyers pay you directly, the game never touches that money.")}</p>
+      <p className="small muted">{badPhone ? <span className="warn-text">{t("That phone number doesn't look right")}</span> : badLink ? <span className="warn-text">{t("The payment link must be a full https:// address")}</span> : t("Shown on your products: buyers pay you directly, we never touch that money.")}</p>
 
       {!existing && (
         <div className="card small" style={{ marginTop: 12 }}>
           📍 {t("Your shop opens right where you're standing. You can move it later.")}
-          <br />
-          🗓️ {t("{cost} coins keeps it open for {days} days; renew any time.", { cost: S.shopOpenCost, days: S.shopDays })}
+          {S.shopOpenCost > 0 && (
+            <>
+              <br />
+              🗓️ {t("{cost} coins keeps it open for {days} days; renew any time.", { cost: S.shopOpenCost, days: S.shopDays })}
+            </>
+          )}
         </div>
       )}
       <Button className="btn yellow block big-btn" style={{ marginTop: 12 }} disabled={short || badPhone || badLink || (!existing && (!pos || me.coins < S.shopOpenCost))} onClick={save}>
-        {existing ? `💾 ${t("Save")}` : `🏪 ${t("Open shop · {n} 🪙", { n: S.shopOpenCost })}`}
+        {existing ? `💾 ${t("Save")}` : S.shopOpenCost > 0 ? `🏪 ${t("Open shop · {n} 🪙", { n: S.shopOpenCost })}` : `🏪 ${t("Open my shop — free")}`}
       </Button>
       {!existing && (short ? <p className="small muted">{t("Give your shop a name (at least 2 letters)")}</p> : !pos ? <p className="small warn-text">{t("Waiting for your location…")}</p> : me.coins < S.shopOpenCost ? <p className="small warn-text">{t("Not enough coins — you have {n}", { n: me.coins })}</p> : null)}
     </div>
@@ -989,12 +1039,12 @@ function KindField({ field, value, set }: { field: FieldDef; value: unknown; set
   );
 }
 
-function ProductForm({ productId, onDone }: { productId: string | null; onDone: () => void }) {
+function ProductForm({ productId, onDone, kind: firstKind }: { productId: string | null; onDone: () => void; /** A new one starts as this kind (＋ Post → Ad). */ kind?: ProductKind }) {
   const { act, toast } = useGame();
   const { data } = useApi<Mine>("/api/shops/mine");
   const shop = data?.shop;
   const product = productId ? shop?.products.find((p) => p.id === productId) : null;
-  const [f, setF] = useState({ title: "", description: "", price: "", stock: 1, discountPct: 0, discountUntil: null as number | null, featured: false, active: true, kind: "item" as ProductKind, currency: "coins" as Currency });
+  const [f, setF] = useState({ title: "", description: "", price: "", stock: 1, discountPct: 0, discountUntil: null as number | null, featured: false, active: true, kind: firstKind ?? ("item" as ProductKind), currency: "toman" as Currency });
   const [det, setDet] = useState<Record<string, unknown>>({});
   const [pics, setPics] = useState<Pic[]>([]);
   const [status, setStatus] = useState<string | null>(null);
@@ -1023,8 +1073,8 @@ function ProductForm({ productId, onDone }: { productId: string | null; onDone: 
   const problem =
     f.title.trim().length < 2 ? t("Give the product a name (at least 2 letters)") : priceWhy ? t(priceWhy, { n: S.shopMaxPrice }) : missing ? t("Pick the date and time") : f.discountPct > 0 && f.discountUntil != null && f.discountUntil <= Date.now() ? t("Pick a discount end time in the future") : null;
   const noContact = !coins && !shop.phone && !shop.payLink && !(f.kind === "ad" && cleanPhone(det.phone));
-  // A new product takes the kind's usual currency (a ticket in toman, food in coins) until the seller picks one.
-  const pickKind = (k: ProductKind) => setF({ ...f, kind: k, currency: productId ? f.currency : KINDS[k].currency });
+  // Everything new is priced in toman; an old coin price keeps its currency until the seller changes it.
+  const pickKind = (k: ProductKind) => setF({ ...f, kind: k });
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -1122,13 +1172,17 @@ function ProductForm({ productId, onDone }: { productId: string | null; onDone: 
         <KindField key={`${f.kind}-${field.key}`} field={field} value={det[field.key]} set={(v) => setDet((d) => ({ ...d, [field.key]: v }))} />
       ))}
 
-      <label>{t("Paid in")}</label>
-      <div className="tabs">
-        <button className={coins ? "on" : ""} onClick={() => setF({ ...f, currency: "coins" })}>🪙 {t("Coins, in the game")}</button>
-        <button className={!coins ? "on" : ""} onClick={() => setF({ ...f, currency: "toman" })}>💵 {t("Toman, to you directly")}</button>
-      </div>
+      {coins && (
+        <>
+          <label>{t("Paid in")}</label>
+          <div className="tabs">
+            <button className="on">🪙 {t("Coins, in the game")}</button>
+            <button onClick={() => setF({ ...f, currency: "toman" })}>💵 {t("Toman, to you directly")}</button>
+          </div>
+        </>
+      )}
       <p className="small muted" style={{ margin: "4px 0 0" }}>
-        {coins ? t("Buyers pay in coins, held safely until they pick it up.") : t("Like a classified ad: buyers call, message or pay you on your own payment page. The game never touches that money.")}
+        {f.kind === "ad" ? t("Buyers call or message you. We never touch the money.") : t("Buyers order for pickup and pay you at the shop — or call, message, or pay on your own payment page.")}
       </p>
       {noContact && (
         <p className="small warn-text">
@@ -1253,7 +1307,7 @@ function OrderHead({ o }: { o: ShopOrder }) {
       <Photo id={o.photo} alt={o.title} fallback={o.shop.emoji} className="thumb" />
       <div className="grow" style={{ minWidth: 0 }}>
         <b className="ellipsis" style={{ display: "block" }}>{t("{qty}× {title}", { qty: o.qty, title: o.title })}</b>
-        <span className="small muted">{fmtNum(o.total)} 🪙{dot()}{fmtTime(o.createdAt)}</span>
+        <span className="small muted">{o.currency === "toman" ? t("{n} toman", { n: fmtNum(o.total) }) : `${fmtNum(o.total)} 🪙`}{dot()}{fmtTime(o.createdAt)}</span>
         <span className={`tag order-${o.status.toLowerCase()}`} style={{ display: "table", marginTop: 4 }}>{statusLabel(o)}</span>
       </div>
     </div>
@@ -1278,15 +1332,15 @@ function BuyerOrder({ o, fresh, onChanged, onShop }: { o: ShopOrder; fresh?: boo
           <p className="small muted" style={{ margin: "6px 0" }}>
             🏪 <a href="#" onClick={(e) => (e.preventDefault(), onShop())}>{o.shop.emoji} {o.shop.name}</a>
             {o.shop.address && `${dot()}${o.shop.address}`}
-            <br />⏰ {t("Pick it up by {when} or it's refunded automatically", { when: fmtTime(o.refundAt) })}
+            <br />⏰ {o.currency === "toman" ? t("Pick it up by {when} — you pay at the shop", { when: fmtTime(o.refundAt) }) : t("Pick it up by {when} or it's refunded automatically", { when: fmtTime(o.refundAt) })}
           </p>
           <div className="row wrap">
             <GoToShop to={o.shop} />
             <Button
               className="btn ghost small"
-              onClick={() => askConfirm(t("Cancel this order?"), { body: t("You get all {n} coins back.", { n: o.total }), ok: t("Cancel order"), cancel: t("Keep it"), danger: true }).then((ok) => ok && act(() => api("/api/shops/orders", { body: { action: "cancel", orderId: o.id } })).then((done) => done && onChanged()))}
+              onClick={() => askConfirm(t("Cancel this order?"), { body: o.currency === "toman" ? t("The seller is told, and the items go back on the shelf.") : t("You get all {n} coins back.", { n: o.total }), ok: t("Cancel order"), cancel: t("Keep it"), danger: true }).then((ok) => ok && act(() => api("/api/shops/orders", { body: { action: "cancel", orderId: o.id } })).then((done) => done && onChanged()))}
             >
-              {t("Cancel & refund")}
+              {o.currency === "toman" ? t("Cancel order") : t("Cancel & refund")}
             </Button>
           </div>
         </>
@@ -1302,7 +1356,7 @@ function SellerOrder({ o, onChanged }: { o: ShopOrder; onChanged: () => void }) 
     <div className="card order-card">
       <OrderHead o={o} />
       <p className="small" style={{ margin: "6px 0" }}>
-        {o.buyer.avatar} <b>{o.buyer.username}</b> · {t("you get {n} 🪙", { n: o.total - o.fee })}
+        {o.buyer.avatar} <b>{o.buyer.username}</b> · {o.currency === "toman" ? t("pays {n} toman at pickup", { n: fmtNum(o.total) }) : t("you get {n} 🪙", { n: o.total - o.fee })}
         {o.note && <span className="order-note" dir="auto">“{o.note}”</span>}
       </p>
       {o.status === "PENDING" && (
@@ -1325,11 +1379,11 @@ function SellerOrder({ o, onChanged }: { o: ShopOrder; onChanged: () => void }) 
           <Button
             className="btn ghost small"
             style={{ marginTop: 8 }}
-            onClick={() => askConfirm(t("Cancel this order?"), { body: t("The buyer gets all {n} coins back and the items go back on your shelves.", { n: o.total }), ok: t("Cancel order"), cancel: t("Keep it"), danger: true }).then((ok) => ok && act(() => api("/api/shops/orders", { body: { action: "cancel", orderId: o.id } })).then((done) => done && onChanged()))}
+            onClick={() => askConfirm(t("Cancel this order?"), { body: o.currency === "toman" ? t("The buyer is told, and the items go back on your shelves.") : t("The buyer gets all {n} coins back and the items go back on your shelves.", { n: o.total }), ok: t("Cancel order"), cancel: t("Keep it"), danger: true }).then((ok) => ok && act(() => api("/api/shops/orders", { body: { action: "cancel", orderId: o.id } })).then((done) => done && onChanged()))}
           >
-            {t("Can't sell it — cancel & refund")}
+            {o.currency === "toman" ? t("Can't sell it — cancel") : t("Can't sell it — cancel & refund")}
           </Button>
-          <p className="small muted" style={{ margin: "6px 0 0" }}>⏰ {t("Hand it over by {when} or it's refunded automatically", { when: fmtTime(o.refundAt) })}</p>
+          <p className="small muted" style={{ margin: "6px 0 0" }}>⏰ {o.currency === "toman" ? t("Hand it over by {when} or the order closes by itself", { when: fmtTime(o.refundAt) }) : t("Hand it over by {when} or it's refunded automatically", { when: fmtTime(o.refundAt) })}</p>
         </>
       )}
     </div>

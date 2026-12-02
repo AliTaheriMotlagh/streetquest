@@ -7,6 +7,7 @@ import { requireUser } from "@/server/auth";
 import { notify } from "@/server/hub";
 import { body, HttpError, actionRoute } from "@/server/http";
 import { grant, lastKnownLocation, unlock } from "@/server/rewards";
+import { currencyOfJob } from "@/lib/jobPay";
 import { t } from "@/lib/i18n";
 
 const Schema = z.object({ action: z.enum(["accept", "start", "complete", "arrive", "cancel"]), pin: z.string().max(8).optional() });
@@ -31,7 +32,8 @@ export const POST = actionRoute(async (req, ctx) => {
   const finish = async (how: string) => {
     await move("ONBOARD", { status: "DONE", endedAt: new Date() });
     const km = distanceM(pickup, dropoff) / 1000;
-    await grant(ride.driverId!, { coins: ride.fare }, { raw: true }); // the rider's escrow
+    const cash = currencyOfJob(ride.currency) === "toman";
+    if (!cash) await grant(ride.driverId!, { coins: ride.fare }, { raw: true }); // the rider's old escrow
     await grant(ride.driverId!, { xp: driverXp(km) });
     await grant(ride.riderId, { xp: 40 });
     // A shared ride is a hangout too (life-sim layer).
@@ -39,7 +41,8 @@ export const POST = actionRoute(async (req, ctx) => {
     await unlock(ride.driverId!, "driver_1");
     if (done >= 10) await unlock(ride.driverId!, "driver_10");
     const other = isRider ? ride.driverId! : ride.riderId;
-    await notify(other, () => ({ kind: "delivery", title: t("🏁 Ride complete"), body: isRider ? t("{name} confirmed arrival — +{n} coins", { name: u.username, n: ride.fare }) : t("You arrived at {place}", { place: ride.dropoffLabel }) }));
+    await notify(other, () => ({ kind: "delivery", title: t("🏁 Ride complete"), body: isRider ? (cash ? t("{name} confirmed arrival — collect {n} toman", { name: u.username, n: ride.fare }) : t("{name} confirmed arrival — +{n} coins", { name: u.username, n: ride.fare })) : t("You arrived at {place}", { place: ride.dropoffLabel }) }));
+    if (cash) return { message: isDriver ? t("🏁 Ride complete — collect {n} toman from your rider", { n: ride.fare }) : t("🏁 You've arrived — pay your driver {n} toman", { n: ride.fare }) };
     return { message: `🏁 ${how} ${isDriver ? `+${ride.fare} coins` : "Thanks for riding!"}` };
   };
 
@@ -79,9 +82,10 @@ export const POST = actionRoute(async (req, ctx) => {
     case "cancel": {
       if (isRider && (ride.status === "REQUESTED" || ride.status === "ACCEPTED")) {
         await move(ride.status, { status: "CANCELLED", endedAt: new Date() });
-        await grant(u.id, { coins: ride.fare }, { raw: true }); // refund escrow
+        const cash = currencyOfJob(ride.currency) === "toman";
+        if (!cash) await grant(u.id, { coins: ride.fare }, { raw: true }); // refund the old escrow
         if (ride.driverId) await notify(ride.driverId, () => ({ kind: "delivery", title: t("🚕 Ride cancelled"), body: t("{name} cancelled the ride", { name: u.username }) }));
-        return { message: t("Ride cancelled, fare refunded") };
+        return { message: cash ? t("Ride cancelled") : t("Ride cancelled, fare refunded") };
       }
       if (isDriver && ride.status === "ACCEPTED") {
         // Back in the queue for another driver; the waiting clock restarts.

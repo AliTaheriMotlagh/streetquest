@@ -1,9 +1,9 @@
 // The public feature pages (/features, /features/<slug>; pure — the pages, the sitemap and tests/features.test.ts).
 //
 // Most of StreetQuest lives inside /play, which crawlers may not open (robots.txt: it would sign them up as guests) and
-// which is noindex — so without these pages a search for "drive in Tehran in 3D" or «مسیریابی مترو تهران» never finds
-// the game. Each page says what one part does, in words people search with, and links straight into it. Every claim
-// here is something the game really does (README.md has the details); keep it that way when editing.
+// which is noindex — so without these pages a search for «آگهی رایگان» or «مسیریابی مترو تهران» never finds
+// the app. Each page says what one part does, in words people search with, and links straight into it. Every claim
+// here is something the app really does (README.md has the details); keep it that way when editing.
 import { msg } from "./i18n";
 import type { IconName } from "./iconPaths";
 
@@ -19,50 +19,12 @@ export type Feature = {
   /** What you can do there: [heading, text]. */
   points: [string, string][];
   faq: [string, string][];
-  /** Where the button takes you inside the game. */
+  /** Where the button takes you inside the app. */
   play: string;
   cta: string;
 };
 
 export const FEATURES: Feature[] = [
-  {
-    slug: "3d-city",
-    icon: "car",
-    title: msg("Drive your real city in 3D"),
-    description: msg("Drive a car through your own streets in 3D: real buildings, shops, street names, traffic and people, day and night. Free in your browser."),
-    h1: msg("Drive through your own city in 3D"),
-    intro: msg("StreetQuest builds the streets around you in 3D from the open map: real building shapes and heights, roads, parks, water and shop signs. Pick a car and drive through your neighbourhood — or anywhere — right in the browser."),
-    points: [
-      [msg("Real streets, real shops"), msg("Every street, bridge and shop front is where it really is. Lit store signs read from across the street, and open shops have a shopkeeper inside.")],
-      [msg("Traffic and people"), msg("Cars stop at lights and jams, people walk the pavements and react to what you do. Get out, walk, talk to anyone or walk into a store.")],
-      [msg("Iranian cars and streets"), msg("Drive a Pride, a Peugeot, a Tiba, a Shahin or the city bus, past post boxes, median railings, footbridges and saqakhanehs.")],
-    ],
-    faq: [
-      [msg("Do I need to download anything?"), msg("No. The 3D city runs in your phone's or computer's browser. It adjusts its graphics to your device so it stays smooth.")],
-      [msg("Which cities can I drive in?"), msg("Any city on Earth: the streets come from the open map. Tehran and Istanbul have the most detail.")],
-    ],
-    play: "/play?drive=1",
-    cta: msg("Drive now"),
-  },
-  {
-    slug: "street-arena",
-    icon: "target",
-    title: msg("Street Arena: multiplayer shooter on real streets"),
-    description: msg("An online multiplayer shooter on your real streets: deathmatch, team deathmatch, bomb defusal, gun game and hardpoint with players nearby. Free."),
-    h1: msg("Street Arena — online matches on your own streets"),
-    intro: msg("In the 3D city everyone driving or walking nearby shows up live. Start a match and your neighbourhood becomes the arena: teams, weapons, medals and a scoreboard, played with real people around you."),
-    points: [
-      [msg("Live with players nearby"), msg("Other players' cars and characters move live, many times a second. Invite friends to a party and join a match together.")],
-      [msg("Five match modes"), msg("Deathmatch, team deathmatch, bomb defusal, gun game and hardpoint, with weapons to pick and medals for headshots and kill streaks.")],
-      [msg("Opt-in fighting"), msg("In the open city nobody can shoot you unless you choose to fight. Matches are separate and end with a scoreboard.")],
-    ],
-    faq: [
-      [msg("Is Street Arena free?"), msg("Yes. It runs in the browser on phones and computers, with no download and no sign-up needed to try it.")],
-      [msg("Can I play with my friends?"), msg("Yes. Make a party in the 3D city, invite friends, and start or join a match together.")],
-    ],
-    play: "/play?drive=1",
-    cta: msg("Play a match"),
-  },
   {
     slug: "stores-prices",
     icon: "store",
@@ -73,7 +35,7 @@ export const FEATURES: Feature[] = [
     points: [
       [msg("Menus and prices"), msg("Restaurant menus with prices, walk-in stores selling a product, and second-hand ads near you, each with its source.")],
       [msg("Open now and reviews"), msg("Opening hours, ratings and reviews, and directions with the map app you like.")],
-      [msg("List or map"), msg("Use the list for shopping only, or see everything on the map. No game needed.")],
+      [msg("List or map"), msg("Search and tap a category, or see everything on the map — and step into the street in 3D.")],
     ],
     faq: [
       [msg("Where does the price data come from?"), msg("From public store and delivery sites, cached and credited on every card. Prices are in toman in Iran.")],
@@ -81,6 +43,63 @@ export const FEATURES: Feature[] = [
     ],
     play: "/play?view=list",
     cta: msg("Find stores near me"),
+  },
+  {
+    slug: "post-free-ad",
+    icon: "megaphone",
+    title: msg("Post a free ad near you"),
+    description: msg("Sell or rent anything for free: furniture, phones, cars, flats, services and jobs. People near you see it on the map and in search, then call or message you."),
+    h1: msg("Post a free ad — people near you see it first"),
+    intro: msg("Tap ＋ Post, add a few photos, a title and a price, and you're done. Your ad shows on the map where you are and in everyone's search around you. Buyers call you or message you in the app."),
+    points: [
+      [msg("Free, in a minute"), msg("No fee and no commission. Photos, a price (or \"negotiable\"), a few details — and it's live after a quick automatic check.")],
+      [msg("Seen where it matters"), msg("Ads show to people nearby first, on the map and in search, next to ads from other sites.")],
+      [msg("Safe by default"), msg("Buyers reach you by call or chat; we never hold the money. Every ad is checked, and anyone can report one.")],
+    ],
+    faq: [
+      [msg("What can I post?"), msg("Things to sell or rent, a flat or a car, a service you offer, a job, tickets or a deal — anything legal.")],
+      [msg("How do buyers pay?"), msg("You agree with the buyer and they pay you directly: in person, by card, or on your own payment link.")],
+    ],
+    play: "/play?post=1",
+    cta: msg("Post an ad"),
+  },
+  {
+    slug: "store-on-map",
+    icon: "store",
+    title: msg("Put your store on the map — free"),
+    description: msg("A free store page on the map, in search and in the 3D city: your products with prices, hours and phone. Customers order for pickup and pay you at the counter."),
+    h1: msg("Put your store on the map, for free"),
+    intro: msg("Shops, restaurants, cafés and repair shops: open your store page in a minute, add your products with photos and prices, and people near you find you on the map, in search and walking down your street in 3D."),
+    points: [
+      [msg("Orders for pickup"), msg("Customers order and get a pickup code; you get a notification, hand it over and enter the code. They pay you at the counter or on your own payment link.")],
+      [msg("No fees, no commission"), msg("The store page, products, orders and messages are free. We never touch your money.")],
+      [msg("A verified badge"), msg("Prove the store is yours and it shows as verified, linked to its place on the map. Scan the inside and people can walk in, in 3D.")],
+    ],
+    faq: [
+      [msg("Do I need a website or an app?"), msg("No. Your store gets its own page with a link to share, and it works in any phone's browser.")],
+      [msg("How do I get paid?"), msg("In person when the customer picks up, by card, or on your own payment page (Zarinpal, IDPay and the like). Add the link in your store's details.")],
+    ],
+    play: "/play?post=1",
+    cta: msg("Open my store"),
+  },
+  {
+    slug: "3d-city",
+    icon: "cube",
+    title: msg("See your street in 3D before you go"),
+    description: msg("Your real streets in 3D in the browser: drive there, walk the block, see the shop fronts and step inside a store to look at its shelves and prices."),
+    h1: msg("Your real streets, in 3D"),
+    intro: msg("StreetQuest builds the streets around you in 3D from the open map: real building shapes and heights, roads, parks and shop signs. Drive or walk to a place before you go, and step inside a store to see what's on its shelves."),
+    points: [
+      [msg("Real streets, real shops"), msg("Every street, bridge and shop front is where it really is, with its sign. Open shops have a shopkeeper inside.")],
+      [msg("Walk into a store"), msg("Inside, the shelves hold the store's real products with their prices; pick one up, look at it, order it.")],
+      [msg("Drive or walk"), msg("Take a car through the traffic or walk the pavement, day or night, on a phone or a computer.")],
+    ],
+    faq: [
+      [msg("Do I need to download anything?"), msg("No. The 3D city runs in your phone's or computer's browser. It adjusts its graphics to your device so it stays smooth.")],
+      [msg("Which cities are in 3D?"), msg("Any city on Earth: the streets come from the open map. Tehran and Istanbul have the most detail.")],
+    ],
+    play: "/play?drive=1",
+    cta: msg("See it in 3D"),
   },
   {
     slug: "travel",
@@ -120,25 +139,8 @@ export const FEATURES: Feature[] = [
     play: "/play?view=map",
     cta: msg("Open the metro map"),
   },
-  {
-    slug: "earn-money",
-    icon: "wallet",
-    title: msg("Earn money walking: a real-world GPS game"),
-    description: msg("Money appears on your real streets: walk to it, pick it up, do missions at real stores and cash your toman out to your bank card."),
-    h1: msg("Pick up real money on your streets"),
-    intro: msg("StreetQuest puts money on the map around you. Walk there with GPS and it's yours — or play from home for smaller amounts — then cash out to your bank card once your wallet is full enough."),
-    points: [
-      [msg("Money around you"), msg("New money appears around you on the map every 20 minutes, with special gold drops on busy streets.")],
-      [msg("Store missions"), msg("Check in at a café or bakery, or carry an order across town, for more toman.")],
-      [msg("Cash out to your card"), msg("Reach the payout amount and ask for a payout to your card or Sheba number. We check it and pay it.")],
-    ],
-    faq: [
-      [msg("Is it really free?"), msg("Yes. Playing is free in any modern mobile browser; nothing is needed to start.")],
-      [msg("Does it work in my city?"), msg("Yes. Money appears from GPS coordinates, so it's everywhere on Earth, from big cities to small towns.")],
-    ],
-    play: "/play",
-    cta: msg("Start playing"),
-  },
 ];
+
+// The old game's pages (street-arena, earn-money) redirect to their closest page: next.config.ts redirects().
 
 export const featureBySlug = (slug: string) => FEATURES.find((f) => f.slug === slug) ?? null;

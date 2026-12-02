@@ -20,6 +20,7 @@ import * as THREE from "three";
 import { CAR_RESTITUTION, felt, massOf } from "@/lib/street/carPhysics";
 import { blastOnCar, blastOnPerson, bulletDamage, burnCar, crashDamage, dentDepth, hurtCar } from "@/lib/street/damage";
 import { calm, report, response, STAR_HEAT, tickWanted, type Crime, type Witness } from "@/lib/street/wanted";
+import { S } from "@/lib/settings";
 import { rayFootprint, type Ray } from "@/lib/arena/geom";
 import { WEAPONS } from "@/lib/arena/weapons";
 import { tyreSmoke } from "@/lib/atmosphere";
@@ -247,6 +248,7 @@ export class StreetLife {
   // ------------------------------------------------------------ crime
   /** A crime at x, z: who saw it decides what it costs (`cop`: done to the police, they always know). */
   private crime(c: Crime, x: number, z: number, cop = false) {
+    if (!S.cityGames) return; // the 3D city without its game layer: nobody calls the police
     const seen: Witness = cop || this.police.sees(x, z) ? 2 : this.h.crowd.witnesses(x, z, 40) > 0 ? 1 : 0;
     const before = this.wanted.stars;
     if (seen) this.crimeAt = performance.now();
@@ -349,6 +351,7 @@ export class StreetLife {
 
   /** A scenario step asks for the police at once: at least this many stars (they're dispatched by it, and know where I am). */
   forceStars(n: number) {
+    if (!S.cityGames) return;
     const s = Math.max(0, Math.min(5, Math.round(n)));
     this.wanted.heat = Math.max(this.wanted.heat, STAR_HEAT[s]);
     this.wanted.stars = Math.max(this.wanted.stars, s);

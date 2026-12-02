@@ -126,11 +126,11 @@ const pageOf = (h: ProductHit): ExtProduct => ({
   desc: h.about,
 });
 
-export function ProductSearch({ at, onClose, onStores }: { at: LatLng | null; onClose: () => void; /** Switch to the store list (the Search screen's other half). */ onStores?: () => void }) {
+export function ProductSearch({ at, onClose, onStores, initialQ }: { at: LatLng | null; onClose: () => void; /** Switch to the store list (the Search screen's other half). */ onStores?: () => void; /** Words typed on Search's home. */ initialQ?: string }) {
   // In the game (the Market can open a player's shop); null on pages outside it.
   const game = useContext(Ctx);
-  const [draft, setDraft] = useState("");
-  const [q, setQ] = useState("");
+  const [draft, setDraft] = useState(initialQ ?? "");
+  const [q, setQ] = useState(initialQ ?? "");
   const [sources, setSources] = useState<ProductSource[]>([]);
   const [maxDraft, setMaxDraft] = useState("");
   const [minDraft, setMinDraft] = useState("");

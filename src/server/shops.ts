@@ -170,6 +170,8 @@ export function orderView(o: OrderRow, viewerId: string) {
     unitPrice: o.unitPrice,
     total: o.total,
     fee: o.fee,
+    /** "toman": paid to the seller at pickup; "coins": held here until then. */
+    currency: (o.currency === "toman" ? "toman" : "coins") as "toman" | "coins",
     code: buyer ? o.code : null,
     note: o.note,
     status: o.status as "PENDING" | "DONE" | "CANCELLED",
@@ -194,7 +196,7 @@ export async function cancelOrder(orderId: string, by: "buyer" | "seller" | "exp
     const flipped = await tx.shopOrder.updateMany({ where: { id: orderId, status: "PENDING" }, data: { status: "CANCELLED", cancelledBy: by, doneAt: new Date() } });
     if (!flipped.count) return null;
     const order = await tx.shopOrder.findUniqueOrThrow({ where: { id: orderId }, include: { shop: { select: { name: true, ownerId: true } } } });
-    await tx.user.update({ where: { id: order.buyerId }, data: { coins: { increment: order.total } } });
+    if (order.currency !== "toman") await tx.user.update({ where: { id: order.buyerId }, data: { coins: { increment: order.total } } });
     if (order.productId) await tx.product.updateMany({ where: { id: order.productId }, data: { stock: { increment: order.qty } } });
     return order;
   });
@@ -205,7 +207,7 @@ export async function cancelOrder(orderId: string, by: "buyer" | "seller" | "exp
       link: "market",
       kind: "reward",
       title: by === "seller" ? t("🛍️ {shop} cancelled your order", what) : t("🛍️ Your order from {shop} expired", what),
-      body: t("{qty}× {title} · {n} coins refunded", what),
+      body: o.currency === "toman" ? t("{qty}× {title}", what) : t("{qty}× {title} · {n} coins refunded", what),
     }));
   if (by !== "seller")
     await notify(o.shop.ownerId, () => ({

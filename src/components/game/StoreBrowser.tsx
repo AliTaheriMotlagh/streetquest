@@ -41,7 +41,7 @@ export function StoreRow({ l, m, onPick }: { l: Listing; m: number | null; onPic
   );
 }
 
-export function StoreBrowser({ listings, at, loading, onPick, onClose, onServices, onProducts }: {
+export function StoreBrowser({ listings, at, loading, onPick, onClose, onServices, onProducts, initial, title }: {
   listings: Listing[];
   at: LatLng | null;
   /** Some sites are still being asked. */
@@ -50,9 +50,12 @@ export function StoreBrowser({ listings, at, loading, onPick, onClose, onService
   onClose: () => void;
   onServices: () => void;
   onProducts?: () => void;
+  /** Opened from Search's home: the words typed there, or a category's kinds of store / deals only. */
+  initial?: { q?: string; types?: StoreType[]; deals?: boolean };
+  title?: string;
 }) {
-  const [q, setQ] = useState("");
-  const [f, setF] = useState<ListingFilter>({ sort: "near" });
+  const [q, setQ] = useState(initial?.q ?? "");
+  const [f, setF] = useState<ListingFilter>({ sort: "near", types: initial?.types, deals: initial?.deals });
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(PAGE);
   // Typing never waits for the list: the box updates at once, the list a moment later; each
@@ -74,7 +77,7 @@ export function StoreBrowser({ listings, at, loading, onPick, onClose, onService
   const glance = useMemo(() => (page ? storeGlance(res.rows.map((r) => ({ open: r.l.open, off: r.l.off, rating: r.l.rating, m: r.m }))) : null), [page, res]);
 
   return (
-    <Sheet title={t("Search")} onClose={onClose} tall>
+    <Sheet title={title ?? t("Search")} onClose={onClose} tall>
       <div className="fx-stack">
         <div className="fx-sticky">
           {onProducts && <FindTabs on="stores" onProducts={onProducts} />}

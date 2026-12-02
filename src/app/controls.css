@@ -4,7 +4,7 @@
 :root {
   --cp-ink: #fff;
   --cp-bg: rgba(10, 12, 18, .5);
-  --cp-line: rgba(255, 255, 255, .35);
+  --cp-line: rgb(var(--ink) / .35);
   --cp-accent: #ffb020;
   --cp-fire: rgba(229, 72, 77, .55);
   --cp-btn: 52px; /* every touch target is 48px or more */
@@ -27,7 +27,7 @@
 .cpad-stick::before { content: ""; position: absolute; width: 128px; height: 128px; left: -64px; top: -64px; border-radius: 50%; border: 2px solid var(--cp-line); background: rgba(10, 12, 18, .22); }
 .cpad-stick.on { opacity: 1; }
 .cpad-stick.sprint::before { border-color: var(--cp-accent); box-shadow: 0 0 0 4px rgba(255, 176, 32, .25); }
-.cpad-knob { position: absolute; width: 56px; height: 56px; left: -28px; top: -28px; border-radius: 50%; background: rgba(255, 255, 255, .85); box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
+.cpad-knob { position: absolute; width: 56px; height: 56px; left: -28px; top: -28px; border-radius: 50%; background: rgb(var(--ink) / .85); box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
 
 /* ---- the action arc: its origin is the fire button's centre, buttons sit at --ax / --ay from it */
 .cp-arc { position: absolute; right: calc(74px + var(--safe-r)); bottom: calc(80px + var(--safe-b)); width: 0; height: 0; transform: scale(var(--cp-k)); transform-origin: 0 0; pointer-events: none; }
@@ -67,7 +67,7 @@
 /* ---- ability meters (focus = slow motion, nitro): thin bars above the speedometer's side, only while used or refilling */
 .ab-hud { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(150px + var(--safe-b)); z-index: 3; display: flex; gap: 10px; pointer-events: none; }
 .ab-hud[hidden] { display: none; }
-.ab-meter { position: relative; width: 96px; height: 10px; border-radius: 6px; background: rgba(10, 12, 18, .55); border: 1px solid rgba(255, 255, 255, .18); overflow: hidden; }
+.ab-meter { position: relative; width: 96px; height: 10px; border-radius: 6px; background: rgba(10, 12, 18, .55); border: 1px solid rgb(var(--ink) / .18); overflow: hidden; }
 .ab-meter i { position: absolute; inset: 0; transform-origin: 0 50%; }
 .ab-meter.focus i { background: var(--ab-focus); transform: scaleX(var(--f, 1)); }
 .ab-meter.nitro i { background: var(--ab-nitro); transform: scaleX(var(--n, 1)); }

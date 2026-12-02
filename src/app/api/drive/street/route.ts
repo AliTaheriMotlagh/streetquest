@@ -24,12 +24,14 @@ export const POST = route(
     if (raw && typeof raw === "object" && "setback" in raw) {
       const d = Setback.parse(raw);
       const me = await prisma.user.findUniqueOrThrow({ where: { id: u.id }, select: { coins: true } });
-      const fine = setbackFine(d.setback, d.stars, me.coins, S);
+      const fine = !S.cityGames ? 0 : setbackFine(d.setback, d.stars, me.coins, S);
       // Only what's there is taken (a concurrent spend can't push the balance below zero).
       if (fine > 0) await prisma.user.updateMany({ where: { id: u.id, coins: { gte: fine } }, data: { coins: { decrement: fine } } });
       return { ok: true, fine };
     }
     const { job, stars } = await body(req, Schema);
+    // No pay for street jobs while the 3D city has no game layer (settings.ts cityGames).
+    if (!S.cityGames) return { ok: true, reward: { xp: 0, coins: 0 } };
     const now = Date.now();
     const today = await prisma.claim.count({ where: { userId: u.id, kind: "street", createdAt: { gte: new Date(now - 24 * 3600_000) } } });
     if (today >= JOBS_PER_DAY) throw new HttpError(429, t("That's enough street jobs for today — come back tomorrow"));

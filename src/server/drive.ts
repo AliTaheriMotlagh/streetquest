@@ -407,7 +407,8 @@ async function endRound(p: PartyWithMembers, s: PartyState) {
   dayStart.setUTCHours(0, 0, 0, 0);
   for (const row of table) {
     const paid = await prisma.drivePartyMember.count({ where: { userId: row.userId, rewardedAt: { gte: dayStart } } });
-    const prize = paid < PARTY_REWARDS_PER_DAY ? partyPrize(s.game, row.place, table.length, row.score) : null;
+    // Medals only since the redesign: coin prizes come back with the 3D city's game layer (settings.ts cityGames).
+    const prize = S.cityGames && paid < PARTY_REWARDS_PER_DAY ? partyPrize(s.game, row.place, table.length, row.score) : null;
     if (prize) await grant(row.userId, { coins: prize.coins, xp: prize.xp });
     const medal = row.place === 1 ? "🥇" : row.place === 2 ? "🥈" : row.place === 3 ? "🥉" : `#${row.place}`;
     await prisma.drivePartyMember.updateMany({

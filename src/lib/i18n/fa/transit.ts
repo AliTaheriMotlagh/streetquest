@@ -3,7 +3,6 @@
 const transit: Record<string, string> = {
   "Metro & buses": "مترو و اتوبوس",
   Metro: "مترو",
-  "lines, trip planner, guide": "خط‌ها، مسیریاب، راهنما",
   "Line {n}": "خط {n}",
   "Interchange · {n} lines": "ایستگاه تقاطع، {n} خط",
   "Metro station": "ایستگاه مترو",

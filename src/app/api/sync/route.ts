@@ -4,13 +4,10 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/server/auth";
 import { route } from "@/server/http";
 import { RING_MS } from "@/server/calls";
-import { readyAlerts } from "@/server/alerts";
 import { settingsVersion } from "@/server/settings";
 import { canSkipSync } from "@/lib/pulse";
 
 /** When this server instance last checked each player's timers (keys stop repeats across instances). */
-const alertsAt = new Map<string, number>();
-const ALERTS_EVERY_MS = 30_000;
 
 export const GET = route(async (req) => {
   // The answer's time is taken before anything is read: whatever commits after it is newer than it.
@@ -18,20 +15,12 @@ export const GET = route(async (req) => {
   const u = await requireUser();
   const sp = new URL(req.url).searchParams;
   const since = new Date(Number(sp.get("since")) || Date.now() - 60_000);
-  // Every ~30 s per player: turn finished timers into notifications first, so they arrive in
-  // this very poll. (Its own clock: GPS pings keep lastSeenAt fresh while walking.)
-  let alertsMade = 0;
-  if (now.getTime() - (alertsAt.get(u.id) ?? 0) > ALERTS_EVERY_MS) {
-    if (alertsAt.size > 20_000) alertsAt.clear();
-    alertsAt.set(u.id, now.getTime());
-    alertsMade = await readyAlerts(u).catch(() => 0);
-  }
   // Presence stays fresh even when the player is standing still with GPS idle.
   const seen = !u.lastSeenAt || now.getTime() - u.lastSeenAt.getTime() > 30_000 ? prisma.user.update({ where: { id: u.id }, data: { lastSeenAt: now } }) : null;
 
   // Nothing stamped for this player since the last full answer (lib/pulse.ts): skip the reads.
   // The client keeps its `since` for the next poll, and only asks for this (q=1) once it has one.
-  if (canSkipSync({ quiet: sp.get("q") === "1", since: since.getTime(), pulseAt: u.pulseAt, alertsMade })) {
+  if (canSkipSync({ quiet: sp.get("q") === "1", since: since.getTime(), pulseAt: u.pulseAt, alertsMade: 0 })) {
     const [cfg] = await Promise.all([settingsVersion(), seen]);
     return { now: now.getTime(), same: true, cfg };
   }

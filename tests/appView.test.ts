@@ -1,21 +1,27 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { APP_VIEWS, layerShown, parseView } from "@/lib/appView";
+import { activeTab, APP_TABS, layerShown, parseView } from "@/lib/appView";
 
-describe("list, map and game views", () => {
-  it("reads a saved view; anything else is the game (as before views existed)", () => {
-    assert.equal(parseView("list"), "list");
+describe("the app's tabs and screens", () => {
+  it("opens Search unless the Map was chosen (the old game view and nothing saved open Search)", () => {
     assert.equal(parseView("map"), "map");
-    assert.equal(parseView(null), "game");
-    assert.equal(parseView("shop"), "game");
-    assert.deepEqual(APP_VIEWS.map((v) => v.key), ["list", "map", "game"]);
+    assert.equal(parseView("list"), "list");
+    assert.equal(parseView("game"), "list");
+    assert.equal(parseView(null), "list");
+    assert.equal(parseView("shop"), "list");
   });
-  it("outside the game the map shows stores and places, never money, jobs, players or businesses", () => {
-    for (const l of ["money", "jobs", "players", "biz"]) {
-      assert.equal(layerShown("map", l), false, l);
-      assert.equal(layerShown("game", l), true, l);
-    }
-    assert.equal(layerShown("map", "places"), true);
-    assert.equal(layerShown("map", "torob"), true);
+  it("has five tabs, ＋ Post in the middle", () => {
+    assert.deepEqual(APP_TABS.map((v) => v.key), ["find", "map", "post", "3d", "me"]);
+  });
+  it("lights the open sheet's tab, then the 3D city, then the screen", () => {
+    assert.equal(activeTab("list", {}), "find");
+    assert.equal(activeTab("map", {}), "map");
+    assert.equal(activeTab("map", { drive: true }), "3d");
+    assert.equal(activeTab("list", { post: true, drive: true }), "post");
+    assert.equal(activeTab("map", { me: true }), "me");
+  });
+  it("never shows the old game's layers; stores, places and real businesses stay", () => {
+    for (const l of ["money", "jobs", "players"]) assert.equal(layerShown(l), false, l);
+    for (const l of ["places", "torob", "biz", "divar"]) assert.equal(layerShown(l), true, l);
   });
 });
