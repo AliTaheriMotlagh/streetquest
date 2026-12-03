@@ -35,7 +35,7 @@ export function LocationGate({ error, onRetry, onSimulate, onHome, onExplore }: 
   if (b.inApp) {
     body = (
       <>
-        {t("You opened the game inside {app}, which usually can't share your location.", { app: b.inApp })}
+        {t("You opened StreetQuest inside {app}, which usually can't share your location.", { app: b.inApp })}
         <br />
         {b.os === "ios" ? t("Tap ••• or the share icon → Open in browser.") : t("Open it in Chrome (or your usual browser).")}
       </>
@@ -49,7 +49,7 @@ export function LocationGate({ error, onRetry, onSimulate, onHome, onExplore }: 
       </ol>
     );
   } else if (error === "insecure") {
-    body = <>{t("Phones only share GPS with https:// sites. Open the game through its https link.")}</>;
+    body = <>{t("Phones only share GPS with https:// sites. Open StreetQuest through its https link.")}</>;
   } else if (error === "unsupported") {
     body = <>{t("{browser} can't share a location here. Try Chrome, Safari, Firefox or Samsung Internet.", { browser: browserLabel(b) })}</>;
   } else if (b.desktop && (error === "unavailable" || error === "timeout")) {
@@ -62,7 +62,7 @@ export function LocationGate({ error, onRetry, onSimulate, onHome, onExplore }: 
             <li key={s}>{s}</li>
           ))}
         </ol>
-        {t("The game is made for walking with your phone — on a computer, Play from home works anywhere.")}
+        {t("On a computer there's no GPS — use it from home, or just explore the map.")}
       </>
     );
   } else if (error === "unavailable") {
@@ -70,7 +70,7 @@ export function LocationGate({ error, onRetry, onSimulate, onHome, onExplore }: 
   } else if (error === "timeout") {
     body = <>{t("Still searching for satellites. Moving outdoors or near a window usually helps.")}</>;
   } else {
-    body = <>{t("Tap Allow when {browser} asks for your location — the streets around you become the game map.", { browser: browserLabel(b) })}</>;
+    body = <>{t("Tap Allow when {browser} asks for your location — to see what's around you.", { browser: browserLabel(b) })}</>;
   }
 
   return (
@@ -97,7 +97,7 @@ export function LocationGate({ error, onRetry, onSimulate, onHome, onExplore }: 
           )}
           {onHome && (
             <Button className="btn green" onClick={onHome}>
-              {t("🛋️ Play from home")}
+              {t("🛋️ Use it from home")}
             </Button>
           )}
           {onSimulate && (

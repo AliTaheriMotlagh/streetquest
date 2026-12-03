@@ -1,6 +1,6 @@
 "use client";
 // What the map shows, picked right on the map (its filter button, or ⋯ → On the map).
-// Top to bottom: one-tap presets (food, shopping, health, services, going out, just the game,
+// Top to bottom: one-tap presets (food, shopping, health, services, going out, travelling,
 // everything); then each group of layers folded into one line — its name, how many of its layers
 // are on, a switch for the whole group — opening onto its chips (each with how many there are
 // around you, and the colour its pins wear on the map); then the store types and kinds of place to

@@ -418,6 +418,9 @@ article.tv-stay .fx-meta { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
 .gd-card-head > span:first-child { font-size: 22px; line-height: 1; }
 .gd-card-head b, .gd-card-head small { display: block; }
 .gd-card-actions { gap: 6px; flex-wrap: wrap; }
+.gd-facts { margin-bottom: 8px; padding: 8px 12px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgb(var(--ink) / .04); }
+.gd-facts summary { cursor: pointer; font-weight: 600; }
+.gd-facts ul { margin: 8px 0 2px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .92em; line-height: 1.5; }
 .gd-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
 .gd-list button { width: 100%; min-height: 44px; display: flex; gap: 10px; align-items: center; padding: 6px 10px; border: 1px solid transparent; border-radius: 12px; background: rgb(var(--ink) / .03); color: inherit; text-align: start; cursor: pointer; }
 .gd-list button.on { border-color: var(--line-strong); background: rgb(var(--ink) / .08); }

@@ -126,7 +126,7 @@ export function cameraSteps(b: BrowserInfo, installed = false): string[] {
   if (b.os === "ios") {
     if (b.name === "safari" || b.name === "other")
       return [
-        installed ? t("Open the game in Safari once, then tap ᴀA in the address bar → Website Settings → Camera and Microphone → Allow.") : t("Tap ᴀA (or the page icon) in the address bar → Website Settings → Camera and Microphone → Allow."),
+        installed ? t("Open StreetQuest in Safari once, then tap ᴀA in the address bar → Website Settings → Camera and Microphone → Allow.") : t("Tap ᴀA (or the page icon) in the address bar → Website Settings → Camera and Microphone → Allow."),
         t("Still blocked? iPhone Settings → Safari → Camera and Microphone → Ask or Allow."),
       ];
     return [t("Open the iPhone Settings app → {app} → turn on Camera and Microphone.", { app }), t("Then come back to {app} and tap Try again.", { app })];

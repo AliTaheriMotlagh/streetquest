@@ -5,7 +5,7 @@ const game: Record<string, string> = {
   "Turn test mode off": "Test modunu kapat",
   TEST: "TEST",
   "Claim reward!": "Ödülünü al!",
-  "Couldn't start the game": "Oyun başlatılamadı",
+  "Couldn't open the app": "Uygulama açılamadı",
   Retry: "Tekrar dene",
   "LOADING…": "YÜKLENİYOR…",
 

@@ -59,6 +59,19 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
 - [ ] Images in store cards (cdn.snappfood.ir, Jabama, Divar) still load from those Iranian CDNs directly — fast for
       players in Iran; proxy them too only if players abroad report them missing.
 
+## Kish long tail + buses, redesign wording (2026-12-03, late) — code, unit tests (guideOsm, travelGuide, transit), fa/tr, README; not committed at first
+- Guide long tail from OSM (`lib/travel/guideOsm.ts`, `npm run guide:osm -- kish` → `src/data/guide/kish.json`, 355 rows):
+  hotels with stars, food with cuisine, banks, pharmacies…; card shows hours, «📞 Call», «🌐 Website»; «About Kish» facts;
+  «All» chip renamed «Highlights». Kish buses 1 & 2 (`kish-bus.json`, 57 stops; `isBusStopMember`), 3 cinemas; no metro
+  (`metroCityAt` hides the Metro sheet there). "Just the game" map preset removed; "the game" wording → StreetQuest/app.
+- e2e UI specs rewritten for the new shell, run 2026-12-03: game.spec 11/11 green; call.spec 6/6 after two fixes
+  (Me → «Friends & chat» opens the Social hub, so the specs also tap «Crew & chat»; `open()` warms /api/calls, which a
+  fresh `next dev` compiles inside the 15 s ring wait otherwise). «mobile data drops requests» failed once in the full
+  run and passed 2/2 alone — flaky under load. call-lte skipped (needs TURN). Not run: carlab, sound, the API suite.
+- [ ] UX: Me → «Friends & chat» lands on the Social feed, not the friends list — one more tap to reach a friend. Open
+      the Crew panel directly?
+- [ ] Guide card (hours/call/website), «About Kish», Highlights chip at 360×740 fa — never seen in a browser.
+
 ## Kish trip (2026-11-28) — shipped in code, unit tests (travelGuide.test.ts), fa/tr, README
 - Trip planner: «🗺️ Kish guide» on a Kish stop (`lib/travel/guide.ts`, 57 OSM places: beaches, sights, fun, malls,
   parks, ferries/airport, hospitals; directions, add-to-trip, «Stores & food around it» → explore mode there, where
@@ -66,7 +79,7 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
   8 more Kish outings; Kish explore jump; Kish city pack def.
 - [ ] Never seen in a browser (local Docker/Postgres was down): GuideView + PrepList at 360×740 fa, the guide map,
       «Stores & food around it» landing in explore mode on Kish with the store layers.
-- [ ] Build the pack: `npm run city:pack -- kish` (local, needs the db) and on prod.
+- [~] Build the pack: `npm run city:pack -- kish` — built locally 2026-12-03 (458 places, 82 bus stops); **prod not yet**.
 - Checked on prod 2026-11-28 at Kish (26.5376,54.0186): Snappfood 58 vendors (first load ~26 s), Divar, Takhfifan deals,
   Tehran→Kish flights (Alibaba + MrBilit), 118 Jabama stays — all OK. Site opens from abroad (check-host.net: 37/39
   nodes 200 incl. US, UK, DE, TR; ch/is probes failed) and from 5 Iranian nodes.

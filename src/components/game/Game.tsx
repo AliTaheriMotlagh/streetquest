@@ -52,7 +52,7 @@ import { VasatyabDock } from "./Vasatyab";
 import type { MidView } from "@/server/midpoint";
 import { CinemaCard, DealCard, DivarCard, StoreExtras, TorobPlaceCard, VendorCard } from "./StoreInfo";
 import type { Cinema } from "@/lib/cinema";
-import { cityAt as transitCityAt } from "@/lib/transit/network";
+import { cityAt as transitCityAt, metroCityAt } from "@/lib/transit/network";
 import { useTransit } from "./transit";
 import { focusOf, metroPaths, onFocus } from "@/lib/transit/draw";
 // Recorded interface sounds replace the synthesized ones (samples.ts registers with sfx.ts).
@@ -104,7 +104,7 @@ const MAP_LAYERS: { key: MapLayer; emoji: string; label: string; group: string }
   { key: "money", emoji: "💵", label: msg("Money"), group: msg("The game") },
   { key: "jobs", emoji: "📦", label: msg("Store jobs"), group: msg("The game") },
   { key: "players", emoji: "👥", label: msg("Players"), group: msg("The game") },
-  { key: "biz", emoji: "🏪", label: msg("Businesses"), group: msg("The game") },
+  { key: "biz", emoji: "🏪", label: msg("Businesses"), group: msg("Around you") },
   ...VENDOR_KIND_KEYS.map((k) => ({ key: k, emoji: VENDOR_KINDS[k].emoji, label: VENDOR_KINDS[k].label, group: msg("Menus from Snappfood") })),
   { key: "places", emoji: "📍", label: msg("Real places"), group: msg("Around you") },
   { key: "torob", emoji: "🏷️", label: msg("Walk-in stores (Torob)"), group: msg("Around you") },
@@ -1381,7 +1381,7 @@ export default function Game() {
         {loadError && !me ? (
           <div className="modal">
             <div style={{ fontSize: 44 }}>⚠️</div>
-            <h2>{T("Couldn't start the game")}</h2>
+            <h2>{T("Couldn't open the app")}</h2>
             <p className="muted small">{loadError}</p>
             <Button className="btn" onClick={() => loadMe()}>{T("Retry")}</Button>
           </div>
@@ -1649,7 +1649,7 @@ export default function Game() {
             listings={listings}
             at={look ?? null}
             loading={dirData.pending}
-            hasMetro={!!(look && transitCityAt(look))}
+            hasMetro={!!(look && metroCityAt(look))}
             onPick={(ref) => setSelected(ref as Selected)}
             onMap={() => setView("map")}
             onOther={(w) => (w === "metro" ? setMetroOpen(true) : openMarket("browse"))}
@@ -1710,7 +1710,7 @@ export default function Game() {
         {panel === "me" && <MePanel onClose={close} peek={peek} onOpen={openPanel} onMarket={openMarket} onMeet={() => (setView("map"), setVasaOpen(true))} inbox={inbox} />}
 
         {/* The five tabs (lib/appView.ts). Phones hide the bar under an open panel; tablets/desktop keep it beside (CSS). */}
-        <nav className={`nav nav-tabs ${panel || selected ? "with-sheet" : ""}`} aria-label={t("Main menu")}>
+        <nav className={`nav nav-tabs ${panel || selected || tripPlan ? "with-sheet" : ""}`} aria-label={t("Main menu")}>
           {APP_TABS.map((tab) => {
             const on = activeTab(view, { post: panel === "post", me: panel === "me", drive: !!driveOn }) === tab.key;
             const badge = tab.key === "me" ? (me.shop?.pending ?? 0) + inbox + me.pendingFriends + unread : 0;
@@ -1757,7 +1757,7 @@ export default function Game() {
         )}
 
         {/* Above the 3D city too: a request is answered wherever the player is. */}
-        {metroOpen && look && transitCityAt(look) && <MetroSheet city={transitCityAt(look)!} onClose={() => setMetroOpen(false)} />}
+        {metroOpen && look && metroCityAt(look) && <MetroSheet city={metroCityAt(look)!} onClose={() => setMetroOpen(false)} />}
         <AskCards asks={asks} onDone={askDone} toast={toast} onJoined={() => !driveOn && setDriveOn({ goal: null })} onFriends={() => (window.dispatchEvent(new Event(ASKS_CHANGED)), loadWorld(true))} />
 
         {call && (
