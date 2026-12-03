@@ -12,7 +12,7 @@
 // Every store gets one of the game's store types (`typeOf` reads each site's own category words),
 // which the map filter and the store list filter by, next to the site it came from.
 import { msg, dot } from "../i18n";
-import { distanceM } from "../geo";
+import { distanceM, type LatLng } from "../geo";
 import { latinDigits, nameScore, phonesFrom, type StorePhone, type Week } from "../localData";
 import type { PlaceCat } from "../places";
 
@@ -409,13 +409,50 @@ export function detailFromLd(html: string, base: { id: string; site: MapSite; ur
 
 // ---------------------------------------------------------------- Netbarg
 /** The deals a Netbarg neighbourhood page links to: `/<city>/d/c:<cat>/<id>/…` (each once). */
-export function netbargDealLinks(html: string): { id: number; cat: string; url: string }[] {
-  const seen = new Set<number>(), out: { id: number; cat: string; url: string }[] = [];
-  for (const m of html.matchAll(/href="(\/[a-z]+\/d\/c:([a-z-]+)\/(\d+)\/[^"]*)"/g)) {
-    const id = Number(m[3]);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    out.push({ id, cat: m[2], url: `https://netbarg.com${m[1]}` });
+/** A city on Netbarg (its deal map's city menu: slug, name, centre). */
+export type NetbargCity = { slug: string; name: string; lat: number; lng: number };
+/** The cities in the menu of Netbarg's deal map page (`/<city>/dealMap/`). */
+export function netbargCities(html: string): NetbargCity[] {
+  const out: NetbargCity[] = [];
+  for (const m of html.matchAll(/data-city_slug="([a-z0-9-]+)"\s+data-title="([^"]*)"\s+data-centerlat="(-?[\d.]+)"\s+data-centerlon="(-?[\d.]+)"/g)) {
+    const lat = Number(m[3]), lng = Number(m[4]);
+    if (okPos(lat, lng) && !out.some((c) => c.slug === m[1])) out.push({ slug: m[1], name: clean(m[2]), lat, lng });
+  }
+  return out;
+}
+/** Netbarg's city nearest a point, if it is within `maxM` of that city's centre. */
+export function nearestNetbargCity(cities: NetbargCity[], at: LatLng, maxM = 60_000): NetbargCity | null {
+  const best = cities.map((c) => ({ c, d: distanceM(at, c) })).sort((a, b) => a.d - b.d)[0];
+  return best && best.d <= maxM ? best.c : null;
+}
+type NbMapDeal = {
+  id?: number; short_name?: string; deal_slug?: string; category_slug?: string; original_price?: number; discounted_price?: number;
+  company?: { name?: string; company_addresses?: { latitude?: number | string; longitude?: number | string }[] };
+  attachments?: { dir?: string }[];
+};
+/**
+ * A city's live deals from Netbarg's own map feed (`/deals/dealMap.json?city_slug=<city>`, the data of its
+ * "deals on the map" page): a store per deal, at the address of it nearest `at` (or its first), with the
+ * deal's price (toman, as the page shows it) and what's off. Deals with no position are left out.
+ */
+export function netbargMapDeals(feed: unknown, city: string, at?: LatLng | null): DirStore[] {
+  const deals = (feed as { deals?: NbMapDeal[] } | null)?.deals;
+  if (!Array.isArray(deals)) return [];
+  const out: DirStore[] = [];
+  for (const d of deals) {
+    const id = num(d.id), cat = clean(d.category_slug), slug = clean(d.deal_slug);
+    if (!id || !/^[a-z-]+$/.test(cat)) continue;
+    const spots = (d.company?.company_addresses ?? []).map((a) => ({ lat: num(a.latitude), lng: num(a.longitude) })).filter((p) => okPos(p.lat, p.lng));
+    if (!spots.length) continue;
+    const spot = at ? spots.sort((a, b) => distanceM(at, a) - distanceM(at, b))[0] : spots[0];
+    const price = Math.round(num(d.discounted_price) || 0), was = Math.round(num(d.original_price) || 0);
+    const title = clean(d.short_name), name = clean(d.company?.name) || title;
+    out.push({
+      id: `netbarg:${id}`, site: "netbarg", name, lat: spot.lat, lng: spot.lng, type: typeOf(name, cat, title), cat: title, rating: 0,
+      img: clean(d.attachments?.[0]?.dir) || undefined,
+      url: `https://netbarg.com/${city}/d/c:${cat}/${id}/${encodeURIComponent(slug || "deal")}/`,
+      off: price && was > price ? Math.round((1 - price / was) * 100) : 0, price,
+    });
   }
   return out;
 }

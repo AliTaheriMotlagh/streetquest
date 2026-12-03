@@ -3,13 +3,13 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/server/auth";
 import { body, route } from "@/server/http";
+import { inboxShown, inboxUnread } from "@/server/inbox";
 
 export const GET = route(async () => {
   const u = await requireUser();
   const [items, unread] = await Promise.all([
-    // (Not the old game's "it's ready" alerts — daily drop, empire dividend — still in some inboxes.)
-    prisma.notification.findMany({ where: { userId: u.id, hiddenAt: null, NOT: { tag: "ready" } }, orderBy: { createdAt: "desc" }, take: 60, select: { id: true, kind: true, tag: true, title: true, body: true, link: true, readAt: true, createdAt: true } }),
-    prisma.notification.count({ where: { userId: u.id, readAt: null, hiddenAt: null, NOT: { tag: "ready" } } }),
+    prisma.notification.findMany({ where: inboxShown(u.id), orderBy: { createdAt: "desc" }, take: 60, select: { id: true, kind: true, tag: true, title: true, body: true, link: true, readAt: true, createdAt: true } }),
+    prisma.notification.count({ where: inboxUnread(u.id) }),
   ]);
   return { items, unread };
 });
@@ -24,7 +24,7 @@ const Schema = z.discriminatedUnion("action", [
 export const POST = route(async (req) => {
   const u = await requireUser();
   const d = await body(req, Schema);
-  if (d.action === "readAll") await prisma.notification.updateMany({ where: { userId: u.id, readAt: null }, data: { readAt: new Date() } });
+  if (d.action === "readAll") await prisma.notification.updateMany({ where: inboxUnread(u.id), data: { readAt: new Date() } });
   else if (d.action === "read") await prisma.notification.updateMany({ where: { id: d.id, userId: u.id, readAt: null }, data: { readAt: new Date() } });
   else {
     // Keyed alerts ("Power Plant is built") stay as hidden rows so the same alert isn't sent again.

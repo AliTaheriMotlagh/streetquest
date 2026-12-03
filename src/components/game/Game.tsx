@@ -1722,7 +1722,7 @@ export default function Game() {
         {panel === "social" && <SocialPanel onClose={close} peek={peek} profileId={profileFocus} onProfileShown={() => setProfileFocus(null)} />}
         {panel === "biz" && <BusinessPanel onClose={close} peek={peek} />}
         {panel === "post" && <PostSheet onClose={close} peek={peek} onMarket={openMarket} onVerify={() => setPanel("biz")} />}
-        {panel === "me" && <MePanel onClose={close} peek={peek} onOpen={openPanel} onMarket={openMarket} onMeet={() => (setView("map"), setVasaOpen(true))} inbox={inbox} />}
+        {panel === "me" && <MePanel onClose={close} peek={peek} onOpen={openPanel} onMarket={openMarket} onMeet={() => (setView("map"), setVasaOpen(true))} inbox={inbox} chats={unread} />}
 
         {/* The five tabs (lib/appView.ts). Phones hide the bar under an open panel; tablets/desktop keep it beside (CSS). */}
         <nav className={`nav nav-tabs ${panel || selected || tripPlan || metroOpen ? "with-sheet" : ""}`} aria-label={t("Main menu")}>

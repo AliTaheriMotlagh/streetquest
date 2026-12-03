@@ -41,7 +41,8 @@ import { CUISINE_LABEL, GUIDE_KINDS, guideCounts, guideName, guideOf, guidePlace
 import { PREP_GROUP_KEYS, PREP_GROUPS, prepDone, prepFor } from "@/lib/travel/prep";
 import { Directions } from "./NavigateWith";
 import type { ActPick } from "@/lib/travel/plan";
-import { cityExperiencesUrl, experienceUrl, jabamaCity, matchExperience, type Experience } from "@/lib/travel/experiences";
+import { KISHTAFRIHAT_URL } from "@/lib/travel/kishTakhfif";
+import { bookableCity, bookableCityUrl, experienceSite, experienceUrl, matchExperience, type Experience } from "@/lib/travel/experiences";
 import { LeaveLink } from "./LeaveGuard";
 import { Gallery } from "./Gallery";
 import { createPortal } from "react-dom";
@@ -934,7 +935,7 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
   const all = activitiesIn(city);
   const [kind, setKind] = useState<ActKind | null>(null);
   // What can really be booked there (null: still asking, or the site doesn't have the city).
-  const slug = jabamaCity(city);
+  const slug = bookableCity(city);
   const [ex, setEx] = useState<Experience[] | null>(null);
   const [moreEx, setMoreEx] = useState(false);
   useEffect(() => {
@@ -999,9 +1000,9 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
                     <Stepper value={p.people} min={1} max={MAX_TRAVELLERS} onChange={(n) => edit(a.id, { people: n })} label={t("People")} />
                   </div>
                   {m ? (
-                    <LeaveLink className="btn small" href={experienceUrl(m)} site={t("Jabama Events")}>{t("Book it ↗")}</LeaveLink>
+                    <LeaveLink className="btn small" href={experienceUrl(m)} site={t(experienceSite(m))}>{t("Book it ↗")}</LeaveLink>
                   ) : slug ? (
-                    <LeaveLink className="link-btn small" href={cityExperiencesUrl(slug)} site={t("Jabama Events")}>{t("What's bookable in {city} ↗", { city: cityName(city) })}</LeaveLink>
+                    <LeaveLink className="link-btn small" href={bookableCityUrl(city)!} site={t(city === "kish" ? "Kish Takhfif" : "Jabama Events")}>{t("What's bookable in {city} ↗", { city: cityName(city) })}</LeaveLink>
                   ) : (
                     <LeaveLink className="link-btn small" href={activityUrl(a)} site={t("Google")}>{t("Find who runs it ↗")}</LeaveLink>
                   )}
@@ -1012,6 +1013,11 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
         })}
       </ul>
       {slug && ex == null && <p className="tiny muted">{t("Looking for what can be booked in {city}…", { city: cityName(city) })}</p>}
+      {city === "kish" && (
+        <p className="tiny muted">
+          {t("Compare prices on")} <LeaveLink className="link-btn small" href={KISHTAFRIHAT_URL} site={t("Kish Tafrihat")}>{t("Kish Tafrihat ↗")}</LeaveLink>
+        </p>
+      )}
       {extra.length > 0 && (
         <>
           <h3 className="ta-head">🎟️ {t("Book online in {city}", { city: cityName(city) })}</h3>
@@ -1034,7 +1040,7 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
                         <span>{t("People")}</span>
                         <Stepper value={p.people} min={1} max={MAX_TRAVELLERS} onChange={(n) => edit(p.id, { people: n })} label={t("People")} />
                       </div>
-                      <LeaveLink className="btn small" href={experienceUrl(e)} site={t("Jabama Events")}>{t("Book it ↗")}</LeaveLink>
+                      <LeaveLink className="btn small" href={experienceUrl(e)} site={t(experienceSite(e))}>{t("Book it ↗")}</LeaveLink>
                     </div>
                   )}
                 </li>

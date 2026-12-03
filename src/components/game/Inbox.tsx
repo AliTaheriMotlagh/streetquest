@@ -35,10 +35,11 @@ export function InboxPanel({ onClose, peek, onRead }: { onClose: () => void; pee
   const [items, setItems] = useState<Item[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   useEffect(() => {
-    api<{ items: Item[] }>("/api/notifications")
+    api<{ items: Item[]; unread: number }>("/api/notifications")
       .then((r) => {
         setItems(r.items);
-        if (r.items.some((i) => !i.readAt)) api("/api/notifications", { body: { action: "readAll" } }).then(onRead).catch(() => {});
+        // The server's count, not just the rows shown: an unread one older than the list would bring the badge back.
+        if (r.unread > 0 || r.items.some((i) => !i.readAt)) api("/api/notifications", { body: { action: "readAll" } }).then(onRead).catch(() => {});
         else onRead();
       })
       .catch(() => setItems([]));

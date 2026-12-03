@@ -1,6 +1,7 @@
 // Polled every few seconds by the game: new notifications, unread chat count, incoming calls.
 // Most polls find nothing new: those answer { same: true } from the session's user row alone (lib/pulse.ts).
 import { prisma } from "@/lib/db";
+import { inboxUnread } from "@/server/inbox";
 import { requireUser } from "@/server/auth";
 import { route } from "@/server/http";
 import { RING_MS } from "@/server/calls";
@@ -46,7 +47,7 @@ export const GET = route(async (req) => {
         ],
       },
     }),
-    prisma.notification.count({ where: { userId: u.id, readAt: null, hiddenAt: null } }),
+    prisma.notification.count({ where: inboxUnread(u.id) }),
     // A crew member ringing this player right now.
     prisma.call.findFirst({
       where: { calleeId: u.id, status: "RINGING", createdAt: { gt: new Date(now.getTime() - RING_MS) } },

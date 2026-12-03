@@ -23,7 +23,7 @@ const AVATARS = ["🙂", "😎", "🧑", "👩", "👨", "🧕", "👵", "👴",
 
 type Row = { key: string; icon: IconName; label: string; note?: string; badge?: number; go: () => void };
 
-export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
+export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox, chats = 0 }: {
   onClose: () => void;
   peek: boolean;
   onOpen: (p: PanelId) => void;
@@ -32,6 +32,8 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
   onMeet: () => void;
   /** Unread notifications. */
   inbox: number;
+  /** Unread chat messages (friends, events, shop chats): shown on «Friends & chat», part of the Me tab's badge. */
+  chats?: number;
 }) {
   const { me, openVchat } = useGame();
   const [sub, setSub] = useState<"home" | "settings" | "profile" | "saved">("home");
@@ -43,7 +45,7 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
     { key: "saved", icon: "bookmark", label: t("Saved places"), badge: 0, note: saved.list.length ? fmtNum(saved.list.length) : undefined, go: () => setSub("saved") },
     { key: "posts", icon: "megaphone", label: t("My ads & products"), go: () => onMarket("mine") },
     { key: "orders", icon: "bag", label: t("My orders"), go: () => onMarket("orders") },
-    { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends, go: () => onOpen("crew") },
+    { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends + chats, go: () => onOpen("crew") },
     { key: "vchat", icon: "camera", label: t("Video chat with new people"), note: t("Next for someone new"), go: openVchat },
     { key: "meet", icon: "people", label: t("Where to meet friends"), go: onMeet },
     { key: "events", icon: "calendar", label: t("Events near me"), go: () => onOpen("events") },

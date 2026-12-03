@@ -51,3 +51,19 @@ test("a DM and a call reach the next quiet poll", async ({ baseURL }) => {
   const ring = await b.get<Sync>(`/api/sync?since=${since}&q=1`);
   expect(ring.data.call).toMatchObject({ id: start.data.callId });
 });
+
+// The badge and the list must agree: an untagged notification («X accepted your request») used to count on the
+// badge but never show in the inbox (SQL NOT (tag = 'ready') is NULL for a NULL tag) — a number with nothing behind it.
+test("every notification the badge counts is in the inbox, and opening it clears the badge", async ({ baseURL }) => {
+  const { a } = await crew(baseURL!);
+  type Inbox = { items: { title: string; tag: string | null; readAt: string | null }[]; unread: number };
+  const box = await a.get<Inbox>("/api/notifications");
+  expect(box.status).toBe(200);
+  const accepted = box.data.items.find((i) => i.tag == null);
+  expect(accepted, "the untagged «accepted your request» notice is listed").toBeTruthy();
+  const badge = (await a.get<{ inbox: number }>(`/api/sync?since=${Date.now() - 60_000}`)).data.inbox;
+  expect(badge).toBe(box.data.unread);
+  expect(box.data.items.filter((i) => !i.readAt).length).toBe(badge);
+  expect((await a.post("/api/notifications", { action: "readAll" })).status).toBe(200);
+  expect((await a.get<{ inbox: number }>(`/api/sync?since=${Date.now() - 60_000}`)).data.inbox).toBe(0);
+});

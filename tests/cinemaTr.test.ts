@@ -10,6 +10,9 @@ describe("cinemas in Turkey and trailers", () => {
     const n = parseOsmCinema({ type: "node", id: 7, lat: 41, lon: 29, tags: { name: "Kadıköy Sineması" } })!;
     assert.match(n.site!, /google\.com\/search\?q=Kad%C4%B1k%C3%B6y%20Sinemas%C4%B1%20seans%20saatleri/);
     assert.equal(parseOsmCinema({ type: "node", id: 8, lat: 41, lon: 29, tags: {} }), null);
+    // An Iranian one (while Cinematicket is out of reach): showtimes asked in Persian.
+    const fa = parseOsmCinema({ type: "node", id: 9, lat: 35.7, lon: 51.4, tags: { name: "پردیس آزادی" } })!;
+    assert.equal(decodeURIComponent(fa.site!.split("q=")[1]), "سانس پردیس آزادی");
     assert.equal(webLink("javascript:alert(1)"), null);
     assert.match(osmCinemaQuery(41, 29, 25_000), /amenity"="cinema"\]\(around:25000,41\.00000,29\.00000\)/);
   });

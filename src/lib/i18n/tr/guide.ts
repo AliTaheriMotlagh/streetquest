@@ -153,6 +153,15 @@ const guide: Record<string, string> = {
   "Clear water and coral on the east shore — diving and snorkelling start at Coral Beach.": "Doğu kıyısında berrak su ve mercan — dalış ve şnorkel Mercan Plajı'ndan başlar.",
   "Foreign bank cards don't work in Iran: bring euros or dollars in cash to change at an exchange.": "Yabancı banka kartları İran'da çalışmaz: dövizde bozdurmak için nakit euro ya da dolar getir.",
   "Emergency: police 110, ambulance 115, fire 125.": "Acil: polis 110, ambulans 115, itfaiye 125.",
+  "Ice rink, wind tunnel, Jumanji rope park and bumper cars under one roof": "Buz pisti, rüzgar tüneli, Jumanji ip parkı ve çarpışan arabalar tek çatı altında",
+  "Jet ski, parasail, flyboard, banana and diving leave from here": "Jet ski, parasail, flyboard, muz botu ve dalış buradan kalkar",
+  "40 m and 60 m platforms; evenings": "40 m ve 60 m platformlar; akşamları",
+  "An 800 m track; 10 and over": "800 m pist; 10 yaş ve üstü",
+  "16 lanes, billiards and a café upstairs": "16 kulvar, bilardo ve üst katta kafe",
+  "A long wooden pier out to sea — free, best at sunset": "Denize uzanan uzun ahşap iskele — ücretsiz, en güzeli gün batımında",
+  "A banyan said to be 600 years old, with cafés round it": "600 yaşında olduğu söylenen bir banyan ağacı, çevresinde kafeler",
+  "The 12 m fisherman statue on the sea front": "Sahildeki 12 m'lik balıkçı heykeli",
+  "Sea caves and rock pools on the west coast": "Batı kıyısında deniz mağaraları ve kaya havuzları",
 };
 
 export default guide;

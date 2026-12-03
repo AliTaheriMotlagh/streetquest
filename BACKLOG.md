@@ -1,7 +1,47 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-12-03, late night (see map + video chat below).
+(then delete it next time), add what's new. Last gathered: 2026-12-03, day (sources pass + Kish fun, below).
+
+## Sources pass, notifications, Kish fun (2026-12-03, day) — code, unit + e2e tests, fa/tr, README, .env.example; **not committed**
+Probed every source on prod through the app (new `npm run sources:check [url]`). Found and fixed:
+- **Notifications: badge with an empty list.** `/api/notifications` filtered `NOT: { tag: "ready" }`, which is SQL NULL for
+  untagged rows → 1,936 of 1,990 notifications (local DB) never listed, while `/api/sync` counted them. One filter now
+  (`server/inbox.ts`) for list, count, badge and readAll; the inbox marks read by the server's count; unread chat shows
+  on Me → «Friends & chat» (it was in the Me badge with no row showing it). e2e `sync.spec.ts` (badge = list).
+- **Netbarg empty everywhere**: neighbourhood pages list mostly ended deals and live deal pages had no pin → now its own
+  map feed `/deals/dealMap.json?city_slug=` (needs `x-requested-with`), one request per city, 3 h cache: 0 → 74 deals in
+  8 km of Sadeghieh. Unit + e2e (stub) tests.
+- **Cinemas empty on prod**: cinematicket.org drops the Arvan box (no TCP; fine from the Mac/abroad). Fallback to OSM
+  cinemas in Iran (no sessions) + `relay/egress/worker.mjs` (Cloudflare Worker, keyed, host allowlist) + `npm run
+  egress:deploy`. Local check: 40 cinemas.
+- **Kish fun**: 39 outings (25 new: flyboard, sea scooter, swim with dolphins, wind tunnel, bungee, night shows…) at
+  Azar-1405 prices; live prices + «Book it» from kish-takhfif.com's open Store API (36/39 matched); kishtafrihat.ir link
+  only (robots.txt disallows /wp-json/); 11 new guide places (Mikamal, Marina clubs, bungee, karting, bowling, Grand pier…).
+- Local `sources:check` against :3100 — every source answered (Torob 4 from the Mac's line; Bilbooard 403 known).
+To do:
+- [ ] **USER: deploy the egress Worker** (`npx wrangler login`, `npm run egress:deploy`), then set `CINEMATICKET_URL` in
+      `.env.server` → `gh secret set SERVER_ENV < .env.server` → push. Auto mode refused the Cloudflare deploy for Claude.
+- [ ] **USER: commit + push** this pass (main deploys prod); then `npm run sources:check` must say «Every source answered».
+- [ ] Netbarg deals' Persian slugs are percent-encoded in our URLs — the detail card's fetch worked on a live page; watch.
+- [ ] kish-takhfif restaurant vouchers (Shandiz, Boon, Kokolounge…) are in the Kish «Book online» list, not on the map —
+      they need positions (OSM names differ) to become map pins.
+
+## Wishlist from 2026-12-03 (user: "all data in the world, like Google, 3D Kish fun, mini chat in 3D, dating")
+Not started — each needs its own session; the order is a suggestion:
+- [ ] **More stores worldwide**: only through official APIs — Google Places needs `GOOGLE_PLACES_KEY` (paid, per request;
+      scraping Google gets the server banned and breaks its terms), Foursquare Places API (free tier), OSM everywhere
+      (already). Iran: Balad/Neshan (have keys?), Snappfood/Divar/Takhfifan/Irangaah done. Decide the paid source first.
+- [ ] **Kish fun on the 2D map**: the 39 outings' places as a «Fun» layer on Kish (guide places exist; show them when the
+      player is on the island — backlog idea since 2026-11-28).
+- [ ] **3D Kish**: parasail / jet ski / diving as things you can do in the 3D city (a boat + a parachute over the Marina,
+      an underwater view) — a design question first: the 3D city has no game rules now («View in 3D»).
+- [ ] **Mini chat in the 3D view**: the 2D chat (crew/DM) as a small overlay in Drive; check it doesn't hit FPS on low tier.
+- [ ] **Meeting new people («dating»)**: video chat with new people exists (VideoChat.tsx); profile cards, interests,
+      mutual-like, safety (18+, report/block exist) — needs the user's decisions on what it should be.
+- [ ] **SEO tools**: per-place pages for Kish outings (/kish/<activity>, JSON-LD TouristAttraction + Offer), sitemap
+      entries, IndexNow on change; landing copy for Kish.
+
 
 ## Native map, clusters, video chat, own TURN, Ads tile (2026-12-03, late night) — code, unit + e2e API tests, fa/tr, README; **not committed**
 - Map moves like a phone's map app: fractional zoom, longer glide, tiles load while panning (`lib/mapGesture.ts`), double-tap-and-slide
@@ -134,7 +174,7 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
 - Checked across Iran 2026-11-28 (Mashhad, Tabriz, Zahedan, Ahvaz, Rasht, Kish): Snappfood 19–226 vendors, Takhfifan
   2–120 deals everywhere. Divar was empty in Mashhad and Zahedan (Divar's own city centres 21–30 km off) → fixed with
   `divarCityIn` (finds the city by its neighbourhoods) — verified on prod: Mashhad 5 areas / 125 ads, Zahedan 25 ads.
-- [ ] **Bilbooard answers 403 everywhere** (server and the Mac) — its API changed or closed; re-probe the endpoint.
+- [ ] **Bilbooard answers 403 everywhere** (server and the Mac; re-checked 2026-12-03, still 403) — its API changed or closed; re-probe the endpoint.
 - [ ] Outing prices for the new Kish activities are rough 1405 estimates — adjust when real quotes are known.
 - [ ] Ideas: guides for Qeshm, Shiraz, Isfahan, Mashhad (one `guide(...)` each); show guide places as a map layer
       when a player is on the island; Kish buses/cinemas via `transit:build` if OSM has the routes.

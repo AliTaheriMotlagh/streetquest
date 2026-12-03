@@ -14,7 +14,7 @@ import { pacerFor } from "../lib/pace";
 import { mergePhones, phonesFrom, type StorePhone } from "../lib/localData";
 import {
   adAreas, bboxAround, bilbooardCity, detailFromLd, findTwin, fromBasalam, fromBilbooard, fromIrangaah, fromNetbargDeal, fromOkala,
-  mergeStores, nearestCity, netbargDealLinks, sheypoorListings, type AdArea, type AdItem, type DirDetail, type DirStore, type MapSite, type Product,
+  mergeStores, nearestCity, nearestNetbargCity, netbargCities, netbargMapDeals, sheypoorListings, type NetbargCity, type AdArea, type AdItem, type DirDetail, type DirStore, type MapSite, type Product,
 } from "../lib/stores/directory";
 import { cached, divarCities, divarDistricts, phonesFor, type DivarPlace } from "./localData";
 
@@ -40,7 +40,7 @@ const base = {
 export const sitesOn = () => Object.fromEntries(Object.entries(base).map(([k, f]) => [k, !!f()])) as Record<keyof typeof base, boolean>;
 
 /** One GET: the body as text (or JSON), null on any failure. Never retried: the cache keeps the last good copy. */
-async function fetchText(url: string, timeoutMs = TIMEOUT_MS, accept = "text/html,application/json"): Promise<string | null> {
+async function fetchText(url: string, timeoutMs = TIMEOUT_MS, accept = "text/html,application/json", extra: Record<string, string> = {}): Promise<string | null> {
   // The site's own gentle pace (lib/pace.ts); a request it refuses isn't made — the cache answers.
   const pace = pacerFor(url);
   const hold = pace ? pace.take(Date.now()) : 0;
@@ -49,7 +49,7 @@ async function fetchText(url: string, timeoutMs = TIMEOUT_MS, accept = "text/htm
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { headers: { "user-agent": UA(), accept }, signal: ctl.signal });
+    const res = await fetch(url, { headers: { "user-agent": UA(), accept, ...extra }, signal: ctl.signal });
     pace?.saw(res.status, Date.now());
     return res.ok ? await res.text() : null;
   } catch {
@@ -58,8 +58,8 @@ async function fetchText(url: string, timeoutMs = TIMEOUT_MS, accept = "text/htm
     clearTimeout(timer);
   }
 }
-async function fetchJson<T>(url: string, timeoutMs?: number): Promise<T | null> {
-  const s = await fetchText(url, timeoutMs, "application/json");
+async function fetchJson<T>(url: string, timeoutMs?: number, extra?: Record<string, string>): Promise<T | null> {
+  const s = await fetchText(url, timeoutMs, "application/json", extra);
   try {
     return s ? (JSON.parse(s) as T) : null;
   } catch {
@@ -196,7 +196,10 @@ async function districtsNear(at: LatLng, maxM: number, max: number): Promise<{ c
 }
 
 // ---------------------------------------------------------------- Netbarg
-const NB_AREAS = 3, NB_PER_AREA = 8;
+// The map layer reads Netbarg's own "deals on the map" feed: one request per city (every live deal with its
+// store's position, cached 3 h). Its neighbourhood pages list mostly ended deals, and a deal's page is only
+// read for the card (netbargDetail).
+const NB_MAX = 60;
 type NbDeal = { store: DirStore; detail: DirDetail };
 const netbargDeal = (link: { id: number; cat: string; url: string }, area: LatLng) =>
   cached<NbDeal | { gone: true }>(`nb:deal2:${link.id}`, 24 * HOUR, async () => {
@@ -205,22 +208,28 @@ const netbargDeal = (link: { id: number; cat: string; url: string }, area: LatLn
     // An ended deal with no pin: remembered for a day. On sale but no position known yet: asked again next time.
     return fromNetbargDeal(html, link, area) ?? (/InStock/.test(html) ? null : { gone: true });
   });
+const netbargCityList = (root: string) =>
+  cached<NetbargCity[]>("nb:cities", 7 * 24 * HOUR, async () => {
+    const html = await fetchText(`${root}/tehran/dealMap/`);
+    const list = html ? netbargCities(html) : [];
+    return list.length ? list : null;
+  });
 async function netbargAround(at: LatLng): Promise<DirStore[]> {
   const root = base.netbarg();
   if (!root) return [];
-  const where = await districtsNear(at, 2500, NB_AREAS);
-  if (!where) return [];
-  const lists = await Promise.all(
-    where.near.map(async (d) => {
-      const links = await cached<{ id: number; cat: string; url: string }[]>(`nb:area:${d.name}`, 6 * HOUR, async () => {
-        const html = await fetchText(`${root}/area/${encodeURIComponent(d.name)}/`);
-        return html ? netbargDealLinks(html) : null;
-      });
-      const deals = await pool((links ?? []).slice(0, NB_PER_AREA), 3, (l) => netbargDeal(l, d).catch(() => null));
-      return deals.flatMap((x) => (x && "store" in x ? [x.store] : []));
-    }),
-  );
-  return lists.flat();
+  const city = nearestNetbargCity((await netbargCityList(root).catch(() => null)) ?? [], at);
+  if (!city) return [];
+  // Only the deals are kept (the feed also carries every category's long SEO text).
+  const feed = await cached<{ deals: unknown[] }>(`nb:map:${city.slug}`, 3 * HOUR, async () => {
+    const r = await fetchJson<{ deals?: unknown[] }>(`${root}/deals/dealMap.json?city_slug=${city.slug}`, INDEX_TIMEOUT_MS, { "x-requested-with": "XMLHttpRequest" });
+    return Array.isArray(r?.deals) ? { deals: r.deals } : null;
+  }).catch(() => null);
+  return netbargMapDeals(feed, city.slug, at)
+    .map((s) => ({ s, d: distanceM(at, s) }))
+    .filter((x) => x.d <= REACH_M)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, NB_MAX)
+    .map((x) => x.s);
 }
 /** One Netbarg deal's page, from the cache the map filled. */
 async function netbargDetail(id: string, url: string): Promise<DirDetail | null> {

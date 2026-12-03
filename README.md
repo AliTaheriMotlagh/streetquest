@@ -1107,7 +1107,13 @@ mood scales XP; loot funds research; territory funds the army.
   outing that it sells links straight to that experience — «🎟️ Bookable online», its real price a person (toman), next
   date and stars, added to the bill at that price — and the city's other tours, walks and workshops are listed under
   «Book online in …» to add too. The booking and payment finish on jabama.events/events/<id>, where you pick the
-  session (the site has no link that picks one). Elsewhere (Kish, Qeshm…) the outing keeps its search link. Cached an
+  session (the site has no link that picks one). **Kish** has 39 outings (parasail, diving, jet ski, flyboard, underwater
+  scooter, swimming with dolphins, wind tunnel, ice rink, bungee, gyrocopter, night shows…, prices of Azar 1405) and
+  its bookable list comes from [kish-takhfif.com](https://kish-takhfif.com/shop/) (`lib/travel/kishTakhfif.ts`: the
+  shop's open WooCommerce Store API, its whole catalogue in one request read at most twice a day, `KISHTAKHFIF_URL`;
+  36 of the 39 outings show its live price and «Book it» opens the product page); [kishtafrihat.ir](https://kishtafrihat.ir/)
+  is a «Compare prices on» link only (its robots.txt keeps crawlers off its API). Elsewhere (Qeshm…) the outing keeps
+  its search link. Cached an
   hour; `JABAMA_EVENTS_URL` (`off` disables; through the relay with `jabama` in `RELAY_FOR`).
   **Destination guides** (`lib/travel/guide.ts`, `Travel.tsx` GuideView, `game/GuideMap.tsx`): a stop with a guide
   (Kish: 57 places; since 2026-11-28 also Tehran, Mashhad, Isfahan, Shiraz, Tabriz, Yazd and Qeshm — 15–37 places
@@ -1253,7 +1259,9 @@ mood scales XP; loot funds research; territory funds the army.
   [cinematicket.org](https://cinematicket.org) (each with its name; its card has every film today and tomorrow with its
   poster and sessions — time, hall, price in toman, VIP halls marked — and buys the tickets there; `src/lib/cinema.ts`,
   `src/server/cinema.ts`, `/api/cinema`, read from cinematicket's own JSON API, which answers from abroad: no relay;
-  the list cached a day, a cinema's sessions ten minutes; `CINEMATICKET_URL`; like every place it shrinks as you zoom
+  the list cached a day, a cinema's sessions ten minutes; `CINEMATICKET_URL`. Cinematicket drops the Arvan server's
+  address (no TCP at all): until `CINEMATICKET_URL` goes through the egress Worker (Deploy → «Sites that refuse the
+  server»), Iran's cinemas come from the open map instead — on the map, without sessions, a search for «سانس …»; like every place it shrinks as you zoom
   out and names itself only where there's room), 🏷️ **Deals (Takhfifan)** — stores within 2.5 km with a discount or
   cashback on [takhfifan.com](https://takhfifan.com), each a price tag on the map ("−15%" red, "5%↺" cashback green,
   a dot where crowded); its card is laid out like a Snappfood one — a photo strip, logo, rating, open now, then tabs:
@@ -1269,8 +1277,10 @@ mood scales XP; loot funds research; territory funds the army.
   🪧 [Bilbooard](https://bilbooard.ir) (its bbox map API: ~1,500 businesses per cell, photos, hours, description),
   🧭 [Irangaah](https://irangaah.ir) (its whole-city index, read once a day: doctors, shops and services with their
   phone numbers), 🛒 [Okala](https://www.okala.com) (supermarkets, bakeries and fruit shops that deliver: rating,
-  delivery time, smallest order, customers' reviews), 🎟️ [Netbarg](https://netbarg.com) (a neighbourhood's deals; a
-  live deal shows "−10%", an ended deal's store stays as a store) and 📣 [Sheypoor](https://www.sheypoor.com) (the
+  delivery time, smallest order, customers' reviews), 🎟️ [Netbarg](https://netbarg.com) (the city's live deals from Netbarg's own
+  "deals on the map" feed, `/deals/dealMap.json?city_slug=<city>` — one request per city, cached 3 h, every deal with
+  its store's position, price in toman and "−64%"; its 33 cities come from the menu of its map page; a deal's own page
+  is read only for its card) and 📣 [Sheypoor](https://www.sheypoor.com) (the
   city's newest ads pinned on the neighbourhoods they name, like Divar). Every store gets one of 25 **store types**
   (restaurants, cafés, supermarkets, doctors, pharmacies, beauty, cars, phones, estate agents…) read from its site's
   own category words, and the filter's **Types of store** section hides any of them. One store listed by two sites is
@@ -1692,6 +1702,27 @@ address). Test `tests/front.test.ts`.
 
 After the first deploy, play once, then open `/admin?key=<ADMIN_KEY>` to make yourself admin.
 Don't run the demo seed in production.
+
+### Is every source answering? `npm run sources:check`
+One request per outside source through the running app, as a guest (`scripts/sources-check.ts`): Snappfood, Divar,
+Takhfifan, Torob, product search, Irangaah, Okala, Netbarg, Bilbooard, Sheypoor, Basalam, cinemas, flights/trains/
+buses, Jabama stays, Jajiga, Jabama Events, kish-takhfif and Kish's food — how many came back and how long it took.
+`npm run sources:check` asks prod; `npm run sources:check -- http://localhost:3000` a local server. It exits 1 when a
+source is empty, except the two known ones (Torob refuses datacenter addresses; Bilbooard answers 403 everywhere).
+`/api/health?ext=1` is the server's own quicker probe of the store sites.
+
+### Sites that refuse the server: the egress Worker abroad
+The one server is in an Iranian datacenter, and a few sites drop that address range — cinematicket.org gives the Arvan
+box no TCP connection at all while it answers from abroad. `relay/egress/worker.mjs` is a small Cloudflare Worker that
+asks those sites from abroad: the same address shape as the relay's generic route (`/<EGRESS_KEY>/https/<host>/<path>`),
+a wrong key is a 404, only the hosts in `EGRESS_HOSTS` (`relay/egress/wrangler.jsonc`, today `cinematicket.org`), no
+cookies or authorization passed on, answers never cached (`tests/egress.test.ts`).
+1. `npx wrangler login` once, then `npm run egress:deploy` — it makes `EGRESS_KEY` (saved in `.env`), deploys the
+   Worker `streetquest-egress`, sets its secret, checks cinematicket through it and prints the line to use.
+2. Put `CINEMATICKET_URL=https://streetquest-egress.<account>.workers.dev/<EGRESS_KEY>/https/cinematicket.org/api/v1`
+   in `.env.server`, update the GitHub secret (`gh secret set SERVER_ENV < .env.server`) and push (or edit
+   `~/streetquest/.env` on the box and `docker compose up -d app cron`). `npm run sources:check` → «Cinemas» shows 40.
+A site that starts refusing the server later: add its host to `EGRESS_HOSTS`, redeploy the Worker, set its `*_URL`.
 
 ### Iranian sites from abroad: the relay (ArvanCloud)
 Snappfood refuses servers outside Iran: on Vercel the map shows no restaurants and no menus, and `/api/health?ext=1`

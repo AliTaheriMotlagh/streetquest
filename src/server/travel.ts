@@ -16,6 +16,7 @@ import { cached, getJson, getText } from "./localData";
 import { ndjsonStream } from "@/lib/ndjson";
 import { compareLinks, mergeOffers, readable, type SourceOffer, type SourceQuery, type SourceSite } from "@/lib/travel/sources";
 import { fromJabamaEvents, jabamaCity, type Experience } from "@/lib/travel/experiences";
+import { fromKishTakhfif } from "@/lib/travel/kishTakhfif";
 import { warmCities, warmSearches } from "@/lib/travel/warm";
 
 const MIN = 60_000;
@@ -40,6 +41,7 @@ const base = {
   jabamaEvents: () => siteBase("jabama", process.env.JABAMA_EVENTS_URL, "https://api.jabama.events"),
   adsb: () => siteBase("adsb", process.env.ADSB_URL, "https://api.adsb.lol/v2"),
   jajiga: () => siteBase("jajiga", process.env.JAJIGA_URL, "https://www.jajiga.com"),
+  kishTakhfif: () => siteBase("kishtakhfif", process.env.KISHTAKHFIF_URL, "https://kish-takhfif.com"),
 };
 /** Where each readable source site is fetched from (its own origin, or the relay / off). */
 const SOURCE_BASE: Partial<Record<SourceSite, { origin: string; base: () => string | null }>> = { jajiga: { origin: "https://www.jajiga.com", base: base.jajiga } };
@@ -176,6 +178,7 @@ export function streamStays(cityKey: string, here?: LatLng | null): ReadableStre
  * price a person, next date and reviews; two pages (40), cached an hour. `covered`: the site has the city at all.
  */
 export async function experiencesIn(cityKey: string): Promise<{ experiences: Experience[]; covered: boolean; failed: boolean }> {
+  if (cityKey === "kish") return kishExperiences();
   const slug = jabamaCity(cityKey), root = base.jabamaEvents();
   if (!slug || !root) return { experiences: [], covered: !!slug, failed: !!slug && !root };
   const first = await cached<unknown>(`je:${slug}:1`, EXPERIENCES_TTL, () => getJson(`${root}/events?city=${slug}`)).catch(() => null);
@@ -186,6 +189,19 @@ export async function experiencesIn(cityKey: string): Promise<{ experiences: Exp
   const seen = new Set<string>();
   const experiences = [first, second].flatMap((p) => fromJabamaEvents(p)).filter((e) => !seen.has(e.id) && !!seen.add(e.id));
   return { experiences, covered: true, failed: !first };
+}
+
+/** Kish's activities and vouchers on kish-takhfif.com (lib/travel/kishTakhfif.ts): its whole shop is one request (66
+ *  products), read at most twice a day — gentle on a small site, and its prices change by the season. */
+const KISH_TTL = 12 * 60 * MIN;
+async function kishExperiences(): Promise<{ experiences: Experience[]; covered: boolean; failed: boolean }> {
+  const root = base.kishTakhfif();
+  if (!root) return { experiences: [], covered: true, failed: true };
+  const raw = await cached<unknown[]>("kt:products", KISH_TTL, async () => {
+    const r = await getJson(`${root}/wp-json/wc/store/v1/products?per_page=100`);
+    return Array.isArray(r) && r.length ? (r as unknown[]) : null;
+  }).catch(() => null);
+  return { experiences: fromKishTakhfif(raw), covered: true, failed: !raw };
 }
 
 /**

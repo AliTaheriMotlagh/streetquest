@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   aboutText, adAreaName, adAreas, bboxAround, bilbooardCity, detailFromLd, findTwin, fromBasalam, fromBilbooard, fromIrangaah, fromNetbargDeal, fromOkala,
-  leaveInfo, mergeStores, nearestCity, netbargDealLinks, placeCatOf, productSearchLinks, serviceUrl, SERVICES, sheypoorListings, SITE_IDS, SITES,
+  leaveInfo, mergeStores, nearestCity, nearestNetbargCity, netbargCities, netbargMapDeals, placeCatOf, productSearchLinks, serviceUrl, SERVICES, sheypoorListings, SITE_IDS, SITES,
   STORE_TYPE_KEYS, STORE_TYPES, typeOf, weekFromLd, type DirStore,
 } from "@/lib/stores/directory";
 
@@ -163,16 +163,42 @@ describe("a store's page (JSON-LD)", () => {
 });
 
 describe("Netbarg", () => {
+  it("reads the cities in its deal map's menu and finds the nearest", () => {
+    const html = `<li><a href="#" data-city_slug="arak"
+       data-title="اراک"
+       data-centerlat="34.0917"
+       data-centerlon="49.6892"></a></li><li><a href="#" data-city_slug="tehran" data-title="تهران" data-centerlat="35.6961" data-centerlon="51.4231"></a></li>
+       <a data-city_slug="tehran" data-title="تهران" data-centerlat="35.6961" data-centerlon="51.4231"></a><a data-city_slug="x" data-title="" data-centerlat="0" data-centerlon="0"></a>`;
+    const cities = netbargCities(html);
+    assert.deepEqual(cities.map((c) => c.slug), ["arak", "tehran"]);
+    assert.equal(cities[0].name, "اراک");
+    assert.equal(nearestNetbargCity(cities, { lat: 35.72, lng: 51.33 })?.slug, "tehran");
+    assert.equal(nearestNetbargCity(cities, { lat: 29.6, lng: 52.5 }), null, "Shiraz is no listed city's");
+  });
+  it("turns the map feed into stores at the nearest address, price in toman, % off", () => {
+    const feed = {
+      deals: [
+        { id: 222644, short_name: "خدمات لیزر", deal_slug: "خدمات-لیزر", category_slug: "health", original_price: 2500000, discounted_price: 900000,
+          company: { name: "مرکز لیزر روما", company_addresses: [{ latitude: 35.6334, longitude: 51.4032 }, { latitude: "35.7247", longitude: "51.3107" }] },
+          attachments: [{ dir: "https://static.netbarg.com/img/d/222644/a.jpg" }] },
+        { id: 5, short_name: "کافه", deal_slug: "c", category_slug: "restaurant", company: { name: "کافه", company_addresses: [] } },
+        { id: 6, short_name: "bad cat", category_slug: "<x>", company: { company_addresses: [{ latitude: 35.7, longitude: 51.4 }] } },
+      ],
+    };
+    const [s, ...rest] = netbargMapDeals(feed, "tehran", { lat: 35.72, lng: 51.31 });
+    assert.equal(rest.length, 0, "no position / odd category → left out");
+    assert.deepEqual([s.id, s.name, s.lat, s.lng, s.price, s.off], ["netbarg:222644", "مرکز لیزر روما", 35.7247, 51.3107, 900000, 64]);
+    assert.notEqual(s.type, "other");
+    assert.match(s.url, /^https:\/\/netbarg\.com\/tehran\/d\/c:health\/222644\/%D8/);
+    assert.equal(netbargMapDeals(feed, "tehran")[0].lat, 35.6334, "no point → the first address");
+    assert.deepEqual(netbargMapDeals(null, "tehran"), []);
+  });
   const link = { id: 92174, cat: "restaurant", url: "https://netbarg.com/tehran/d/c:restaurant/92174/x/" };
   const page = (availability: string, pin = true) =>
     `${pin ? "var myCenter = new google.maps.LatLng(35.7435,51.531);" : ""}` +
     ld({ "@type": "LocalBusiness", name: "کافه سنتی دنج", address: { streetAddress: "تهرانپارس، خیابان ۱۹۶" }, telephone: "02176702001", aggregateRating: { ratingValue: 4, bestRating: "5", ratingCount: 149 } }) +
     ld({ "@type": "Product", name: "سرویس چای سنتی دو نفره", offers: { price: 5400000, priceCurrency: "IRR", availability: `https://schema.org/${availability}` } }) +
     "<p>با 10% تخفیف و پرداخت تنها 540.000 تومان بجای 600.000 تومان</p>";
-  it("lists a neighbourhood's deals once each", () => {
-    const html = `<a href="/tehran/d/c:restaurant/92174/a/">x</a><a href="/tehran/d/c:restaurant/92174/a/">y</a><a href="/tehran/d/c:entertainment/5/b/">z</a><a href="/area/x/">no</a>`;
-    assert.deepEqual(netbargDealLinks(html).map((l) => [l.id, l.cat]), [[92174, "restaurant"], [5, "entertainment"]]);
-  });
   it("reads a deal on sale: store, position, price in toman and what's off", () => {
     const r = fromNetbargDeal(page("InStock"), link)!;
     assert.equal(r.store.name, "کافه سنتی دنج");

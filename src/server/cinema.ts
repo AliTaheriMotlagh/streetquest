@@ -45,7 +45,7 @@ export async function allCinemas(): Promise<Cinema[]> {
 /** Istanbul's cinemas, read from the open map's extract at build time (scripts/transit-osm.ts): no Overpass needed. */
 const ISTANBUL = () => import("@/data/transit/istanbul-cinemas.json").then((m) => m.default as unknown as Cinema[]);
 
-/** Turkey: the open map's cinemas round a point — Istanbul's shipped list, elsewhere Overpass (cached a week per 0.1° cell; OVERPASS_URL "off" disables it). */
+/** The open map's cinemas round a point (Turkey, and Iran while Cinematicket is out of reach) — Istanbul's shipped list, elsewhere Overpass (cached a week per 0.1° cell; OVERPASS_URL "off" disables it). */
 async function osmCinemas(here: LatLng): Promise<Cinema[]> {
   if (cityAt(here) === "istanbul") return ISTANBUL();
   const lat = Math.round(here.lat * 10) / 10, lng = Math.round(here.lng * 10) / 10;
@@ -56,9 +56,16 @@ async function osmCinemas(here: LatLng): Promise<Cinema[]> {
   return list ?? [];
 }
 
-/** The cinemas within `radiusM` of a point, nearest first (at most `max`): Cinematicket's in Iran, the open map's in Turkey, none elsewhere. */
+/**
+ * The cinemas within `radiusM` of a point, nearest first (at most `max`): Cinematicket's in Iran, the open map's in Turkey,
+ * none elsewhere. In Iran the open map's stand in while Cinematicket can't be reached (it drops the Arvan server's
+ * address: CINEMATICKET_URL through the egress Worker fixes that, relay/egress/worker.mjs) — the cinemas still show,
+ * without their sessions.
+ */
 export async function cinemasNear(here: LatLng, radiusM = 20_000, max = 40): Promise<Cinema[]> {
-  const pool = sourceAt("cinematicket", here) ? await allCinemas() : sourceAt("sinema", here) ? await osmCinemas(here) : [];
+  const iran = sourceAt("cinematicket", here);
+  let pool = iran ? await allCinemas() : sourceAt("sinema", here) ? await osmCinemas(here) : [];
+  if (iran && !pool.length) pool = await osmCinemas(here).catch(() => []);
   return pool
     .map((c) => ({ c, d: distanceM(here, c) }))
     .filter((x) => x.d <= radiusM)

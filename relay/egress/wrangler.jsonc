@@ -1,0 +1,13 @@
+// The egress hop abroad (relay/egress/worker.mjs). Deploy with `npm run egress:deploy`.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "streetquest-egress",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "workers_dev": true,
+  "vars": {
+    // Host suffixes it may ask (comma-separated). Add a site here when it starts refusing the server.
+    "EGRESS_HOSTS": "cinematicket.org"
+  }
+}

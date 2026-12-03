@@ -36,7 +36,9 @@ export function parseOsmCinema(raw: unknown): Cinema | null {
   const lat = Number(e?.lat ?? e?.center?.lat), lng = Number(e?.lon ?? e?.center?.lon), off = OSM_OFFSET[e?.type ?? ""];
   if (!name || !(e?.id && e.id > 0) || off === undefined || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const address = [tags["addr:street"], tags["addr:housenumber"], tags["addr:suburb"] ?? tags["addr:district"], tags["addr:city"]].map(str).filter(Boolean).join(" ");
-  const site = webLink(tags.website ?? tags["contact:website"]) ?? `https://www.google.com/search?q=${encodeURIComponent(`${name} seans saatleri`)}`;
+  // (Iran's, while Cinematicket is out of reach: their Persian names search for «سانس» — showtimes — in Persian.)
+  const showtimes = /[\u0600-\u06FF]/.test(name) ? `سانس ${name}` : `${name} seans saatleri`;
+  const site = webLink(tags.website ?? tags["contact:website"]) ?? `https://www.google.com/search?q=${encodeURIComponent(showtimes)}`;
   return { id: e.id + off, name, lat, lng, address, rate: 0, rates: 0, photo: "", osm: true, site };
 }
 

@@ -153,6 +153,15 @@ const guide: Record<string, string> = {
   "Clear water and coral on the east shore — diving and snorkelling start at Coral Beach.": "آب زلال و مرجان در ساحل شرقی — غواصی و اسنورکلینگ از ساحل مرجان شروع می‌شود.",
   "Foreign bank cards don't work in Iran: bring euros or dollars in cash to change at an exchange.": "کارت بانکی خارجی در ایران کار نمی‌کند: یورو یا دلار نقد بیاور و در صرافی عوض کن.",
   "Emergency: police 110, ambulance 115, fire 125.": "اورژانس: پلیس ۱۱۰، آمبولانس ۱۱۵، آتش‌نشانی ۱۲۵.",
+  "Ice rink, wind tunnel, Jumanji rope park and bumper cars under one roof": "پیست یخ، تونل باد، پارک طناب جومانجی و ماشین برقی زیر یک سقف",
+  "Jet ski, parasail, flyboard, banana and diving leave from here": "جت‌اسکی، پاراسل، فلای‌بورد، بنانا و غواصی از اینجا راه می‌افتند",
+  "40 m and 60 m platforms; evenings": "سکوی ۴۰ و ۶۰ متری؛ عصرها",
+  "An 800 m track; 10 and over": "پیست ۸۰۰ متری؛ از ۱۰ سال به بالا",
+  "16 lanes, billiards and a café upstairs": "۱۶ مسیر، بیلیارد و کافه در طبقهٔ بالا",
+  "A long wooden pier out to sea — free, best at sunset": "اسکلهٔ چوبی بلند رو به دریا — رایگان، غروب بهترین وقت",
+  "A banyan said to be 600 years old, with cafés round it": "درخت انجیر معابدی که می‌گویند ۶۰۰ سال دارد، با کافه‌های دورش",
+  "The 12 m fisherman statue on the sea front": "مجسمهٔ ۱۲ متری مرد ماهیگیر کنار ساحل",
+  "Sea caves and rock pools on the west coast": "غارهای دریایی و حوضچه‌های صخره‌ای در ساحل غربی",
 };
 
 export default guide;

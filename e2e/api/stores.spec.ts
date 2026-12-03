@@ -51,6 +51,18 @@ test.beforeAll(async () => {
     if (u.pathname === "/ok/opex/v2/stores/details")
       return send({ data: { storeId: 777, storeName: "آزمون", storeCategoryName: "افق کوروش", storeLat: offset(CITY, -100, -100).lat, storeLng: offset(CITY, -100, -100).lng, rate: 4.4, minimumOrder: 3000000, earliestSlot: { caption: "60 دقیقه" }, logo: "https://asset.okala.com/l.png" } });
     if (u.pathname === "/ok/review/v1/stores/777/reviews") return send({ data: { items: [{ reviewerName: "نیوشا", vendorRate: 5, comment: "عالی بود", submittedAt: "2026-11-09T21:10:48" }] } });
+    // Netbarg: its cities (the deal map page's menu) and the city's deal map feed (asked as XHR, like its page does).
+    if (u.pathname === "/nb/tehran/dealMap/")
+      return html(`<a href="#" data-city_slug="testcity" data-title="آزمون" data-centerlat="${CITY.lat}" data-centerlon="${CITY.lng}">آزمون</a>`);
+    if (u.pathname === "/nb/deals/dealMap.json" && u.searchParams.get("city_slug") === "testcity" && req.headers["x-requested-with"] === "XMLHttpRequest")
+      return send({
+        center: CITY,
+        deals: [
+          { id: 9001, short_name: "استخر و سونا", deal_slug: "استخر-آزمون", category_slug: "entertainment", original_price: 500000, discounted_price: 400000,
+            company: { name: "استخر آزمون", company_addresses: [{ latitude: offset(CITY, 200, 0).lat, longitude: offset(CITY, 200, 0).lng }] }, attachments: [{ dir: "https://static.netbarg.com/x.jpg" }] },
+          { id: 9002, short_name: "دور", deal_slug: "far", category_slug: "restaurant", company: { name: "دور", company_addresses: [{ latitude: offset(CITY, 20000, 0).lat, longitude: offset(CITY, 20000, 0).lng }] } },
+        ],
+      });
     // Basalam: two sellers, one in the player's city.
     if (u.pathname === "/ba/ai-engine/api/v2.0/product/search")
       return send({ products: [{ id: 1, name: "عسل اردبیل", price: 7000000, rating: { average: 4.5, count: 10 }, vendor: { name: "زنبوردار", owner: { city: "اردبیل" } } }, { id: 2, name: "عسل تهران", price: 5000000, rating: { average: 4, count: 3 }, vendor: { name: "عسل‌فروش", owner: { city: "تهران" } } }] });
@@ -79,6 +91,16 @@ test("the stores round you: merged across sites, typed, nearest first, far ones 
   // Only the sites asked for.
   const only = expectOk(await p.get<{ stores: Store[] }>(`/api/stores?near=1&lat=${CITY.lat}&lng=${CITY.lng}&sites=okala`)).data;
   expect(only.stores.map((s) => s.site)).toEqual(["okala"]);
+  await p.dispose();
+});
+
+test("Netbarg: the city's live deals from its map feed, nearest first, price in toman and % off", async ({ baseURL }) => {
+  const p = await Player.create(baseURL!);
+  type NB = Store & { price?: number; off?: number };
+  const { data } = expectOk(await p.get<{ stores: NB[] }>(`/api/stores?near=1&lat=${CITY.lat}&lng=${CITY.lng}&sites=netbarg`));
+  expect(data.stores.map((s) => s.name)).toEqual(["استخر آزمون"]);
+  expect(data.stores[0]).toMatchObject({ id: "netbarg:9001", site: "netbarg", type: "sport", price: 400000, off: 20 });
+  expect(data.stores[0].url).toMatch(/^https:\/\/netbarg\.com\/testcity\/d\/c:entertainment\/9001\//);
   await p.dispose();
 });
 
