@@ -368,3 +368,71 @@ a { color: var(--sky); }
 
 /* Wallet: the balance in the theme's own text colour (theme.css drew it pale green for the old dark look). */
 .wallet-big { color: var(--text); }
+/* Light street maps: a tile still loading is the street map's paper colour, not a black square. */
+.map.map-classic .leaflet-container, .map.light .leaflet-container, .map.traveller .leaflet-container { background: #f2efe9 !important; }
+.map.light .leaflet-container { background: #f2f2ef !important; }
+
+/* ---------- Video chat with new people (VideoChat.tsx): the call screen's look, with Next in the middle ---------- */
+.vchat { background: #05060c; }
+.vchat.intro { place-items: stretch; overflow-y: auto; background: var(--bg, #0b0d14); color: var(--text); }
+.vc-intro { display: grid; gap: 12px; align-content: start; width: min(440px, 100%); margin: 0 auto; padding: calc(28px + var(--safe-t)) 18px calc(24px + var(--safe-b)); }
+.vc-hero { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: var(--brand-soft, rgba(60, 120, 255, .14)); color: var(--brand, #2b6cff); }
+.vc-intro h2 { margin: 0; font-size: 22px; line-height: 1.3; }
+.vc-intro > p { margin: 0; line-height: 1.6; }
+.vc-rules { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.vc-opt { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2, rgba(255, 255, 255, .05)); cursor: pointer; }
+.vc-opt input { width: 20px; height: 20px; margin: 2px 0 0; flex: 0 0 auto; accent-color: var(--brand, #2b6cff); }
+.vc-opt > span { display: grid; gap: 2px; font-size: 14.5px; line-height: 1.45; }
+.vc-problem { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--red, #ef6461) 12%, transparent); font-size: 14px; }
+.vc-problem .steps { margin: 6px 0 0; padding-inline-start: 18px; line-height: 1.5; }
+.vc-intro-actions { display: grid; gap: 8px; margin-top: 4px; }
+.vc-intro-actions .btn { min-height: 48px; font-size: 16px; }
+
+.vc-self-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55) blur(2px); }
+.vc-self-full.mirror { transform: scaleX(-1); }
+.vc-blur { filter: blur(28px) saturate(.8); transform: scale(1.08); }
+.vc-reveal { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 12px 18px; border-radius: 999px; border: 0; background: rgba(0, 0, 0, .55); color: #fff; font: 700 15px/1.2 var(--body); backdrop-filter: blur(8px); cursor: pointer; }
+.vc-wait { position: relative; display: grid; justify-items: center; gap: 8px; text-align: center; padding: 16px; text-shadow: 0 1px 4px rgba(0, 0, 0, .8); }
+.vc-wait b { font-size: 18px; }
+.vc-spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, .25); border-top-color: #fff; animation: vc-spin .9s linear infinite; }
+@keyframes vc-spin { to { transform: rotate(360deg); } }
+
+.vc-top { position: absolute; top: calc(12px + var(--safe-t)); left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; z-index: 2; }
+.vc-x, .vc-tool { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 50%; border: 0; background: rgba(0, 0, 0, .45); color: #fff; backdrop-filter: blur(8px); cursor: pointer; }
+.vc-tool.on { background: var(--green, #2fb36d); }
+.vc-who { min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(8px); font-size: 14px; }
+.vc-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
+.vc-chip { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .18); font-size: 11.5px; font-weight: 700; }
+.vc-status { font-size: 14px; text-shadow: 0 1px 4px #000; }
+.vc-tools { margin-inline-start: auto; display: flex; gap: 6px; }
+/* The person on screen sits under the top bar: your own picture moves down a little. */
+.vchat .call-local { top: calc(64px + var(--safe-t)); width: min(26vw, 120px); z-index: 1; }
+.vc-note { position: absolute; top: calc(64px + var(--safe-t)); left: 50%; translate: -50% 0; z-index: 3; max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, .7); color: #fff; font-size: 14px; text-align: center; }
+
+.vc-chat { position: absolute; left: 12px; right: 12px; bottom: calc(100px + var(--safe-b)); display: grid; gap: 8px; z-index: 2; pointer-events: none; }
+.vc-lines { display: grid; gap: 4px; justify-items: start; max-height: 32vh; overflow: hidden; }
+.vc-lines p { margin: 0; max-width: 80%; padding: 6px 11px; border-radius: 14px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.vc-lines p.mine { justify-self: end; background: color-mix(in srgb, var(--brand, #2b6cff) 80%, transparent); }
+.vc-type { display: flex; gap: 8px; pointer-events: auto; }
+.vc-type input { flex: 1; min-width: 0; min-height: 44px; border-radius: 22px; padding: 0 14px; border: 0; background: rgba(255, 255, 255, .92); color: #111; font-size: 16px; }
+.vc-type .btn { min-height: 44px; border-radius: 22px; }
+
+.vc-bar { position: absolute; left: 0; right: 0; bottom: calc(22px + var(--safe-b)); display: flex; justify-content: center; align-items: center; gap: 12px; padding: 0 12px; z-index: 2; }
+.vc-bar .call-btn { width: 52px; height: 52px; color: #fff; }
+.vc-bar .call-btn.off { color: #111; }
+.vc-next { min-width: 120px; height: 56px; padding: 0 22px; border-radius: 28px; border: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: #fff; color: #111; font: 800 17px/1 var(--body); box-shadow: 0 6px 20px rgba(0, 0, 0, .4); cursor: pointer; }
+.vc-next:active { transform: scale(.96); }
+[dir="ltr"] .vc-next-ic { transform: scaleX(-1); }
+.vc-report .vc-reasons { display: grid; gap: 6px; margin-bottom: 10px; }
+.vc-report .vc-reasons .btn { min-height: 44px; }
+.vc-entry { width: 100%; text-align: start; border: 0; cursor: pointer; margin-bottom: 10px; color: inherit; font: inherit; }
+.vc-entry .grow { display: grid; gap: 2px; }
+@media (prefers-reduced-motion: reduce) { .vc-spin { animation-duration: 2.5s; } }
+
+/* ---------- Search → Ads (list/AdsList.tsx) ---------- */
+.ads-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; }
+.ads-chips::-webkit-scrollbar { display: none; }
+.ad-row .ad-price { font-weight: 800; font-size: 14px; color: var(--text); }
+.ad-src { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
+.ad-nopic { display: grid; place-items: center; font-size: 22px; background: var(--surface-2); }
+.ads-post { margin: 12px 0 4px; min-height: 46px; }

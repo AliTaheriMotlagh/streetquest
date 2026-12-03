@@ -23,6 +23,8 @@ import { stepText, TURN_ICON } from "@/lib/routeSteps";
 import { enablePush, pushSupported, reportAway, swEnabled, syncPush } from "@/components/pwaClient";
 import { askConfirm } from "@/components/Dialogs";
 import { CallScreen, type CallInvite, type CallPeer } from "./Call";
+import { VideoChat } from "./VideoChat";
+import { AdsList } from "../list/AdsList";
 import { CrewPanel, EventsPanel, JobsPanel } from "./Panels";
 import { MarketPanel, type MarketStart } from "./Market";
 import { MePanel } from "./MePanel";
@@ -201,6 +203,7 @@ export default function Game() {
   // The video call on screen (placing one, ringing, or live). Handled calls are
   // remembered so a poll that was already in flight can't ring the same call again.
   const [call, setCall] = useState<CallInvite | null>(null);
+  const [vchat, setVchat] = useState(false);
   const callRef = useRef(call);
   callRef.current = call;
   const handledCalls = useRef(new Set<string>());
@@ -1034,6 +1037,12 @@ export default function Game() {
       return;
     }
     // Home-screen shortcuts and links: /play?post=1 (＋ Post), /play?panel=wallet|market|me… (the old game's panels open Me).
+    // /play?vchat=1: straight into video chat with new people.
+    if (sp.get("vchat") === "1" && me) {
+      history.replaceState(null, "", "/play");
+      setVchat(true);
+      return;
+    }
     if (sp.get("post") === "1" && me) {
       history.replaceState(null, "", "/play");
       setPanel("post");
@@ -1298,6 +1307,11 @@ export default function Game() {
           setCall({ peer, video, role: "caller" });
         },
         setPanel,
+        openVchat: () => {
+          if (callRef.current) return toast({ kind: "error", title: t("You're already on a call") });
+          setPanel(null);
+          setVchat(true);
+        },
         openLink: (link) => {
           setSelected(null);
           // The old game's links (quests, play, the gem store, money nearby) land on Me; an order's on the orders.
@@ -1652,7 +1666,7 @@ export default function Game() {
             hasMetro={!!(look && metroCityAt(look))}
             onPick={(ref) => setSelected(ref as Selected)}
             onMap={() => setView("map")}
-            onOther={(w) => (w === "metro" ? setMetroOpen(true) : openMarket("browse"))}
+            onOther={() => setMetroOpen(true)}
             sections={{
               stores: (o) => (
                 <StoreBrowser
@@ -1670,6 +1684,7 @@ export default function Game() {
               products: (o) => <ProductSearch at={look ?? null} initialQ={o.q} onClose={o.onClose} onStores={() => o.swap("stores")} />,
               travel: (o) => <Travel at={look ?? pos ?? null} onClose={o.onClose} onExplore={(at) => (setView("map"), startExplore(at))} />,
               hotels: () => <HotelFinder at={look ?? pos ?? null} />,
+              ads: (o) => <AdsList at={look ?? pos ?? null} title={o.title} initialQ={o.q} onClose={o.onClose} onShop={(id) => ctx.openShop(id)} onArea={(a) => setSelected(a)} onPost={() => setPanel("post")} />,
             }}
           />
           </Guard>
@@ -1761,6 +1776,7 @@ export default function Game() {
         {metroOpen && look && metroCityAt(look) && <MetroSheet city={metroCityAt(look)!} onClose={() => setMetroOpen(false)} />}
         <AskCards asks={asks} onDone={askDone} toast={toast} onJoined={() => !driveOn && setDriveOn({ goal: null })} onFriends={() => (window.dispatchEvent(new Event(ASKS_CHANGED)), loadWorld(true))} />
 
+        {vchat && !call && <VideoChat onClose={() => setVchat(false)} />}
         {call && (
           <CallScreen
             key={call.id ?? `to:${call.peer.id}`}

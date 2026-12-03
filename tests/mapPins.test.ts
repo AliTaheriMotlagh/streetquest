@@ -3,7 +3,7 @@
 // (so markers keep their icon); a preset turns on exactly its topic and is recognised afterwards.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clusterFace, countText, esc, PIN_PX, pinClass, pinHtml, type PinSpec } from "@/lib/mapPins";
+import { clusterFace, clusterSize, countText, esc, PIN_PX, pinClass, pinHtml, type PinSpec } from "@/lib/mapPins";
 import { applyPreset, currentPreset, PRESETS } from "@/lib/mapPresets";
 import { STORE_TYPE_KEYS } from "@/lib/stores/directory";
 
@@ -36,6 +36,7 @@ describe("pins", () => {
     assert.equal(clusterFace([]), "📍");
     assert.equal(countText(7), "7");
     assert.equal(countText(250), "99+");
+    assert.deepEqual([3, 10, 49, 50, 400].map(clusterSize), ["n-s", "n-m", "n-m", "n-l", "n-l"]);
   });
 });
 

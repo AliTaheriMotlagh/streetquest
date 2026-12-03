@@ -16,7 +16,7 @@ describe("Search's home tiles", () => {
   it("open a real section with real store types, or another screen", () => {
     const tabs = new Set(LIST_TABS.map((x) => x.key));
     for (const c of [...findCats(true), ...findCats(false)]) {
-      if ("open" in c.go) assert.ok(["ads", "metro"].includes(c.go.open), c.key);
+      if ("open" in c.go) assert.equal(c.go.open, "metro", c.key);
       else {
         assert.ok(tabs.has(c.go.tab), c.key);
         for (const ty of c.go.types ?? []) assert.ok(STORE_TYPE_KEYS.includes(ty), `${c.key}: ${ty}`);
@@ -27,5 +27,6 @@ describe("Search's home tiles", () => {
     assert.equal(sectionTitle("stores", "food"), "Food");
     assert.equal(sectionTitle("stores", null), "Results");
     assert.equal(sectionTitle("products"), "Prices");
+    assert.equal(sectionTitle("ads"), "Ads");
   });
 });

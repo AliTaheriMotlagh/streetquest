@@ -9,6 +9,7 @@ import { fmtNum, t } from "@/lib/i18n";
 import type { LatLng } from "@/lib/geo";
 import { findCat, findCats, sectionTitle, type FindCat } from "@/lib/findHome";
 import { LIST_TAB_KEY, parseListTab, type ListTab } from "@/lib/listTabs";
+import { dropPiles } from "@/lib/mapPiles";
 import { filterListings, hayOf, type Listing, type ListingRef } from "@/lib/stores/listing";
 import type { StoreType } from "@/lib/stores/directory";
 import { PageMode } from "../game/pageMode";
@@ -38,7 +39,7 @@ export function ListView({ sections, place, listings, at, loading, hasMetro, onP
   hasMetro?: boolean;
   onPick: (ref: ListingRef) => void;
   /** A tile that opens another part of the app (the people's ads, the metro). */
-  onOther: (what: "ads" | "metro") => void;
+  onOther: (what: "metro") => void;
   onMap: () => void;
 }) {
   const [open, setOpen] = useState<Open | null>(null);
@@ -81,7 +82,8 @@ export function ListView({ sections, place, listings, at, loading, hasMetro, onP
     if (!listings.length) return [];
     const m = new Map<string, string>();
     const hay = (l: Listing) => m.get(l.key) ?? (m.set(l.key, hayOf(l, t)), m.get(l.key)!);
-    return filterListings(listings, { sort: "near" }, at, hay).rows.slice(0, NEAR_N);
+    // A source's pile on one guessed point (lib/mapPiles.ts) isn't "near you": its distance is made up.
+    return filterListings(dropPiles(listings), { sort: "near" }, at, hay).rows.slice(0, NEAR_N);
   }, [listings, at]);
 
   const [dock, setDock] = useState<HTMLElement | null>(null);

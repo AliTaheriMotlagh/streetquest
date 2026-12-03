@@ -62,7 +62,7 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 images=(streetquest:latest)
 # Postgres only on the first deploy (or a new version): the server can't pull from Docker Hub.
-for img in postgres:16-alpine; do
+for img in postgres:16-alpine coturn/coturn:4.6-alpine; do
   if ! run ssh "${OPTS[@]}" "$SERVER_SSH" "docker image inspect $img >/dev/null 2>&1"; then
     # Docker Hub times out from Iran: fall back to the same official images on AWS's and Arvan's mirrors.
     for src in "$img" "public.ecr.aws/docker/library/$img" "docker.arvancloud.ir/$img"; do
@@ -84,7 +84,10 @@ fi
 echo "▸ Packing ${images[*]}"
 docker save "${images[@]}" | gzip -1 > "$out/images.tar.gz"
 cp docker/compose.yml docker/Caddyfile docker/install.sh "$out/"
-(umask 077; cp $ENVF "$out/.env"; grep -q '^SITE_DOMAIN=' "$out/.env" || echo "SITE_DOMAIN=$DOMAIN" >> "$out/.env"; echo "CADDY_TAG=$CADDY_TAG" >> "$out/.env")
+(umask 077; cp $ENVF "$out/.env"; grep -q '^SITE_DOMAIN=' "$out/.env" || echo "SITE_DOMAIN=$DOMAIN" >> "$out/.env"; echo "CADDY_TAG=$CADDY_TAG" >> "$out/.env"
+  # The video-call relay's shared secret (compose "turn" + the app's iceServers): derived from AUTH_SECRET
+  # unless set, so it's the same on every deploy and needs no secret of its own.
+  grep -q '^TURN_SECRET=' "$out/.env" || echo "TURN_SECRET=$(printf %s "$(env_of AUTH_SECRET $ENVF)" | openssl dgst -sha256 -hmac streetquest-turn | awk '{print $NF}')" >> "$out/.env")
 
 echo "▸ Copying to $HOST ($(du -h "$out/images.tar.gz" | cut -f1))"
 run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR && chmod 700 $DIR"

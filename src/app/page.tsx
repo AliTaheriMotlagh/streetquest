@@ -64,7 +64,7 @@ export default async function Home() {
     visitTotals().catch(() => ({ total: 0, today: 0, unique: 0 })),
   ]);
   const cats = findCats(true);
-  const catHref = (c: (typeof cats)[number]) => ("open" in c.go ? (c.go.open === "ads" ? "/play?view=list&cat=ads" : "/play?view=map") : `/play?view=list&cat=${c.key}`);
+  const catHref = (c: (typeof cats)[number]) => ("open" in c.go ? "/play?view=map" : `/play?view=list&cat=${c.key}`);
 
   const alt = pageAlternates("/", locale, SITE.url);
   const jsonLd = [

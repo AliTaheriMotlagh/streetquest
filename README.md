@@ -15,10 +15,21 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
 - **Search** (`components/list/ListView.tsx`, `lib/findHome.ts`): one question ("What are you looking for?"),
   one box, eight category tiles (food, shops, prices, ads, deals, health, travel, then the metro where there is
   one, else hotels) and the places nearest to you. A tile or a search opens that section as a full page (back ·
-  title). The phone's Back, Escape, or tapping Search again returns to the home. Links: `/play?view=list&q=pizza`,
+  title). **Ads** is one list of every ad near you (`list/AdsList.tsx`, `lib/adsNear.ts`, `/api/ads/near`): people's
+  own ads posted here first (approved, open shop within 50 km), then Divar's and Sheypoor's by neighbourhood, taking
+  turns, the same title once; a search box and a chip per source; a person's ad opens their shop, a site's ad its
+  neighbourhood card. The phone's Back, Escape, or tapping Search again returns to the home. Links: `/play?view=list&q=pizza`,
   `&cat=food`, `&tab=hotels`. On a keyboard, Escape closes whatever is on top, like Back (`game/backStack.ts`).
 - **Map**: the same places on the plain street map (the fantasy look and the others stay in the style picker),
   with a "Search this area" bar on top. Money drops, timed jobs and strangers are no longer drawn; friends are.
+  It moves like a phone's own map app (`lib/mapGesture.ts`, `game/mapGestures.ts`): a pinch stops at any zoom
+  (no snap back to a whole level), a flick glides on, tiles keep loading while it moves (no blank squares), a
+  trackpad zooms smoothly; **double-tap and slide** zooms with one finger (down = in), a double tap zooms in and a
+  **two-finger tap** zooms out. Crowded places become one bubble with **how many in the middle**, in the colour of
+  what most of them are, bigger the more it holds (tap: zoom in). A source's **pile of places on one point** (Irangaah
+  files hundreds of doctors with no exact address on their district's middle) is left off the map — they're still in
+  search (`lib/mapPiles.ts`). The plain map's pins are light discs (`.map-classic`), and a tile still loading is the
+  map's paper colour, not black.
 - **＋ Post** (`PostSheet.tsx`): three kinds, all free: an ad (Divar-like; a personal shop is made on the
   first one), a product with its price (Torob-like), or my store / menu (Snappfood-like). Every post is checked
   automatically; a new seller's first three are also seen by a person. `?post=1` opens it.
@@ -26,6 +37,16 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
   or the seller's own payment link): `ShopOrder.currency = "toman"`, no escrow, no fee, the pickup code as
   before. Old coin orders keep their old rules. Shops are free (`shopOpenCost` / `shopRenewCost` /
   `shopFeePct` 0, 365 days).
+- **Video chat with new people** (`VideoChat.tsx`, `/api/vchat`, `server/vchat.ts`, rules `lib/vchat.ts`): Me or
+  Friends & chat → Start, and you're face to face with someone else looking right now; **Next** for someone new
+  (the other side moves on by itself), type messages (a WebRTC data channel, instant), ＋ sends a friend request,
+  ⚑ reports or blocks. Options: only people near me (within ~50 km by last position; the other side only sees
+  "Nearby", never a distance or a place), blur new faces until tapped (on by default). 18+ is confirmed before
+  the first start. The same two aren't matched again for 15 minutes; a block or report is for good, and 3 reports
+  from different people within a day keep someone out for a day (`[vchat-report]` in the server log). Same
+  language is preferred. A match is an ordinary call row (`Call.random`, created live — it never rings and stays
+  out of call history), so the 1:1 call's WebRTC session, relay and diagnostics carry it; a match that can't
+  connect in 20 s moves on. Link: `/play?vchat=1`.
 - **Me** (`MePanel.tsx`): my store and wallet, my ads & products, my orders, friends & chat (the friends list;
   🏠 on top opens the social feed; leaderboards and levels only with the game layer), where to meet
   (Vasatyab), events, jobs, notifications, verify my real store, saved places, settings (language, theme,
@@ -1587,10 +1608,12 @@ players in Iran reach it without a VPN.
 | `rt` | Street Arena realtime (`realtime/`, bundled), at `wss://<domain>/rt` |
 | `cron` | the daily `/api/cron/cleanup` at 04:00 UTC and the hourly travel warm-up `/api/cron/warm` (`docker/cron.mjs`) |
 | `db` + `backup` | Postgres 16; a gzipped dump every night in `~/streetquest/backups` on the server, the last 7 kept |
-| `caddy` | HTTPS with a free Let's Encrypt certificate, files uploaded from Admin (`/uploads/*`), ports 80/443 only |
+| `caddy` | HTTPS with a free Let's Encrypt certificate, files uploaded from Admin (`/uploads/*`), ports 80/443 |
+| `turn` | coturn, the relay video calls and video chat need between phones on mobile data: 3478 UDP+TCP and UDP 49160–49260 |
 
 1. Arvan panel → Cloud Server → the smallest plan with **2 GB RAM** (1–2 vCPU, 25 GB disk, Ubuntu 24.04), a
-   public IP; in its firewall/security group open **22, 80, 443**. (1 GB works for a few players; the installer adds 2 GB swap
+   public IP; in its firewall/security group open **22, 80, 443**, and for video calls **3478 (UDP and TCP)** and
+   **UDP 49160–49260**. (1 GB works for a few players; the installer adds 2 GB swap
    under 3 GB of RAM.) The image is built on your Mac or in GitHub Actions, never on the server.
 2. Your `.env`: `SERVER_SSH=root@<ip>` + `SERVER_SSH_KEY_FILE=<path to the .pem Arvan gave you>` (or `SERVER_SSH_PASSWORD` if it only takes a password; needs `expect`).
 3. `npm run server:deploy` — the first run makes `.env.server` (gitignored) with fresh secrets and the address
@@ -1609,6 +1632,13 @@ players in Iran reach it without a VPN.
    "Deploy to Cloudflare" runs only by hand.
 4. Automatic: GitHub secrets `SERVER_SSH`, `SERVER_ENV` (= `.env.server`) and `SERVER_SSH_KEY` or `SERVER_SSH_PASSWORD`
    — then every push to `main` runs `Deploy to the server` (`.github/workflows/deploy-server.yml`).
+
+**Video calls need no setup here:** the deploy derives `TURN_SECRET` from `AUTH_SECRET` (or takes yours from
+`.env.server`), the installer finds the server's public address (`TURN_EXTERNAL_IP`) and opens the ports in ufw,
+and the app hands each phone day-long credentials for `turn:<SITE_DOMAIN>:3478` (`lib/turnCreds.ts`; `TURN_HOST`
+to use another name, `TURN_TLS=1` if you give coturn a certificate on 5349). The relay never forwards into private
+networks. Check: `/api/health` shows TURN configured; `docker compose logs turn` shows sessions when people call.
+A cloud firewall (Arvan's security group) still has to allow the ports above.
 
 Moving the data from Neon: `pg_dump "<neon direct url>" | gzip > neon.sql.gz`, copy it over, then
 `gunzip -c neon.sql.gz | docker compose exec -T db psql -U streetquest streetquest` in `~/streetquest`. Logs:

@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   if (!settings.database) problems.push("No database connected. Vercel: Storage → connect a Postgres (Neon) database, then redeploy.");
   if (!settings.authSecret) problems.push("AUTH_SECRET is not set. Add a long random value in Settings → Environment Variables.");
   if (!settings.siteUrl) problems.push("NEXT_PUBLIC_SITE_URL is not set (links/SEO use localhost).");
-  if (!settings.callRelay) problems.push("No TURN relay for video calls: calls only connect when both phones are on the same network. Set CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_API_TOKEN (see .env.example).");
+  if (!settings.callRelay) problems.push("No TURN relay for video calls: calls only connect when both phones are on the same network. The one server runs its own relay (TURN_SECRET, set by the deploy); elsewhere set TURN_SECRET for your coturn, or CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_API_TOKEN (see .env.example).");
 
   let database = "skipped";
   let schema = "skipped";

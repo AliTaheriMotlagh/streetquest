@@ -30,7 +30,7 @@ export const GET = route(async (req) => {
 
 const Schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), userId: z.string(), video: z.boolean().default(true) }),
-  z.object({ action: z.enum(["accept", "decline", "end"]), callId: z.string(), reason: z.enum(["failed", "norelay", "lost"]).optional(), diag: z.record(z.string(), z.unknown()).optional() }),
+  z.object({ action: z.enum(["accept", "decline", "end"]), callId: z.string(), reason: z.enum(["failed", "norelay", "lost", "skip"]).optional(), diag: z.record(z.string(), z.unknown()).optional() }),
   z.object({
     action: z.literal("signal"),
     callId: z.string(),
@@ -61,7 +61,7 @@ export const POST = route(async (req) => {
         : { title: t("📞 {name} is calling", { name: u.username }), body: t("Voice call · tap to answer"), actions: { answer: t("📞 Answer"), decline: t("Decline") } },
     );
     pushSoon(d.userId, { ...ring, tag: `call-${call.id}`, kind: "social", call: call.id, ring: true, url: `/play?call=${call.id}`, ttl: 40 }, { evenIfActive: true });
-    return { callId: call.id, iceServers: await iceServers() };
+    return { callId: call.id, iceServers: await iceServers(u.id) };
   }
 
   const c = await callFor(u.id, d.callId);
@@ -75,7 +75,7 @@ export const POST = route(async (req) => {
     }
     const { count } = await prisma.call.updateMany({ where: { id: c.id, status: "RINGING" }, data: { status: "ACTIVE", answeredAt: new Date(), calleeSeen: new Date() } });
     if (!count) throw new HttpError(410, t("The call already ended"));
-    return { iceServers: await iceServers() };
+    return { iceServers: await iceServers(u.id) };
   }
 
   if (d.action !== "signal") {

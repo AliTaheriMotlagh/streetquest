@@ -35,6 +35,14 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       { name: t("Post a free ad"), short_name: t("Post"), url: "/play?post=1", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: t("Map"), short_name: t("Map"), url: "/play?view=map", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: t("See your street in 3D"), short_name: t("3D"), url: "/play?drive=1", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: t("Video chat with new people"), short_name: t("Video chat"), url: "/play?vchat=1", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+    ],
+    // The install sheet's pictures (Android's richer install UI): Persian, 360×740 at 3×.
+    screenshots: [
+      { src: "/screenshots/fa-search.png", sizes: "1080x2220", type: "image/png", form_factor: "narrow", label: t("Search") },
+      { src: "/screenshots/fa-map.png", sizes: "1080x2220", type: "image/png", form_factor: "narrow", label: t("Map") },
+      { src: "/screenshots/fa-ads.png", sizes: "1080x2220", type: "image/png", form_factor: "narrow", label: t("Ads") },
+      { src: "/screenshots/fa-vchat.png", sizes: "1080x2220", type: "image/png", form_factor: "narrow", label: t("Video chat with new people") },
     ],
   };
 }

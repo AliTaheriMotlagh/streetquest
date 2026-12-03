@@ -1,6 +1,7 @@
 # Everything on one server (README → "One server"): app + Street Arena realtime + daily cleanup + Postgres
-# (with nightly backups) + Caddy for HTTPS. The settings are in .env next to this file (made by
-# scripts/server-deploy.sh from .env.server). Ports 80 and 443 only.
+# (with nightly backups) + Caddy for HTTPS + a TURN relay for video calls. The settings are in .env next to
+# this file (made by scripts/server-deploy.sh from .env.server). Ports 80 and 443; the relay adds 3478 (UDP+TCP)
+# and UDP 49160-49260 (install.sh opens them in ufw; a cloud firewall must allow them too).
 #
 #   docker compose up -d        docker compose logs -f app        docker compose ps
 name: streetquest
@@ -67,6 +68,32 @@ services:
           pg_dump -h db -U streetquest streetquest | gzip > /backups/streetquest-$$(date -u +%F).sql.gz && echo "[backup] done"
           ls -1t /backups/*.sql.gz | tail -n +8 | xargs -r rm --
         done
+
+  # TURN relay for video calls and video chat (server/calls.ts iceServers): two phones on mobile data can't
+  # reach each other directly, so the media goes through here. Credentials are minted by the app from the
+  # same TURN_SECRET (lib/turnCreds.ts) and last a day. Host network: it needs a range of UDP ports. It never
+  # relays into private networks (the containers, the box itself).
+  turn:
+    image: coturn/coturn:4.6-alpine
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TURN_SECRET: ${TURN_SECRET:-}
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        [ -n "$$TURN_SECRET" ] || { echo "[turn] no TURN_SECRET: relay off"; exec sleep infinity; }
+        exec turnserver -n --log-file=stdout --simple-log --no-cli --fingerprint --listening-port=3478 \
+          --use-auth-secret --static-auth-secret="$$TURN_SECRET" --realm="$$SITE_DOMAIN" \
+          --min-port=49160 --max-port=49260 --no-tls --no-dtls --no-multicast-peers \
+          --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255 \
+          --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255 \
+          --denied-peer-ip=169.254.0.0-169.254.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255 \
+          --denied-peer-ip=192.168.0.0-192.168.255.255 --user-quota=12 --total-quota=400 \
+          $${TURN_EXTERNAL_IP:+--external-ip=$$TURN_EXTERNAL_IP}
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
 
   caddy:
     # docker/caddy.Dockerfile (Caddy + the Cloudflare DNS plugin), tagged by that file's hash.
