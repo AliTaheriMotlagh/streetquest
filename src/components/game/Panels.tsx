@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ASKS_CHANGED } from "@/lib/asks";
+import { S } from "@/lib/settings";
 import { fmtNum, msg, t, toAsciiDigits, dot } from "@/lib/i18n";
 import { NEURAL_PREFS, type NeuralPref, type NeuralWhy } from "@/lib/tts/neural";
 import { downloadMb, extrasOf, languageProgress, neuralNow, neuralPref, onNeuralChange, pickOf, previewVoice, setExtra, setNeuralPref, setPick, speakers, ttsLang, voiceState, warmLanguage } from "../drive/tts/neural";
@@ -668,7 +669,7 @@ function Chat({ room }: { room: string }) {
 }
 
 export function CrewPanel({ onClose, peek, chat, setChat }: { onClose: () => void; peek: boolean; chat: { room: string; label: string } | null; setChat: (c: { room: string; label: string } | null) => void }) {
-  const { act, pos, me, startCall } = useGame();
+  const { act, pos, me, startCall, setPanel } = useGame();
   const [tab, setTab] = useState<"friends" | "chat" | "ranks">(chat ? "chat" : "friends");
   const [data, setData] = useState<{ friends: Friend[]; incoming: Friend[]; outgoing: Friend[] }>({ friends: [], incoming: [], outgoing: [] });
   const [name, setName] = useState("");
@@ -708,8 +709,9 @@ export function CrewPanel({ onClose, peek, chat, setChat }: { onClose: () => voi
   const active = chat ?? rooms[0];
 
   return (
-    <Sheet title={t("Crew")} onClose={onClose} peek={peek} help="crew">
-      <Tabs value={tab} onChange={setTab} tabs={[["friends", data.incoming.length ? t("Friends ({n})", { n: data.incoming.length }) : t("Friends")], ["chat", t("Chat")], ["ranks", t("Ranks")]]} />
+    <Sheet title={t("Friends & chat")} onClose={onClose} peek={peek} help="crew" actions={<button className="close" onClick={() => setPanel("social")} title={t("Feed")} aria-label={t("Feed")}>🏠</button>}>
+      {/* Ranks (xp / toman leaderboard) only with the 3D city's game layer (settings.ts cityGames). */}
+      <Tabs value={tab} onChange={setTab} tabs={[["friends", data.incoming.length ? t("Friends ({n})", { n: data.incoming.length }) : t("Friends")], ["chat", t("Chat")], ...(S.cityGames ? [["ranks", t("Ranks")] as ["ranks", string]] : [])]} />
 
       {tab === "friends" && (
         <>
@@ -720,7 +722,7 @@ export function CrewPanel({ onClose, peek, chat, setChat }: { onClose: () => voi
               fr({ action: "request", username: name }).then(() => setName(""));
             }}
           >
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Add by player name")} dir="ltr" />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Add by username")} dir="ltr" />
             <Button className="btn small" disabled={!name.trim()}>
               {t("Add")}
             </Button>
@@ -741,7 +743,7 @@ export function CrewPanel({ onClose, peek, chat, setChat }: { onClose: () => voi
           <h3 style={{ fontSize: 14, margin: "14px 0 8px" }}>
             {t("Friends · {n} online", { n: data.friends.filter((f) => f.online).length })}
           </h3>
-          {data.friends.length === 0 && <div className="empty">{t("No crew yet. Add players you meet on the map!")}</div>}
+          {data.friends.length === 0 && <div className="empty">{t("No friends yet. Add someone by their username, or from their profile.")}</div>}
           {[...data.friends]
             .sort((a, b) => Number(b.online) - Number(a.online))
             .map((f) => (
@@ -749,7 +751,7 @@ export function CrewPanel({ onClose, peek, chat, setChat }: { onClose: () => voi
                 <div className="icon-tile">{f.avatar}</div>
                 <div className="grow friend-who">
                   <div className="friend-name">
-                    <b>{f.username}</b> <span className="small muted">{t("Lv {n}", { n: f.level })}</span>
+                    <b>{f.username}</b> {S.cityGames && <span className="small muted">{t("Lv {n}", { n: f.level })}</span>}
                   </div>
                   <div className="small muted">
                     <span className={`dot ${f.online ? "on" : ""}`} /> {f.online ? t("Online") : f.lastSeenAt ? t("Seen {when}", { when: fmtTime(f.lastSeenAt) }) : t("Offline")}
@@ -1050,7 +1052,8 @@ function VoicePicker() {
   return (
     <>
       <p className="small" style={{ margin: "6px 0 0" }}><b>{t("Voices in {lang}", { lang: t(VOICE_LANG[lang]) })}</b></p>
-      {ROLES.map((role) => {
+      {/* The police only come with the game layer (settings.ts cityGames): no police voice to pick without it. */}
+      {ROLES.filter((r) => r !== "cop" || S.cityGames).map((role) => {
         const g = role === "f" ? "f" : "m", options = all.filter((s) => s.gender === g), cur = pickOf(role, lang);
         return (
           <div key={role} className="row">

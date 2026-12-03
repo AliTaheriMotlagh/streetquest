@@ -48,11 +48,26 @@ function onPop() {
   settle();
 }
 
+/**
+ * Escape on a keyboard = Back: the top one closes. Checked after every other listener has run, so a dialog that
+ * handles Escape itself (a photo viewer, a confirm box, the leave guard) calls preventDefault and keeps the layer
+ * under it open. Not while typing with an IME (Persian keyboards use Escape to cancel a composition).
+ */
+function onKey(e: KeyboardEvent) {
+  if (e.key !== "Escape" || e.isComposing || !stack.length) return;
+  setTimeout(() => {
+    if (e.defaultPrevented || !stack.length) return;
+    stack[stack.length - 1].back();
+    settle();
+  }, 0);
+}
+
 /** Something that Back should close is open: `back` runs on Back. Returns the cleanup (call it when it closes). */
 export function pushBack(back: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   if (!listening) {
     window.addEventListener("popstate", onPop);
+    window.addEventListener("keydown", onKey);
     listening = true;
   }
   const e: Entry = { back };

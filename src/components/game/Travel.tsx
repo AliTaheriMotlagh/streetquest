@@ -1419,12 +1419,7 @@ const starRow = (n: number) => "★".repeat(n);
  */
 function StayPage({ s, nights, travellers, chosen, onPick, onClose }: { s: Stay; nights: number; travellers: number; chosen: boolean; onPick?: () => void; onClose: () => void }) {
   const rooms = roomsFor(s, travellers);
-  useEffect(() => pushBack(onClose), []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    addEventListener("keydown", k);
-    return () => removeEventListener("keydown", k);
-  }, [onClose]);
+  useEffect(() => pushBack(onClose), []); // eslint-disable-line react-hooks/exhaustive-deps (Back and Escape close it)
   if (typeof document === "undefined") return null;
   return createPortal(
     <div className="pp" role="dialog" aria-modal="true" aria-label={s.name} onClick={(e) => e.target === e.currentTarget && onClose()}>

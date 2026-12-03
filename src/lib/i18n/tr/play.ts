@@ -64,6 +64,8 @@ const play: Record<string, string> = {
 
   // ---- directions
   "Navigate with…": "Yol tarifi al…",
+  "On this map": "Bu haritada",
+  "Route with live traffic": "Canlı trafikle rota",
   "Any map app": "Herhangi bir harita uygulaması",
   Neshan: "Neshan",
   Balad: "Balad",

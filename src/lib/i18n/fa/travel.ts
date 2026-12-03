@@ -75,7 +75,7 @@ const travel: Record<string, string> = {
 
   // ---- proving a store is yours
   "Prove it's your store": "ثابت کن مغازه مال توئه",
-  "Verified stores get the ✔ tick on the map and in the 3D city, and players trust their missions more.": "مغازه‌های تأییدشده تیک ✔ روی نقشه و شهر سه‌بعدی می‌گیرن و بازیکن‌ها بیشتر به مأموریت‌هاشون اعتماد می‌کنن.",
+  "Verified stores get the ✔ tick on the map and in the 3D city, and people trust them more.": "مغازه‌های تأییدشده تیک ✔ روی نقشه و شهر سه‌بعدی می‌گیرن و آدم‌ها بیشتر بهشون اعتماد می‌کنن.",
   "Code on your website": "کد روی سایتت",
   "Two visits at your store": "دو بار حضور در مغازه",
   "Licence or bill photo": "عکس جواز یا قبض",

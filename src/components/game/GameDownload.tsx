@@ -42,7 +42,7 @@ export function DownloadRow() {
   return (
     <>
       <div className="row">
-        <span className="grow">📦 {t("Game files on this phone")}</span>
+        <span className="grow">📦 {t("3D city files on this phone")}</span>
         {busy ? (
           <button type="button" className="btn small ghost" onClick={stopGameDownload}>{t("Stop")}</button>
         ) : (

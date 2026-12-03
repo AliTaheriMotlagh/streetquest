@@ -12,8 +12,12 @@ import { LIST_TAB_KEY, parseListTab, type ListTab } from "@/lib/listTabs";
 import { filterListings, hayOf, type Listing, type ListingRef } from "@/lib/stores/listing";
 import type { StoreType } from "@/lib/stores/directory";
 import { PageMode } from "../game/pageMode";
+import { pushBack } from "../game/backStack";
 import { StoreRow } from "../game/StoreBrowser";
 import { Icon } from "../drive/icons";
+
+/** Window event: the Search tab was tapped while Search was already showing. */
+export const FIND_HOME = "sq:find-home";
 
 /** What a section is opened with: the words typed on the home, a tile's kinds of store, deals only. */
 export type SectionOpts = { q?: string; types?: StoreType[]; deals?: boolean; title: string; onClose: () => void; swap: (tab: ListTab) => void };
@@ -51,6 +55,15 @@ export function ListView({ sections, place, listings, at, loading, hasMetro, onP
       else if (sp.get("tab")) setOpen({ tab: parseListTab(sp.get("tab")), cat: null, n: ++seq.current });
     } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A results page is a step: the phone's Back (and Escape) returns to the Search home instead of leaving the app.
+  const isOpen = !!open;
+  useEffect(() => (isOpen ? pushBack(() => setOpen(null)) : undefined), [isOpen]);
+  // Tapping Search in the bottom bar again: back to the Search home, as in every app with tabs.
+  useEffect(() => {
+    const home = () => setOpen(null);
+    addEventListener(FIND_HOME, home);
+    return () => removeEventListener(FIND_HOME, home);
+  }, []);
   const go = (o: Omit<Open, "n">) => {
     setOpen({ ...o, n: ++seq.current });
     try {

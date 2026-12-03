@@ -20,6 +20,7 @@ import { shopSay, type ShopAct, type ShopItem } from "@/lib/street/shopTalk";
 import { contactOf, KINDS, kindLine, type ProductKind } from "@/lib/shopKinds";
 import { roomKindForShop } from "@/lib/interior";
 import { doorCall } from "@/lib/shopPlay";
+import { S } from "@/lib/settings";
 import { storeKind } from "@/lib/storeKinds";
 import { askConfirm } from "@/components/Dialogs";
 import { OpenBadge, useLocal } from "../game/StoreInfo";
@@ -172,8 +173,15 @@ export function ShopScreen({ s, onClose, say, room, onSteal }: { s: StoreTarget;
       r.onAim = setAim;
       r.onCounter = setAtTill;
       r.onDoor = () => {
-        const call = doorCall(unpaidRef.current, warned.current);
+        const call = doorCall(unpaidRef.current, warned.current, S.cityGames);
         if (call === "out") return true;
+        if (call === "back") {
+          // No game layer: the keeper takes the unpaid things back (the screen closes as you walk out).
+          setBasket(new Map());
+          setDoorWarn(false);
+          say(t("I'll put those back for you. Come again!"));
+          return true;
+        }
         if (call === "warn") {
           warned.current = true;
           setDoorWarn(true);
@@ -200,7 +208,7 @@ export function ShopScreen({ s, onClose, say, room, onSteal }: { s: StoreTarget;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
-      if (e.key === "Escape") return list && in3d ? setList(false) : leave();
+      if (e.key === "Escape") return e.preventDefault(), list && in3d ? setList(false) : leave();
       if (!in3d || e.repeat || e.key.toLowerCase() !== "e") return;
       const held = picked ? all.find((x) => x.id === picked) : null;
       if (held) return take(held);

@@ -129,7 +129,7 @@ const settings: Record<string, string> = {
   "{a} of {b}": "{a} / {b}",
   "{v}/s": "{v}/sn",
   "Downloading the game": "Oyun indiriliyor",
-  "Game files on this phone": "Bu telefondaki oyun dosyaları",
+  "3D city files on this phone": "Bu telefondaki 3B şehir dosyaları",
   "Check again": "Tekrar kontrol et",
   "Download": "İndir",
   "Downloading… {p}% ({a} of {b})": "İndiriliyor… %{p} ({a} / {b})",

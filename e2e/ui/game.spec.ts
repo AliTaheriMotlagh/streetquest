@@ -102,6 +102,37 @@ test.describe("in the app", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("a results page is a step: Escape, the phone's Back or the Search tab return to the Search home", async ({ page }) => {
+    const home = page.getByText("What are you looking for?");
+    const open = async () => {
+      await page.locator("#fh-q").fill("pizza");
+      await page.locator("#fh-q").press("Enter");
+      await expect(page.locator(".lv-title")).toHaveText("«pizza»");
+      await expect(home).toBeHidden();
+    };
+    await open();
+    await page.keyboard.press("Escape");
+    await expect(home).toBeVisible();
+    await open();
+    await page.goBack();
+    await expect(home).toBeVisible();
+    await expect(page).toHaveURL(/\/play/);
+    await open();
+    await page.locator("nav.nav").getByRole("button", { name: /^Search/ }).click();
+    await expect(home).toBeVisible();
+  });
+
+  test("Me → Friends & chat opens the friends list; Escape closes a sheet", async ({ page }) => {
+    await page.locator("nav.nav").getByRole("button", { name: /^Me/ }).click();
+    const sheet = page.locator(".sheet[role=dialog]");
+    await sheet.getByRole("button", { name: /^Friends & chat/ }).click();
+    await expect(sheet.locator("h2").first()).toHaveText("Friends & chat");
+    await expect(sheet.getByPlaceholder("Add by username")).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Ranks", exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  });
+
   test("the Me sheet fits the phone: no sideways scroll, every row inside the screen", async ({ page }) => {
     await page.locator("nav.nav").getByRole("button", { name: /^Me/ }).click();
     const sheet = page.locator(".sheet[role=dialog]");

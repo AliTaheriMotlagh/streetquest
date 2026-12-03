@@ -69,7 +69,7 @@ import { commitDue } from "@/lib/driveCommit";
 import { fromCinema, fromDeal, fromDir, fromSpot, fromTorob, fromVendor, mergeListings } from "@/lib/stores/listing";
 import { ProductSearch } from "./ProductSearch";
 import { HotelFinder, Travel } from "./Travel";
-import { ListView } from "../list/ListView";
+import { FIND_HOME, ListView } from "../list/ListView";
 import { LeaveGuard } from "./LeaveGuard";
 import { applyPreset, currentPreset, type PresetId } from "@/lib/mapPresets";
 import { MAP_SITES, SITES, siteLayer, STORE_TYPE_KEYS, STORE_TYPES, type DirStore, type StoreType } from "@/lib/stores/directory";
@@ -1710,11 +1710,12 @@ export default function Game() {
         {panel === "me" && <MePanel onClose={close} peek={peek} onOpen={openPanel} onMarket={openMarket} onMeet={() => (setView("map"), setVasaOpen(true))} inbox={inbox} />}
 
         {/* The five tabs (lib/appView.ts). Phones hide the bar under an open panel; tablets/desktop keep it beside (CSS). */}
-        <nav className={`nav nav-tabs ${panel || selected || tripPlan ? "with-sheet" : ""}`} aria-label={t("Main menu")}>
+        <nav className={`nav nav-tabs ${panel || selected || tripPlan || metroOpen ? "with-sheet" : ""}`} aria-label={t("Main menu")}>
           {APP_TABS.map((tab) => {
             const on = activeTab(view, { post: panel === "post", me: panel === "me", drive: !!driveOn }) === tab.key;
             const badge = tab.key === "me" ? (me.shop?.pending ?? 0) + inbox + me.pendingFriends + unread : 0;
             const go = () => {
+              if (tab.key === "find" && view === "list" && !panel && !selected) return void dispatchEvent(new Event(FIND_HOME));
               if (tab.key === "find" || tab.key === "map") return setView(tab.key === "find" ? "list" : "map");
               if (tab.key === "3d") {
                 if (ctx.drive) return ctx.drive();

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fmtNum, t } from "@/lib/i18n";
 import { MIX_BUS_KEYS, MIX_BUSES, type Mix } from "@/lib/audio/mix";
 import { getMix, isMuted, setMix, setMuted } from "./sfx";
+import { S } from "@/lib/settings";
 
 /** One slider for everything, then one per kind of sound (lib/audio/mix.ts): heard as you drag. */
 export function MixSliders({ off, withMute }: { off?: boolean; /** Also the on/off switch (the 3D city has no other). */ withMute?: boolean }) {
@@ -28,7 +29,8 @@ export function MixSliders({ off, withMute }: { off?: boolean; /** Also the on/o
         </label>
       )}
       {row("master", "🔊", t("Everything"))}
-      {MIX_BUS_KEYS.map((b) => row(b, MIX_BUSES[b].emoji, t(MIX_BUSES[b].label)))}
+      {/* Guns and blasts only exist with the 3D city's game layer (settings.ts cityGames). */}
+      {MIX_BUS_KEYS.filter((b) => b !== "weapons" || S.cityGames).map((b) => row(b, MIX_BUSES[b].emoji, t(MIX_BUSES[b].label)))}
     </div>
   );
 }

@@ -257,7 +257,7 @@ export function ModePrompt({ name, home, onPick, onClose }: { name: string; home
   };
   // Esc, ✕ and a tap outside all mean "keep what I had".
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && pick(home);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), pick(home));
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps

@@ -52,7 +52,7 @@ export function DialogHost() {
   useEffect(() => {
     if (!req) return;
     (req.kind === "text" ? inputRef.current : okRef.current)?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && done(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), done(false));
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [req]); // eslint-disable-line react-hooks/exhaustive-deps

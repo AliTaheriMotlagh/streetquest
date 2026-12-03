@@ -90,13 +90,7 @@ export function FilterPanel({ id, open, onClear, onDone, results, children, titl
   const page = usePage();
   const docked = !!page?.wide && !!page.dock;
   useEffect(() => (open && !docked ? pushBack(() => done.current()) : undefined), [open, docked]);
-  // Escape closes it on a keyboard.
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && done.current();
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [open]);
+  // Escape closes it on a keyboard: backStack.ts does that for everything on the Back stack.
   if (docked)
     return createPortal(
       <section className="fx-dock" id={id} aria-label={title ?? t("Filters")}>
@@ -210,7 +204,7 @@ export function SortMenu<K extends string>({ value, options, onChange }: { value
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), setOpen(false));
     document.addEventListener("pointerdown", away, true);
     addEventListener("keydown", key);
     return () => (document.removeEventListener("pointerdown", away, true), removeEventListener("keydown", key));

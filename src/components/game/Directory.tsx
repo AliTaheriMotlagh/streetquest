@@ -13,7 +13,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { fmtNum, t, dot } from "@/lib/i18n";
 import { distanceM, formatDistance } from "@/lib/geo";
 import {
-  MAP_SITES, placeCatOf, SERVICES, serviceUrl, SITES, STORE_TYPE_KEYS, STORE_TYPES, siteLayer,
+  aboutText, MAP_SITES, placeCatOf, SERVICES, serviceUrl, SITES, STORE_TYPE_KEYS, STORE_TYPES, siteLayer,
   type AdArea, type DirDetail, type DirStore, type MapSite, type Product, type SiteId, type StoreType,
 } from "@/lib/stores/directory";
 import { api, type LatLng } from "./client";
@@ -167,6 +167,7 @@ export function DirStoreCard({ s, onClose }: { s: DirStore; onClose: () => void 
       : []),
     ...(bq ? [{ key: "basalam", label: `🧺 ${t("On Basalam")}`, body: () => <BasalamSearch initial={bq} /> }] : []),
   ];
+  const buyHere = s.site === "okala" || (s.site === "netbarg" && s.off != null);
   return (
     <Sheet title={`${type.emoji} ${s.name}`} onClose={onClose} tall>
       <StoreHead logo={s.site === "okala" ? s.img : undefined} emoji={type.emoji} name={s.name} sub={sub} rating={d?.rating || s.rating || undefined} reviews={d?.ratingCount || undefined} week={d?.week} at={here} />
@@ -188,18 +189,29 @@ export function DirStoreCard({ s, onClose }: { s: DirStore; onClose: () => void 
         </div>
       )}
       {d?.eta && <p className="small dir-eta">🛵 {t("Delivers in {eta}", { eta: d.eta })}</p>}
-      <About text={d?.description ?? ""} />
+      <About text={aboutText(d?.description ?? "")} />
       <div className="store-actions">
-        <a className={`btn small ext-link ext-dir ext-${s.site}`} href={s.url} target="_blank" rel="noopener noreferrer" style={{ "--site": site.color } as React.CSSProperties}>
-          {site.emoji} {s.site === "okala" ? t("Order on {site}", { site: t(site.name) }) : s.site === "netbarg" && s.off != null ? t("Buy on {site}", { site: t(site.name) }) : t("Open on {site}", { site: t(site.name) })}
-        </a>
+        {/* Ordering or buying there is an action; only reading the site's page is a link under the card. */}
+        {buyHere && (
+          <a className={`btn small ext-link ext-dir ext-${s.site}`} href={s.url} target="_blank" rel="noopener noreferrer" style={{ "--site": site.color } as React.CSSProperties}>
+            {site.emoji} {s.site === "okala" ? t("Order on {site}", { site: t(site.name) }) : t("Buy on {site}", { site: t(site.name) })}
+          </a>
+        )}
         {data && <CallButton store={store} phones={phones} />}
         <GoButtons to={s} name={s.name} dist={dist} />
       </div>
       {error && <p className="small warn-text">{error}</p>}
       {!data && !error && <p className="small muted ext-loading">⏳ {t("Loading the store's page…")}</p>}
       <StoreTabs tabs={tabs} />
-      <p className="small muted ext-source">{t("From {site}", { site: t(site.name) })}</p>
+      <p className="small muted ext-source">
+        {t("From {site}", { site: t(site.name) })}
+        {!buyHere && (
+          <>
+            {dot()}
+            <a href={s.url} target="_blank" rel="noopener noreferrer">{t("Open on {site}", { site: t(site.name) })} ↗</a>
+          </>
+        )}
+      </p>
     </Sheet>
   );
 }

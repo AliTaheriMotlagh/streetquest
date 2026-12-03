@@ -368,6 +368,16 @@ export function galleryFromHtml(html: string, siteHost: string, seed: string[] =
   return out;
 }
 
+/**
+ * A directory's own page blurb, not the store's: «X در تهران: موقعیت روی نقشه و فهرست مراکز… اوقات شرعی و هوای شهر و
+ * پرسش‌های متداول». Two or more of these phrases → it says nothing about the place, so the card leaves it out.
+ */
+const TEMPLATE = [/موقعیت\s*(روی|بر روی)\s*نقشه/, /اوقات\s*شرعی/, /پرسش[‌\s]*های\s*متداول|سوالات\s*متداول/, /هوای\s*شهر/, /فهرست\s*(مراکز|کسب)/, /نکته[‌\s]*های\s*مراجعه/];
+export function aboutText(text: string): string {
+  const s = clean(text);
+  return TEMPLATE.filter((re) => re.test(s)).length >= 2 ? "" : s;
+}
+
 export function detailFromLd(html: string, base: { id: string; site: MapSite; url: string }): DirDetail | null {
   const all = ldObjects(html);
   const biz = all.find((o) => BUSINESS.test(String(o["@type"] ?? "")) && (o.geo || o.address || o.telephone)) ?? null;
@@ -386,7 +396,7 @@ export function detailFromLd(html: string, base: { id: string; site: MapSite; ur
     url: base.url,
     name: clean(biz.name),
     ...(okPos(lat, lng) ? { lat, lng } : {}),
-    description: clean(biz.description).slice(0, 1200),
+    description: aboutText(String(biz.description ?? "")).slice(0, 1200),
     photos: galleryFromHtml(html, hostOf(base.url), photos),
     address: typeof addr === "string" ? clean(addr) : clean(addr?.streetAddress),
     week: weekFromLd(biz.openingHoursSpecification),

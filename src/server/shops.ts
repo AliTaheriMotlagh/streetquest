@@ -14,6 +14,12 @@ import { HttpError } from "./http";
 import type { Review } from "../lib/stores/moderation";
 import { notify } from "./hub";
 
+/**
+ * What other people see of a shop since the redesign: toman products only. Old coin-priced ones belong to the game
+ * layer (settings.ts cityGames) — still bought as before by id, shown to their seller, but not listed or searched.
+ */
+export const listedCurrency = (): { currency?: string } => (S.cityGames ? {} : { currency: "toman" });
+
 /** Product fields for views — never the photo bytes (served by /shop-img/<id>). */
 export const PRODUCT_SELECT = {
   id: true,

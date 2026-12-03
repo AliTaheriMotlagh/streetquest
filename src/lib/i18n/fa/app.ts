@@ -38,7 +38,7 @@ const app: Record<string, string> = {
   "Updating…": "در حال به‌روزرسانی…",
   "one moment": "یه لحظه صبر کن",
   "New version ready": "نسخهٔ جدید آماده‌ست",
-  "Game updated": "بازی به‌روز شد",
+  "App updated": "برنامه به‌روز شد",
   "new features and fixes": "ویژگی‌ها و رفع اشکال‌های جدید",
   "reload to get the latest": "برای داشتن آخرین نسخه، صفحه رو دوباره بارگذاری کن",
   Later: "بعداً",
@@ -48,7 +48,7 @@ const app: Record<string, string> = {
   // ---- notifications permission
   "On iPhone, add StreetQuest to your Home Screen first (Share → Add to Home Screen), then turn notifications on from the app.": "توی آیفون، اول StreetQuest رو به صفحهٔ اصلی اضافه کن (Share ← Add to Home Screen)، بعد از داخل بازی اعلان‌ها رو روشن کن.",
   "This browser can't show notifications.": "این مرورگر نمی‌تونه اعلان نشون بده.",
-  "Notifications work in the installed / production app.": "اعلان‌ها فقط توی نسخهٔ نصب‌شدهٔ بازی کار می‌کنن.",
+  "Notifications work in the installed / production app.": "اعلان‌ها فقط توی نسخهٔ نصب‌شدهٔ برنامه کار می‌کنن.",
   "Notifications are blocked — allow them in your browser's site settings.": "اعلان‌ها مسدودن — توی تنظیمات سایت مرورگرت مجازشون کن.",
   "Notifications aren't set up on the server yet.": "اعلان‌ها هنوز روی سرور راه‌اندازی نشدن.",
   "Couldn't turn notifications on": "اعلان‌ها روشن نشد",

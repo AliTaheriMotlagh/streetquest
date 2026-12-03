@@ -15,7 +15,8 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
 - **Search** (`components/list/ListView.tsx`, `lib/findHome.ts`): one question ("What are you looking for?"),
   one box, eight category tiles (food, shops, prices, ads, deals, health, travel, then the metro where there is
   one, else hotels) and the places nearest to you. A tile or a search opens that section as a full page (back ·
-  title). Links: `/play?view=list&q=pizza`, `&cat=food`, `&tab=hotels`.
+  title). The phone's Back, Escape, or tapping Search again returns to the home. Links: `/play?view=list&q=pizza`,
+  `&cat=food`, `&tab=hotels`. On a keyboard, Escape closes whatever is on top, like Back (`game/backStack.ts`).
 - **Map**: the same places on the plain street map (the fantasy look and the others stay in the style picker),
   with a "Search this area" bar on top. Money drops, timed jobs and strangers are no longer drawn; friends are.
 - **＋ Post** (`PostSheet.tsx`): three kinds, all free: an ad (Divar-like; a personal shop is made on the
@@ -25,10 +26,15 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
   or the seller's own payment link): `ShopOrder.currency = "toman"`, no escrow, no fee, the pickup code as
   before. Old coin orders keep their old rules. Shops are free (`shopOpenCost` / `shopRenewCost` /
   `shopFeePct` 0, 365 days).
-- **Me** (`MePanel.tsx`): my store and wallet, my ads & products, my orders, friends & chat, where to meet
+- **Me** (`MePanel.tsx`): my store and wallet, my ads & products, my orders, friends & chat (the friends list;
+  🏠 on top opens the social feed; leaderboards and levels only with the game layer), where to meet
   (Vasatyab), events, jobs, notifications, verify my real store, saved places, settings (language, theme,
   sound, 3D, app).
-- **Place card** (`StoreInfo.tsx`): a row of equal buttons on top — call, directions, see it in 3D, **Save**.
+- **Place card** (`StoreInfo.tsx`): a row of equal buttons on top — call (or find the number), **one** directions
+  button (our own route with live traffic first, then Neshan, Balad, Google Maps… — `NavigateWith.tsx`), see it in
+  3D, **Save**; ordering on Okala / buying a Netbarg deal is a button too, a plain "open on the site" is a link
+  under the card. A directory's own page blurb («… اوقات شرعی و هوای شهر و پرسش‌های متداول») is not shown as the
+  store's description (`aboutText`, `lib/stores/directory.ts`).
   Saved places stay on the device (`lib/saved.ts`, localStorage `sq_saved`, up to 100) and are listed in
   Me → Saved places with directions.
 - **Jobs: deliveries & rides** pay in **toman at the handover** (`lib/jobPay.ts`; `Delivery.currency`,
@@ -342,6 +348,13 @@ mood scales XP; loot funds research; territory funds the army.
   **player's shop** — now standing in the 3D city too, enterable like any store — sells its coin products right at
   the counter (**Pay 🪙**, held until pickup with a code), its toman ones by 📞 Call / 💳 Pay the seller. No WebGL:
   the same screen as a list.
+  **Shopping inside** (`lib/shopPlay.ts` pure, tests/shopPlay.test.ts): a touch stick (pushed all the way runs; Shift on
+  a keyboard), walking eases in and out; aisle signs named after the menu sections; a price card floats over the
+  thing you aim at, tap / E holds it up spinning, **Take** puts it in the basket on your arm (its shelf spot empties);
+  stand at the counter and the keeper rings it up. Walk to the door with things unpaid and the keeper calls you back
+  once («Put it all back» empties the basket); walk out anyway and, with the game layer on (`cityGames`), the alarm
+  goes and it's a `shoplift` crime (a wanted star) — without it the keeper just takes them back. Other shoppers
+  browse the shelves (fewer on the lite city); security gates, baskets, a clock, a card reader and a sale poster.
 - **Every product as a real 3D thing — made from its photo** (`lib/product3d/{kinds,pipeline,classifyPrompt}.ts` pure,
   `drive/product3d.ts`, `server/product3d.ts`, runner `scripts/product3d/`, workflow `.github/workflows/product3d.yml`,
   Admin → 🥤 Product models). Each listed thing on a shelf is built at its **real size** from one of ~60 kinds — a can,

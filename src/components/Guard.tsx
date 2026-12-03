@@ -34,7 +34,7 @@ export class Guard extends Component<Props, { failed: boolean; tries: number }> 
     return (
       <div className="guard-card" role="alert">
         <span aria-hidden>🛠️</span>
-        <p>{t("This part didn't load. The rest of the game still works.")}</p>
+        <p>{t("This part didn't load. The rest of the app still works.")}</p>
         <div className="row" style={{ justifyContent: "center", gap: 8 }}>
           <button type="button" className="btn small" onClick={() => this.setState((s) => ({ failed: false, tries: s.tries + 1 }))}>{t("Try again")}</button>
           {onExit && <button type="button" className="btn small ghost" onClick={onExit}>{exitLabel ?? t("Close")}</button>}

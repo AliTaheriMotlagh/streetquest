@@ -38,11 +38,11 @@ const LOOK: Record<NavApp, { tile: string; color: string; name: () => string; su
   osm: { tile: "O", color: "#7ebc6f", name: () => t("OpenStreetMap"), sub: () => t("Route by car, in the browser") },
 };
 
-function NavSheet({ to, name, from, onClose }: { to: LatLng; name?: string; from?: LatLng | null; onClose: () => void }) {
+function NavSheet({ to, name, from, inApp, onClose }: { to: LatLng; name?: string; from?: LatLng | null; inApp?: () => void; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const [fav] = useState(readFav);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), onClose());
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
@@ -62,6 +62,15 @@ function NavSheet({ to, name, from, onClose }: { to: LatLng; name?: string; from
           {name && <span className="small muted" dir="auto">{name}</span>}
         </div>
         <div className="nav-apps">
+          {inApp && (
+            <button type="button" className="nav-app" onClick={() => (onClose(), inApp())}>
+              <span className="nav-tile" style={{ background: "var(--brand, #2563eb)" }} aria-hidden>🧭</span>
+              <span className="grow">
+                <b>{t("On this map")}</b>
+                <span className="small muted">{t("Route with live traffic")}</span>
+              </span>
+            </button>
+          )}
           {links.map(({ app, href }) => {
             const l = LOOK[app];
             return (
@@ -102,13 +111,13 @@ function NavSheet({ to, name, from, onClose }: { to: LatLng; name?: string; from
   );
 }
 
-/** A button that opens the "Navigate with…" chooser (Neshan, Balad, Google Maps, Waze, Apple Maps…). */
-export function Directions({ to, label, className = "btn cyan", name, from }: { to: LatLng; label?: string; className?: string; name?: string; from?: LatLng | null }) {
+/** A button that opens the "Navigate with…" chooser (Neshan, Balad, Google Maps, Waze, Apple Maps…); `inApp` adds our own route first. */
+export function Directions({ to, label, className = "btn cyan", name, from, inApp }: { to: LatLng; label?: string; className?: string; name?: string; from?: LatLng | null; inApp?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button className={className} onClick={() => setOpen(true)}>{label ?? t("🧭 Directions")}</Button>
-      {open && <NavSheet to={to} name={name} from={from} onClose={() => setOpen(false)} />}
+      {open && <NavSheet to={to} name={name} from={from} inApp={inApp} onClose={() => setOpen(false)} />}
     </>
   );
 }

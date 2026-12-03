@@ -18,7 +18,7 @@ export const PRODUCT_SOURCES: Record<ProductSource, { emoji: string; label: stri
   deal: { emoji: "🎟️", label: msg("Deals near you"), site: msg("Takhfifan") },
   torob: { emoji: "🏷️", label: msg("Shops' prices"), site: msg("Torob") },
   basalam: { emoji: "🧺", label: msg("Home-made & local"), site: msg("Basalam") },
-  player: { emoji: "🏪", label: msg("Players' shops near you"), site: msg("Player shops") },
+  player: { emoji: "🏪", label: msg("Shops on StreetQuest near you"), site: msg("On StreetQuest") },
 };
 export const PRODUCT_SOURCE_KEYS = Object.keys(PRODUCT_SOURCES) as [ProductSource, ...ProductSource[]];
 /** The sources that know where their stores are (they answer without any words typed: "anything under…"). */

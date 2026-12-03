@@ -70,7 +70,7 @@ export function SellerCenter({ onAction }: { onAction: (a: TodoAction, id?: stri
 
       <section aria-label={t("My businesses")}>
         <h3 className="small">{t("My businesses")}</h3>
-        {businesses.length === 0 && <p className="small muted">{t("Own a real store? Put it on the game map and bring players through your door.")}</p>}
+        {businesses.length === 0 && <p className="small muted">{t("Own a real store? Put it on the map and bring people through your door.")}</p>}
         {businesses.map((b) => (
           <div key={b.id} className="card seller-card">
             <div className="row">

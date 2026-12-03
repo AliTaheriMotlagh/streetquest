@@ -75,7 +75,7 @@ export function LeaveGuard() {
   }, []);
   useEffect(() => {
     if (!ask) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setAsk(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), setAsk(null));
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [ask]);

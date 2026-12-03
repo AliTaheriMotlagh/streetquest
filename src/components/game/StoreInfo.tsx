@@ -163,13 +163,6 @@ export function Pic({ src, className }: { src: string; className?: string }) {
   return <img className={className} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} />;
 }
 
-/** In-app route there with live traffic (drawn on the map), when routing works. */
-export function RouteButton({ to, name, className = "btn small cyan" }: { to: LatLng; name?: string; className?: string }) {
-  const { navigate } = useGame();
-  if (!navigate) return null;
-  return <Button className={className} onClick={() => navigate({ lat: to.lat, lng: to.lng, name })}>🧭 {t("Route")}</Button>;
-}
-
 // ---------------------------------------------------------------- hours
 /** Open now or closed, and the next change today ("until 22:00", "opens 11:30"), in the store's own time zone. */
 export function OpenBadge({ week, at }: { week: Week | null | undefined; at: LatLng }) {
@@ -466,12 +459,7 @@ export function ProductPage({ p, onClose }: { p: Product; onClose: () => void })
   const [shot, setShot] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
-  // The phone's Back closes the page (back to the list it was opened from).
+  // The phone's Back (and Escape) closes the page (back to the list it was opened from).
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => pushBack(() => closeRef.current()), []);
@@ -585,7 +573,7 @@ export function ProductPage({ p, onClose }: { p: Product; onClose: () => void })
             {t(src.open)}
             <Icon name="external" size={17} />
           </a>
-          <p>{t("Opens {site} in a new tab — the game keeps your place.", { site: t(src.name) })}</p>
+          <p>{t("Opens {site} in a new tab — the app keeps your place.", { site: t(src.name) })}</p>
         </footer>
       </div>
     </div>,
@@ -776,19 +764,21 @@ export function SaveButton({ to, name }: { to: LatLng; name: string }) {
   );
 }
 
-/** Get there: walk/teleport in test mode, the in-app route and maps apps, see it in the 3D city, and save it. */
+/**
+ * Get there: walk/teleport in test mode, one Directions tile (our own route with traffic first, then the maps apps),
+ * see it in the 3D city, and save it.
+ */
 export function GoButtons({ to, name, dist }: { to: LatLng; name: string; dist: number }) {
-  const { teleport, drive } = useGame();
+  const { teleport, drive, navigate } = useGame();
+  const inApp = !teleport && dist > 150 && navigate ? () => navigate({ lat: to.lat, lng: to.lng, name }) : undefined;
   return (
     <>
-      {teleport ? (
+      {teleport && (
         <Button className="btn small yellow" onClick={() => teleport(to)}>
           <MoveIcon /> {t("Go there")}
         </Button>
-      ) : (
-        dist > 150 && <RouteButton to={to} name={name} />
       )}
-      {dist > 60 && <Directions to={to} name={name} className="btn small cyan" />}
+      {dist > 60 && <Directions to={to} name={name} inApp={inApp} className="btn small cyan" />}
       {drive && (
         <Button className="btn small cyan" onClick={() => drive(to)}>
           <Icon name="cube" size={17} /> {t("See it in 3D")}
@@ -939,7 +929,7 @@ export function OwnerLinkFields({ v, set, at }: { v: Links; set: (k: keyof Links
   if (site !== "snappfood")
     return (
       <p className="small muted owner-links">
-        🔗 {site === "yemeksepeti" ? t("Players see your Yemeksepeti menu and reviews on your store: we find it by your store's name and location.") : t("Players see your store's details from the open map; menu sites from your country will join here as the game adds them.")}
+        🔗 {site === "yemeksepeti" ? t("People see your Yemeksepeti menu and reviews on your store: we find it by your store's name and location.") : t("People see your store's details from the open map; menu sites from your country will join here as we add them.")}
       </p>
     );
   return (

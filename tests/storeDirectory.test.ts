@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  adAreaName, adAreas, bboxAround, bilbooardCity, detailFromLd, findTwin, fromBasalam, fromBilbooard, fromIrangaah, fromNetbargDeal, fromOkala,
+  aboutText, adAreaName, adAreas, bboxAround, bilbooardCity, detailFromLd, findTwin, fromBasalam, fromBilbooard, fromIrangaah, fromNetbargDeal, fromOkala,
   leaveInfo, mergeStores, nearestCity, netbargDealLinks, placeCatOf, productSearchLinks, serviceUrl, SERVICES, sheypoorListings, SITE_IDS, SITES,
   STORE_TYPE_KEYS, STORE_TYPES, typeOf, weekFromLd, type DirStore,
 } from "@/lib/stores/directory";
@@ -151,6 +151,14 @@ describe("a store's page (JSON-LD)", () => {
     assert.equal(detailFromLd(html, { id: "irangaah:x", site: "irangaah", url: "u" })?.name, "بازار");
     assert.equal(detailFromLd("<html></html>", { id: "x", site: "irangaah", url: "u" }), null);
     assert.equal(weekFromLd(undefined), null);
+  });
+
+  it("drops a directory's template blurb but keeps a real description", () => {
+    const seo = "پیتزا K1 در تهران: موقعیت روی نقشه و فهرست مراکز غذایی دیگر شهر؛ همراه با نکته‌های مراجعه، اوقات شرعی و هوای شهر و پرسش‌های متداول.";
+    assert.equal(aboutText(seo), "");
+    const real = "پیتزای ایتالیایی با خمیر تازه؛ موقعیت روی نقشه کنار پارک.";
+    assert.equal(aboutText(real), real);
+    assert.equal(aboutText(""), "");
   });
 });
 

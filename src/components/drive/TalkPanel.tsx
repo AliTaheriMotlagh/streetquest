@@ -73,7 +73,7 @@ export function TalkPanel({ woman, following: following0, onAsk, onClose }: { wo
   useEffect(() => warmFor(woman ? "f" : "m"), [woman]);
   // Escape leaves.
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && (e.preventDefault(), onClose());
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, [onClose]);

@@ -38,7 +38,7 @@ export function ProveOwnership({ businessId, website, claim, reload }: { busines
         <b className="grow">🪪 {t("Prove it's your store")}</b>
         {open && <span className="tag">{CLAIM_STATUS[open.status].emoji} {t(CLAIM_STATUS[open.status].label)}</span>}
       </div>
-      <p className="small muted">{t("Verified stores get the ✔ tick on the map and in the 3D city, and players trust their missions more.")}</p>
+      <p className="small muted">{t("Verified stores get the ✔ tick on the map and in the 3D city, and people trust them more.")}</p>
       {claim?.status === "rejected" && !open && claim.decision && <p className="small" dir="auto">❌ {claim.decision}</p>}
 
       {open?.status === "review" ? (

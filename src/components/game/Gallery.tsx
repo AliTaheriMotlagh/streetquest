@@ -80,7 +80,7 @@ function Lightbox({ photos, start, alt, onClose, onBad }: { photos: string[]; st
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const rtl = document.documentElement.dir === "rtl";
-      if (e.key === "Escape") onClose(i);
+      if (e.key === "Escape") e.preventDefault(), onClose(i);
       else if (e.key === "ArrowRight") step(rtl ? -1 : 1);
       else if (e.key === "ArrowLeft") step(rtl ? 1 : -1);
     };

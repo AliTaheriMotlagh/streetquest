@@ -6,6 +6,7 @@
 // carry (lib/shopKinds.ts: an item, food, a ticket, an ad, a deal, a service) with that kind's
 // details; priced in coins (bought here) or toman (paid to the seller directly: call, their
 // payment link, or a message in the game).
+import { shortToman } from "@/lib/travel/calendar";
 import { adPositions } from "@/lib/ads/slot";
 import { SellerCenter } from "./SellerCenter";
 import { chipCounts, runList } from "@/lib/listEngine";
@@ -194,6 +195,13 @@ function Photo({ id, alt, fallback, className }: { id: string | null | undefined
   );
 }
 
+/** On a 74 px thumbnail: toman shortened like the travel day strip (2.5M, 870K); coins and "Ask the seller" as `money`. */
+const miniMoney = (n: number, currency: Currency = "coins") => {
+  if (currency !== "toman" || !n) return money(n, currency);
+  const s = shortToman(n);
+  return s.unit ? t(s.unit === "M" ? "{n}M" : "{n}K", { n: fmtNum(s.n) }) : fmtNum(s.n);
+};
+
 /** A price in its currency: "120 🪙", "85,000 toman", or "Ask the seller" for a toman price of 0. */
 const money = (n: number, currency: Currency = "coins") => (currency === "toman" ? (n ? t("{n} toman", { n: fmtNum(n) }) : t("Ask the seller")) : `${fmtNum(n)} 🪙`);
 /** Kind-specific words and numbers in the player's language (lib/shopKinds.ts). */
@@ -361,7 +369,7 @@ function ShopTile({ s, onOpen, onProduct }: { s: ShopCard; onOpen: () => void; o
           {s.showcase.map((p) => (
             <button key={p.id} className="mini-prod" onClick={() => onProduct(p.id)} aria-label={p.title}>
               <Photo id={p.photo} alt={p.title} fallback={s.emoji} className="square" />
-              <span className="mini-price">{money(p.priceNow, p.currency)}</span>
+              <span className="mini-price">{miniMoney(p.priceNow, p.currency)}</span>
               {p.deal > 0 && <span className="mini-deal">{t("−{n}%", { n: p.deal })}</span>}
             </button>
           ))}
@@ -407,7 +415,7 @@ function ShopPage({ id, onProduct, onManage }: { id: string; onProduct: (product
         <div className="row small muted" style={{ marginTop: 4 }}>
           <span>{s.owner.avatar} {t("Run by {name}", { name: s.owner.username })}</span>
         </div>
-        {s.verifiedStore && <p className="small shop-verified" title={t("A real store checked by the game")}>✅ {t("Verified store: {name}", { name: s.verifiedStore })}</p>}
+        {s.verifiedStore && <p className="small shop-verified" title={t("A real store we checked")}>✅ {t("Verified store: {name}", { name: s.verifiedStore })}</p>}
         {s.address && <p className="small" dir="auto" style={{ margin: "8px 0 0" }}>🏠 {s.address}</p>}
         {s.about && (
           <p className={`small shop-about ${aboutOpen ? "open" : ""}`} dir="auto" onClick={() => setAboutOpen(!aboutOpen)}>

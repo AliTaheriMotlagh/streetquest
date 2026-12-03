@@ -58,7 +58,7 @@ export const HELP: Record<string, { title: string; tips: [string, string][] }> =
   market: {
     title: msg("Market"),
     tips: [
-      ["🛍️", msg("Shops run by players at real places. Browse the ones around you, search, and catch the deals.")],
+      ["🛍️", msg("Shops people run at real places. Browse the ones around you, search, and catch the deals.")],
       ["🔒", msg("Buying holds your coins safely. Go to the shop, show your pickup code, and the seller hands it over.")],
       ["🏪", msg("Open your own shop in My shop: add products with photos, set prices and discounts, and fill your shop window.")],
       ["📅", msg("A shop stays open for a month at a time. Renew it before it closes to keep selling.")],
@@ -75,7 +75,7 @@ export const HELP: Record<string, { title: string; tips: [string, string][] }> =
   jobs: {
     title: msg("Jobs"),
     tips: [
-      ["📦", msg("Real deliveries posted by players nearby. Accept one, pick it up, hand it over with the code.")],
+      ["📦", msg("Real deliveries people nearby asked for. Accept one, pick it up, hand it over with the code.")],
       ["🚕", msg("Rides: request a car and set your fare, or drive a waiting rider. The rider tells the driver a 4-digit PIN at pickup.")],
       ["🏁", msg("The driver is paid when both of you reach the drop-off, or when the rider taps “I've arrived”.")],
       ["🪙", msg("Coins are held in escrow, so couriers and drivers always get paid — and you're refunded if nobody takes the job.")],
@@ -85,7 +85,7 @@ export const HELP: Record<string, { title: string; tips: [string, string][] }> =
     title: msg("Crew"),
     tips: [
       ["🤝", msg("Add friends to see them exactly on the map.")],
-      ["💬", msg("Chat with your crew, nearby players or everyone.")],
+      ["💬", msg("Chat with your friends, people nearby or everyone.")],
     ],
   },
   events: {
@@ -187,7 +187,7 @@ export function Tour({ onDone, onChooseHome }: { onDone: () => void; onChooseHom
     // "Forward" is the reading direction: → in English, ← in Persian.
     const rtl = document.documentElement.dir === "rtl";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onDone();
+      if (e.key === "Escape") e.preventDefault(), onDone();
       if (e.key === (rtl ? "ArrowLeft" : "ArrowRight") && !last) setI(i + 1);
       if (e.key === (rtl ? "ArrowRight" : "ArrowLeft") && i > 0) setI(i - 1);
     };

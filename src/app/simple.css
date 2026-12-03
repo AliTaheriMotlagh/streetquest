@@ -316,7 +316,7 @@ a { color: var(--sky); }
 .me-row-n { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me-row .badge { position: static; }
 .me-head:active, .me-card:active, .me-row:active { background: var(--surface-2); }
-.me-settings { display: grid; gap: 8px; }
+.me-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* minmax(0,…): a long voice name never widens the sheet */
 .me-settings > label { margin-top: 8px; }
 .me-settings .row { display: flex; gap: 8px; }
 .me-settings .row input { flex: 1; min-width: 0; }
@@ -345,8 +345,10 @@ a { color: var(--sky); }
   .fh .fx-skel { animation: none; }
 }
 
-/* ---------- A place's actions: one row of equal, quiet buttons (StoreInfo GoButtons) ---------- */
-.store-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+/* ---------- A place's actions: equal, quiet buttons two by two (StoreInfo GoButtons); with an odd count the first
+   (order / call) takes the whole row, so none is left alone at the end ---------- */
+.store-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.store-actions > :first-child:nth-last-child(2n + 1) { grid-column: 1 / -1; }
 .store-actions > *, .store-actions .call-menu > summary { min-height: 44px; width: 100%; }
 .store-actions .btn, .store-actions summary.btn { background: var(--surface-2); color: var(--text); box-shadow: none; border-radius: 14px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .store-actions .btn.cyan { background: var(--brand-soft); color: var(--brand); }
@@ -363,3 +365,6 @@ a { color: var(--sky); }
 .map-classic .mk.pin .pin-b, .map-classic .mk.pin-player .pin-b { background: color-mix(in srgb, var(--c) 16%, #fff); }
 .map-classic .mk.pin-cluster .pin-b, .map-classic .mk.pin-cluster .pin-b.pin-solid { background: #fff; box-shadow: 0 1px 3px rgba(20, 22, 26, .25); }
 .map-classic .mk.pin .pin-b.pin-solid { background: var(--c); }
+
+/* Wallet: the balance in the theme's own text colour (theme.css drew it pale green for the old dark look). */
+.wallet-big { color: var(--text); }

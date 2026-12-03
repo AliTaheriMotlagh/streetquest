@@ -1,7 +1,30 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-11-26, third session (see NEXT SESSION).
+(then delete it next time), add what's new. Last gathered: 2026-12-03, night (see the check-everything pass).
+
+## Check-everything pass (2026-12-03, night) — code, unit + e2e tests, fa/tr, README; see the Redesign list below
+Screen sweep at 360×740 fa (light + dark) of Search, results, place card, Map, ＋ Post, Me and every Me row, Wallet,
+Settings, the Search tiles, Travel + Kish guide, and the 3D city. Fixed what it found:
+- Escape = Back everywhere (`backStack.ts`; dialogs that handle Escape call preventDefault); a results page is on the
+  Back stack (the phone's Back used to leave the app from «pizza» results); tapping Search again returns home.
+- Friends & chat: opens the list; Ranks tab, levels and "player" wording only with the game layer.
+- Place card tidy (Redesign step 3 below). Store in 3D without the game layer: walking out unpaid twice → the keeper
+  takes the things back (`doorCall(…, game)`), no alarm. README «Shopping inside» written.
+- Game words in Persian on user screens (Jobs said «درخواست بازی», leave dialog «بازی سر جاش…», help hints, seller
+  panels, notifications note, the error box «بقیهٔ بازی…») → app / people. Settings overflowed sideways (grid
+  min-width). Metro sheet sat under the bottom bar. Market thumbnails: toman prices shortened (2.5M) — they overflowed.
+  3D HUD card: no level / money without the game layer.
+- Local DB only: an old «Launch week: double chest loot!» announcement still shows on the landing (prod has none;
+  delete it in Admin → Announcements locally if it bothers).
+- [ ] **«Ads» tile opens the Market (player shops), not ads.** Wanted: one list of ads near you — people's own ads
+      (Product.kind "ad") + Divar posts around — like the other Search sections.
+- [ ] Not run this session: the full e2e suite (UI game.spec has 2 new tests: results page Back/Escape/Search tab;
+      Friends & chat + Escape; shops.spec checks coin products are hidden).
+- [ ] ~250 Persian strings still say بازی/بازیکن — mostly admin, the 3D game layer, help for old panels; the ones on
+      the new shell's screens were changed. Go through `rg ': ".*(بازی|بازیکن)' src/lib/i18n/fa` when touching a screen.
+- [ ] Headless Chrome never answers a 2nd getCurrentPosition while a watch runs → the map shows «GPS lost» after 30 s
+      in Playwright only (phones keep sending fixes). Not an app bug; ignore in screenshots.
 
 ## NEXT SESSION — start here (written 2026-11-26, fourth session)
 Shipped this session (code, unit tests 1026+, fa/tr, README, .env.example):
@@ -37,7 +60,8 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
   wall clock, card reader, ceiling fan, sale poster. Products are spread over every fixture, eye level first.
 - [ ] Headless run (360×740 fa) showed the stick, crosshair, signs, keeper. NOT yet confirmed: the price card, held
       item, basket, «Pay at the counter», the door warning and the alarm (the script's run ended with 0 stars — check
-      whether the door walk reached the door). Screenshots of steps 3–8 not reviewed. README section not written yet.
+      whether the door walk reached the door). Screenshots of steps 3–8 not reviewed. README section written 2026-12-03
+      night; without the game layer the door now gives the things back (no alarm/star).
 
 ## Travel fixes, everything from the Arvan box, city fun (2026-11-28, later session) — code, tests, fa/tr, README
 - Found on prod: every upstream answered from the box (Alibaba, MrBilit, Jabama, Jabama Events, Jajiga, adsb), but
@@ -68,17 +92,17 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
   (Me → «Friends & chat» opens the Social hub, so the specs also tap «Crew & chat»; `open()` warms /api/calls, which a
   fresh `next dev` compiles inside the 15 s ring wait otherwise). «mobile data drops requests» failed once in the full
   run and passed 2/2 alone — flaky under load. call-lte skipped (needs TURN). Not run: carlab, sound, the API suite.
-- [ ] UX: Me → «Friends & chat» lands on the Social feed, not the friends list — one more tap to reach a friend. Open
-      the Crew panel directly?
-- [ ] Guide card (hours/call/website), «About Kish», Highlights chip at 360×740 fa — never seen in a browser.
+- [x] UX: Me → «Friends & chat» opens the friends list directly (2026-12-03 night; 🏠 on top → the feed).
+- [x] «About Kish», Highlights chip, guide map and a place card seen at 360×740 fa (2026-12-03 night). Not seen: a
+      card with hours / 📞 Call / 🌐 Website (the beach tapped has none).
 
 ## Kish trip (2026-11-28) — shipped in code, unit tests (travelGuide.test.ts), fa/tr, README
 - Trip planner: «🗺️ Kish guide» on a Kish stop (`lib/travel/guide.ts`, 57 OSM places: beaches, sights, fun, malls,
   parks, ferries/airport, hospitals; directions, add-to-trip, «Stores & food around it» → explore mode there, where
   Snappfood/Torob/Divar load); «Before you go» checklist under *To book* (`lib/travel/prep.ts`, ticks in `Plan.prep`);
   8 more Kish outings; Kish explore jump; Kish city pack def.
-- [ ] Never seen in a browser (local Docker/Postgres was down): GuideView + PrepList at 360×740 fa, the guide map,
-      «Stores & food around it» landing in explore mode on Kish with the store layers.
+- [~] GuideView + guide map seen at 360×740 fa (2026-12-03 night). Still not seen: PrepList, «Stores & food around it»
+      landing in explore mode on Kish with the store layers.
 - [~] Build the pack: `npm run city:pack -- kish` — built locally 2026-12-03 (458 places, 82 bus stops); **prod not yet**.
 - Checked on prod 2026-11-28 at Kish (26.5376,54.0186): Snappfood 58 vendors (first load ~26 s), Divar, Takhfifan deals,
   Tehran→Kish flights (Alibaba + MrBilit), 118 Jabama stays — all OK. Site opens from abroad (check-host.net: 37/39
@@ -128,7 +152,7 @@ Mockup (8 screens, Persian, clickable): https://claude.ai/artifact/XqH3hQoc5i3go
 Build (2026-12-03, merged to main and deployed to prod 2026-12-03; npm test clean, 360×740 fa screenshots of landing, Search, Me, ＋ Post, Map, dark Search):
 - [x] 1. Game out of the app: wallet/coin chips, Game tab, ready tray, quests/daily reward alerts (server/alerts.ts deleted, old "ready" notices hidden), Profile + Nearby panels deleted. 3D game layer behind `S.cityGames` (off): no crime/police/stars, guns, punches, story missions, Street Arena, party coin prizes, Coin Rush.
 - [x] 2. New shell: Search · Map · ＋ · 3D · Me, Search home (lib/findHome.ts), Me (MePanel.tsx), light theme + auto dark (lib/theme.ts, app/simple.css), plain street map by default.
-- [~] 3. Place card: equal action tiles on top (call · directions · see it in 3D · Save) and saved places (lib/saved.ts, Me → Saved places) done. **Not done:** the rest of the card keeps its old layout; not looked at on a phone (local DB was down).
+- [x] 3. Place card: equal action tiles two by two (call · **one** directions — our route first, then map apps · 3D · Save), «Order/Buy on site» a tile, plain «Open on site» a link under the card, directory SEO blurbs dropped (`aboutText`); seen at 360×740 fa 2026-12-03 night.
 - [x] 4. ＋ Post (PostSheet.tsx): ad / product / my store, free; pickup orders paid at the shop (ShopOrder.currency "toman"); shops free; jobs paid in toman at the handover (lib/jobPay.ts).
 - [~] 5. Landing + feature pages + SEO + link previews rewritten (og:fa renders public/og/fa.png). **Not done:** speed pass (measure first screen on a mid phone), new manifest screenshots (removed: they showed the game).
 Unverified / to do next:
@@ -136,8 +160,11 @@ Unverified / to do next:
 - e2e API specs fixed and green: jobs, shops, drive, site, ads, seller, sync. **Not run:** the full e2e suite and the UI specs (`e2e/` that click the old Game tab / Play panel) — local Docker Postgres had an I/O error (disk nearly full); restart Docker Desktop and free space, then run them.
 - Prod has no announcements (checked 2026-12-03); the seed's "Launch week" one is replaced by a "Post a free ad" one.
 - Light pins for the plain map added (simple.css `.map-classic`); not screenshotted yet (local DB down).
-- 3D view not opened after the change (cityGames gate): check on the iPad sim that walking has no fire buttons and the police never come.
-- Remaining coin screens: Business store missions now hidden unless the game layer is on; the Wallet's coin parts still to check. (Lotteries are no longer drawn on the map.)
+- 3D view opened headless 2026-12-03 night: a reported crime adds no star (cityGames off); the HUD card no longer shows
+  level / money. Not seen: on foot with no fire buttons (Real GPS mode has no get-out button headless) — check on the iPad sim.
+- [x] Coin screens: Wallet shows jobs only (map money lines + Money levels hidden: money is never on the map), balance
+  readable in light; old coin-priced products hidden from others (browse, deals, product search, shop page;
+  `listedCurrency` in server/shops.ts); Settings: no guns slider / police voice, no sideways overflow.
 
 ## Now — run top-down (tools + best practice per step)
 

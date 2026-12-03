@@ -53,6 +53,8 @@ test.describe("player shops", () => {
     const seen = expectOk(await buyer.get<{ shop: Shop }>(`/api/shops/${shop.id}`)).data.shop;
     expect(seen.phone).toBe("09121234567");
     expect(seen.products.find((p) => p.id === ad.id)?.details.phone).toBe("09350001111");
+    // An old coin price is the game layer's (off by default): not shown to others, still bought by id below.
+    expect(seen.products.find((p) => p.id === item.id)).toBeUndefined();
 
     // An ad is a call or a message, never an order. Over: refused. Coins (old products): bought as before.
     expect((await buyer.post("/api/shops/orders", { action: "buy", productId: ad.id, qty: 1 })).status).toBe(400);

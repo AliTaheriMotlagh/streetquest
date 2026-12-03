@@ -54,6 +54,10 @@ test("the door: out with nothing unpaid; called back once; then it's stealing â€
   assert.equal(doorCall(0, true), "out");
   assert.equal(doorCall(2, false), "warn");
   assert.equal(doorCall(2, true), "steal");
+  // Without the game layer: called back once, then the keeper takes them back â€” no alarm, no star.
+  assert.equal(doorCall(2, false, false), "warn");
+  assert.equal(doorCall(2, true, false), "back");
+  assert.equal(doorCall(0, true, false), "out");
   const w = calm();
   assert.equal(report(w, "shoplift", 2), 1, "the keeper calls it in: one star");
 });

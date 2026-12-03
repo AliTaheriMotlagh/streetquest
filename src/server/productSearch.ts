@@ -20,6 +20,7 @@ import { gatherKey, type PlayerRow } from "@/lib/productSearch";
 import { prisma } from "@/lib/db";
 import { matches, words } from "@/lib/listEngine";
 import { priceNow } from "@/lib/shops";
+import { listedCurrency } from "./shops";
 
 /**
  * What the sites answered (every hit, before the price, rating, distance and order are applied), in
@@ -150,6 +151,7 @@ async function playerProducts(here: LatLng, q: string): Promise<PlayerRow[]> {
       active: true,
       review: { notIn: ["pending", "rejected"] },
       stock: { gt: 0 },
+      ...listedCurrency(),
       shop: { open: true, expiresAt: { gt: now }, lat: { gte: here.lat - PLAYER_BOX_DEG, lte: here.lat + PLAYER_BOX_DEG }, lng: { gte: here.lng - lngDeg, lte: here.lng + lngDeg } },
       // The database narrows by the longest word; folding (ی/ي, digits) is checked below.
       ...(ws.length ? { OR: [{ title: { contains: [...ws].sort((a, b) => b.length - a.length)[0], mode: "insensitive" as const } }, { description: { contains: [...ws].sort((a, b) => b.length - a.length)[0], mode: "insensitive" as const } }] } : {}),

@@ -12,7 +12,7 @@ import { actionRoute, body, HttpError, patch, route } from "@/server/http";
 import { decodePhoto, MAX_PHOTO_DATA_URL } from "@/server/photos";
 import { lastKnownLocation, spendCoins, track, unlock } from "@/server/rewards";
 import { OwnerLinks } from "@/server/localData";
-import { PRODUCT_SELECT, SHOP_SELECT, shopCard } from "@/server/shops";
+import { listedCurrency, PRODUCT_SELECT, SHOP_SELECT, shopCard } from "@/server/shops";
 
 /** Shops further than this don't show in the nearby list (search finds them anywhere). */
 const NEAR_KM = 50;
@@ -38,14 +38,14 @@ export const GET = route(async (req) => {
             OR: [
               { name: { contains: q, mode: "insensitive" } },
               { tagline: { contains: q, mode: "insensitive" } },
-              { products: { some: { active: true, review: "ok", title: { contains: q, mode: "insensitive" } } } },
+              { products: { some: { active: true, review: "ok", ...listedCurrency(), title: { contains: q, mode: "insensitive" } } } },
             ],
           }
         : box
           ? { lat: { gte: box.minLat, lte: box.maxLat }, lng: { gte: box.minLng, lte: box.maxLng } }
           : {}),
     },
-    select: { ...SHOP_SELECT, products: { where: { active: true, review: "ok" }, select: PRODUCT_SELECT, orderBy: { createdAt: "desc" }, take: 80 } },
+    select: { ...SHOP_SELECT, products: { where: { active: true, review: "ok", ...listedCurrency() }, select: PRODUCT_SELECT, orderBy: { createdAt: "desc" }, take: 80 } },
     take: 80,
   });
   const shops = rows

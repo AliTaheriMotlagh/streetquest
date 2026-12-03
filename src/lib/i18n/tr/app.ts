@@ -38,7 +38,7 @@ const app: Record<string, string> = {
   "Updating…": "Güncelleniyor…",
   "one moment": "bir dakika",
   "New version ready": "Yeni sürüm hazır",
-  "Game updated": "Oyun güncellendi",
+  "App updated": "Uygulama güncellendi",
   "new features and fixes": "yeni özellikler ve düzeltmeler",
   "reload to get the latest": "en son sürümü almak için sayfayı yenile",
   Later: "Sonra",

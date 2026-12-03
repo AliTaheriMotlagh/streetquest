@@ -97,7 +97,6 @@ test("Android ↔ iPhone call connects through the TURN relay, both directions",
     ] as const) {
       await caller.page.locator("[data-tour=nav-me]").click();
       await caller.page.getByRole("button", { name: /^Friends & chat/ }).click();
-      await caller.page.getByRole("button", { name: "Crew & chat" }).click();
       await caller.page.getByRole("button", { name: `Video call ${callee.username}` }).click();
       const out = caller.page.getByRole("dialog", { name: `Video call with ${callee.username}` });
       const inc = callee.page.getByRole("dialog", { name: `Video call with ${caller.username}` });

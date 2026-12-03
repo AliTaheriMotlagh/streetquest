@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fmtNum, msg, t, toAsciiDigits, dot } from "@/lib/i18n";
 import { S } from "@/lib/settings";
 import { tiersOwned, tomanFor } from "@/lib/money";
+import { layerShown } from "@/lib/appView";
 import { Button } from "@/components/Button";
 import { askConfirm } from "@/components/Dialogs";
 import { api, fmtTime, type CashoutView } from "./client";
@@ -32,6 +33,8 @@ export function WalletPanel({ onClose, peek }: { onClose: () => void; peek: bool
   const can = toman >= min && !pending && (d?.enabled ?? true);
   const amount = Math.floor(Number(toAsciiDigits(form.amount || String(toman)).replace(/[,٬\s]/g, "")));
 
+  // Money drops on the map (and their levels) are off the map since the redesign (lib/appView.ts GAME_LAYERS).
+  const mapMoney = layerShown("money");
   const owned = tiersOwned(me.moneyTier ?? 0);
   const buyLevel = async (i: number) => {
     const L = S.moneyTiers[i];
@@ -76,14 +79,16 @@ export function WalletPanel({ onClose, peek }: { onClose: () => void; peek: bool
       <div className="card small">
         <b>{t("How to earn")}</b>
         <ul className="wallet-how">
-          <li>💵 {t("Walk to money on the map: {n} toman each", { n: S.moneyGps })}</li>
-          <li>🛋️ {t("From home: {n} toman each", { n: S.moneyHome })}</li>
-          <li>🏪 {t("Missions at stores: up to {n} toman", { n: Math.max(S.placeVisitToman, S.placeDeliverToman) })}</li>
-          <li>✨ {t("Gold money is a special drop — it can be worth more")}</li>
+          {mapMoney && <li>💵 {t("Walk to money on the map: {n} toman each", { n: S.moneyGps })}</li>}
+          {mapMoney && <li>🛋️ {t("From home: {n} toman each", { n: S.moneyHome })}</li>}
+          <li>📦 {t("Jobs: deliveries & rides")}</li>
+          {/* Store missions are part of the game layer (settings.ts cityGames). */}
+          {S.cityGames && <li>🏪 {t("Missions at stores: up to {n} toman", { n: Math.max(S.placeVisitToman, S.placeDeliverToman) })}</li>}
+          {mapMoney && <li>✨ {t("Gold money is a special drop — it can be worth more")}</li>}
         </ul>
       </div>
 
-      {S.moneyTiers.length > 0 && (
+      {mapMoney && S.moneyTiers.length > 0 && (
         <div className="card">
           <b>🔓 {t("Money levels")}</b>
           <p className="small muted" style={{ margin: "4px 0 8px" }}>{t("Bigger money only shows on your map once you unlock its level. Buy them in order with your toman — each one is yours for good.")}</p>

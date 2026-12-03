@@ -74,7 +74,7 @@ const travel: Record<string, string> = {
 
   // ---- proving a store is yours
   "Prove it's your store": "Dükkânın senin olduğunu kanıtla",
-  "Verified stores get the ✔ tick on the map and in the 3D city, and players trust their missions more.": "Doğrulanmış dükkânlar haritada ve 3D şehirde ✔ işareti alır, oyuncular görevlerine daha çok güvenir.",
+  "Verified stores get the ✔ tick on the map and in the 3D city, and people trust them more.": "Doğrulanmış mağazalar haritada ve 3B şehirde ✔ alır; insanlar onlara daha çok güvenir.",
   "Code on your website": "Sitende kod",
   "Two visits at your store": "Dükkânında iki ziyaret",
   "Licence or bill photo": "Ruhsat veya fatura fotoğrafı",

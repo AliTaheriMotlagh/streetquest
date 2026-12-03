@@ -2,7 +2,7 @@
 // - walking eases in and out (no instant start/stop), with a run (Shift, or the touch stick pushed all the way);
 // - the counter: stand in front of it to pay for your basket (the keeper rings it up);
 // - the door: with unpaid things in your basket the keeper calls you back once; walking out anyway is shoplifting
-//   (a wanted star, lib/street/wanted.ts);
+//   (a wanted star, lib/street/wanted.ts) — only with the 3D city's game layer; without it the keeper takes them back;
 // - hanging aisle signs over the shelves, named after the menu section most of their things come from;
 // - where the other shoppers stop to browse.
 import { blockedAt, footprint, yawTo, type Room, type RoomItem } from "./interior";
@@ -59,9 +59,12 @@ export function counterSpot(room: Room): { x: number; z: number; yaw: number } {
   return { x: room.spawn.x, z: room.spawn.z, yaw: room.spawn.yaw };
 }
 
-/** What happens at the door: out you go; the keeper calls you back (things not paid for); or you're stealing them. */
-export type DoorCall = "out" | "warn" | "steal";
-export const doorCall = (unpaid: number, warned: boolean): DoorCall => (unpaid <= 0 ? "out" : warned ? "steal" : "warn");
+/**
+ * What happens at the door: out you go; the keeper calls you back (things not paid for); then, with the game layer
+ * (settings.ts cityGames), you're stealing them — without it the keeper just takes them back and you leave.
+ */
+export type DoorCall = "out" | "warn" | "steal" | "back";
+export const doorCall = (unpaid: number, warned: boolean, game = true): DoorCall => (unpaid <= 0 ? "out" : !warned ? "warn" : game ? "steal" : "back");
 
 /** A sign hanging over a fixture, named after the section most of its listed things come from. */
 export type AisleSign = { x: number; z: number; rot: number; w: number; text: string };

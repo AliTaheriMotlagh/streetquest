@@ -3283,11 +3283,12 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
             <button className="drive-me" onClick={onProfile} title={t("Profile")} aria-label={t("Profile")}>
               <span className="drive-me-av">
                 {[...me.username][0]?.toUpperCase()}
-                <i>{fmtNum(me.level)}</i>
+                {/* Level and money are the game layer's (settings.ts cityGames); "see it in 3D" shows just who you are. */}
+                {S.cityGames && <i>{fmtNum(me.level)}</i>}
               </span>
               <span className="drive-me-tx">
                 <b>{me.username}</b>
-                <span><Icon name="coin" size={13} />{fmtNum(me.toman)}</span>
+                {S.cityGames && <span><Icon name="coin" size={13} />{fmtNum(me.toman)}</span>}
               </span>
             </button>
           )}

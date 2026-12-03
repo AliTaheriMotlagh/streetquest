@@ -222,7 +222,7 @@ export function Pwa() {
               </>
             ) : (
               <>
-                ✨ <b>{update === "waiting" ? t("New version ready") : t("Game updated")}</b> — {update === "waiting" ? t("new features and fixes") : t("reload to get the latest")}
+                ✨ <b>{update === "waiting" ? t("New version ready") : t("App updated")}</b> — {update === "waiting" ? t("new features and fixes") : t("reload to get the latest")}
               </>
             )}
           </span>

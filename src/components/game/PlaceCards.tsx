@@ -14,26 +14,23 @@ import { api, type WorldBusiness, type WorldPlace, type WorldSpot } from "./clie
 import { Directions } from "./Play";
 import { celebrate } from "./Play";
 import { MoveIcon, Sheet, useGame } from "./ui";
-import { RouteButton, StoreExtras } from "./StoreInfo";
+import { StoreExtras } from "./StoreInfo";
+import { Icon } from "../drive/icons";
 import { DisputeStore } from "./BizClaim";
 import { civicKind } from "@/lib/storeKinds";
 import { CivicSheet } from "../drive/CivicCard";
 
 const catOf = (c: string) => PLACE_CATS[c as PlaceCat] ?? PLACE_CATS.shop;
 
-/** "Go there" for whatever way the player moves: teleport/travel, the 3D car, or directions. */
+/** Getting there: teleport in test mode / from home, one Directions button (our route first, then map apps), the 3D city. */
 function GoThere({ to, dist, label, name }: { to: { lat: number; lng: number }; dist: number; label?: string; name?: string }) {
-  const { teleport, drive } = useGame();
+  const { teleport, drive, navigate } = useGame();
+  const inApp = !teleport && dist > 150 && navigate ? () => navigate({ lat: to.lat, lng: to.lng, name }) : undefined;
   return (
     <div className="row wrap">
-      {teleport ? (
-        <Button className="btn yellow grow" onClick={() => teleport(to)}><MoveIcon /> {label ?? t("Go here · {d}", { d: formatDistance(dist) })}</Button>
-      ) : (
-        <Button className="btn grow" disabled>{t("Get closer · {d}", { d: formatDistance(dist) })}</Button>
-      )}
-      {drive && <Button className="btn cyan" onClick={() => drive(to)}>🚗 {t("Drive there")}</Button>}
-      {!teleport && dist > 150 && <RouteButton to={to} name={name} className="btn cyan" />}
-      {dist > 60 && <Directions to={to} name={name} />}
+      {teleport && <Button className="btn yellow grow" onClick={() => teleport(to)}><MoveIcon /> {label ?? t("Go here · {d}", { d: formatDistance(dist) })}</Button>}
+      {dist > 60 && <Directions to={to} name={name} inApp={inApp} className="btn cyan grow" />}
+      {drive && <Button className="btn cyan grow" onClick={() => drive(to)}><Icon name="cube" size={17} /> {t("See it in 3D")}</Button>}
     </div>
   );
 }

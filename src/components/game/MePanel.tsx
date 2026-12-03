@@ -43,7 +43,7 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
     { key: "saved", icon: "bookmark", label: t("Saved places"), badge: 0, note: saved.list.length ? fmtNum(saved.list.length) : undefined, go: () => setSub("saved") },
     { key: "posts", icon: "megaphone", label: t("My ads & products"), go: () => onMarket("mine") },
     { key: "orders", icon: "bag", label: t("My orders"), go: () => onMarket("orders") },
-    { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends, go: () => onOpen("social") },
+    { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends, go: () => onOpen("crew") },
     { key: "meet", icon: "people", label: t("Where to meet friends"), go: onMeet },
     { key: "events", icon: "calendar", label: t("Events near me"), go: () => onOpen("events") },
     { key: "jobs", icon: "box", label: t("Jobs: deliveries & rides"), note: t("earn toman"), go: () => onOpen("jobs") },

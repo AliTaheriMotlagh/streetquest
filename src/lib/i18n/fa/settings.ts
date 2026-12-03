@@ -129,7 +129,7 @@ const settings: Record<string, string> = {
   "{a} of {b}": "{a} از {b}",
   "{v}/s": "{v} در ثانیه",
   "Downloading the game": "دانلود بازی",
-  "Game files on this phone": "فایل‌های بازی روی این گوشی",
+  "3D city files on this phone": "فایل‌های شهر سه‌بعدی روی این گوشی",
   "Check again": "دوباره بررسی کن",
   "Download": "دانلود",
   "Downloading… {p}% ({a} of {b})": "در حال دانلود… {p}٪ ({a} از {b})",
