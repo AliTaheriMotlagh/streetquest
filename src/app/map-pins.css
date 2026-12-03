@@ -75,7 +75,8 @@
 .mk.pin .pin-badge.deal { background: #e2264d; }
 .mk.pin .pin-badge.back { background: #13a36b; }
 .mk.pin .pin-badge.count { background: #fff; color: #10141c; border-color: rgba(16, 20, 28, .25); }
-.mk.pin-area .pin-badge.count { background: var(--c); color: #fff; border-color: rgba(255, 255, 255, .9); }
+/* An area's count on its own colour, darkened enough for white digits (some area colours are near-white sand). */
+.mk.pin-area .pin-badge.count { background: color-mix(in srgb, var(--c) 45%, #10141c); color: #fff; border-color: rgba(255, 255, 255, .9); }
 .mk.pin .pin-badge.star, .mk.pin .pin-badge.job, .mk.pin .pin-badge.ok { background: #fff; padding: 0; min-width: 18px; font-size: 11px; }
 .mk.pin .pin-badge.coin { background: var(--yellow, #f0c05a); color: #2a2000; }
 
@@ -143,11 +144,12 @@
    own disc colour: blank discs). */
 .map .leaflet-marker-icon .mk.pin.pin-cluster .pin-b {
   width: calc(var(--pin) + 4px); height: calc(var(--pin) + 4px);
-  background: var(--c); border: 2.5px solid #fff; color: #fff;
+  /* The kind's colour a shade darker, so the white count reads on the light ones (sky, lavender, mint) too. */
+  background: color-mix(in srgb, var(--c) 80%, #0b0f17); border: 2.5px solid #fff; color: #fff;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .3);
 }
 .map .leaflet-marker-icon .mk.pin.pin-cluster.n-m .pin-b { width: calc(var(--pin) + 10px); height: calc(var(--pin) + 10px); }
 .map .leaflet-marker-icon .mk.pin.pin-cluster.n-l .pin-b { width: calc(var(--pin) + 16px); height: calc(var(--pin) + 16px); box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 24%, transparent), 0 2px 8px rgba(0, 0, 0, .3); }
-.map .leaflet-marker-icon .mk.pin.pin-cluster .pin-f { font: 800 13px/1 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+.map .leaflet-marker-icon .mk.pin.pin-cluster .pin-f { font: 800 13px/1 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-shadow: 0 0 2px rgba(0, 0, 0, .45), 0 1px 1px rgba(0, 0, 0, .35); }
 .map .leaflet-marker-icon .mk.pin.pin-cluster.n-l .pin-f { font-size: 14px; }
 .lod-far .mk.pin.pin-cluster .pin-f { font-size: 12px; }

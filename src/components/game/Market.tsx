@@ -426,7 +426,7 @@ function ShopPage({ id, onProduct, onManage }: { id: string; onProduct: (product
           {s.mine ? <Button className="btn yellow small" onClick={onManage}>🛠️ {t("Manage my shop")}</Button> : <GoToShop to={s} />}
           <ShareButton title={s.name} text={s.tagline || undefined} url={shopUrl(s.id)} className="btn cyan small" />
         </div>
-        <StoreExtras query={{ store: "shop", id: s.id }} />
+        <StoreExtras query={{ store: "shop", id: s.id }} at={{ lat: s.lat, lng: s.lng }} />
       </div>
 
       {!!window.length && (

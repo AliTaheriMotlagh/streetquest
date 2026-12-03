@@ -12,6 +12,14 @@ Everything unfinished from every session, in one list. Update it at the end of e
 - Panels: Back **or** ✕, never both (Sheet); every on/off is one switch style (`role="switch"`); 3D settings open
   with «Where you drive» (real GPS / anywhere from home) and the GPS banner is a button to it.
 - iPad/desktop: an open side panel reserves its width (`--sheet-room`, simple.css) so the page and tab bar sit beside it.
+- **Reviews** on every store card + public shop page (rating in structured data), owner answers, helpful, reports,
+  admin tab. Not yet: photos in reviews; reviews on Divar ads / landmarks; review counts on map pins and search rows.
+- Front page: six feature cards (trips, reviews, meet people added), «live prices and places from» source names, the
+  footer rebuilt (columns, maker link to alitaherimotlagh.remixt.app, home-bar padding), sticky header more opaque.
+- Light theme: toasts were dark-on-dark (fixed: panel colours); the explore bar was a dark box with grey text (rebuilt
+  in theme colours + «Go to a city…» search); map cluster counts / area count badges made readable. The 3D shop
+  screen's `.shop-cover` rule covered the Market shop page (dim overlay, taps blocked) — scoped to `.shop-top`.
+  Contrast audit script (Playwright, every panel, light/dark) found nothing else below 3:1.
 - Not done: international (world) tickets and stays — needs a world source (Skyscanner/Booking have no open API; Kiwi
   Tequila needs a key) → decision for the user.
 

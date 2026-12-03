@@ -23,12 +23,18 @@ export const metadata: Metadata = {};
 // categories (each a link straight into Search), how it works and the questions people ask. Every claim here is
 // something the app really does (README.md); keep it that way.
 
-/** The three things you do. */
+/** The things you do (two rows of three on a computer). */
 const PILLARS: [IconName, string, string, string, string][] = [
   ["search", msg("Find anything near you"), msg("Restaurants, supermarkets, doctors, pharmacies, repair shops — with phone numbers, hours, menus, prices and directions, gathered from Snappfood, Divar, Torob and more into one list."), "/play", msg("Start searching")],
   ["megaphone", msg("Post for free"), msg("Sell or rent anything with an ad, list your products with their prices, or put your whole store on the map. Buyers call, message, or order for pickup."), "/play?post=1", msg("Post an ad")],
   ["cube", msg("See it in 3D before you go"), msg("Your real streets in 3D: drive there, walk the block, step inside a store and look at its shelves and prices."), "/play?drive=1", msg("See your street")],
+  ["plane", msg("Plan a whole trip"), msg("Flights, trains and buses from Alibaba, MrBilit and Respina24 side by side, hotels and stays, outings with their price a person — and the bill for everyone going."), "/play?travel=1", msg("Plan a trip")],
+  ["star", msg("Read and write reviews"), msg("Stars and a few words on any restaurant, store or shop on the map. Owners answer, and reports keep it honest."), "/play?view=list", msg("Find a place")],
+  ["people", msg("Meet new people"), msg("For 18 and over: make a card, like or pass; when you both like each other, chat or call. Never your exact place."), "/play?panel=meet", msg("Meet people")],
 ];
+
+/** Where the live data comes from (each card in the app names its own). */
+const SOURCES = [msg("Snappfood"), msg("Divar"), msg("Torob"), msg("Takhfifan"), msg("Basalam"), msg("Okala"), msg("Netbarg"), msg("Sheypoor"), msg("Alibaba"), msg("MrBilit"), msg("Respina24"), msg("Jabama"), msg("Jajiga"), msg("Cinematicket"), msg("OpenStreetMap")];
 
 /** Why a shop owner puts their store here. */
 const OWNER: [IconName, string][] = [
@@ -82,7 +88,7 @@ export default async function Home() {
       offers: { "@type": "Offer", price: "0", priceCurrency: "IRR" },
     },
     // Who runs the site and its name in search results (sitelinks, the knowledge panel).
-    { "@context": "https://schema.org", "@type": "Organization", name: SITE.name, alternateName: ALT_NAMES, url: SITE.url, logo: `${SITE.url}/icons/icon-512.png` },
+    { "@context": "https://schema.org", "@type": "Organization", name: SITE.name, alternateName: ALT_NAMES, url: SITE.url, logo: `${SITE.url}/icons/icon-512.png`, founder: { "@type": "Person", name: SITE.maker.name, url: SITE.maker.url } },
     // The sitelinks search box: a search on Google can land straight in Search (ListView reads ?q=).
     {
       "@context": "https://schema.org",
@@ -179,6 +185,11 @@ export default async function Home() {
               <Link href={href} className="lp-more-link">{t(cta)} <span aria-hidden>{locale === "en" || locale === "tr" ? "→" : "←"}</span></Link>
             </article>
           ))}
+        </section>
+
+        <section className="lp-sources" aria-labelledby="lp-src-h">
+          <h2 id="lp-src-h">{t("Live prices and places from")}</h2>
+          <ul>{SOURCES.map((n) => <li key={n}>{t(n)}</li>)}</ul>
         </section>
 
         <section className="lp-section lp-owner" aria-labelledby="lp-owner-h">

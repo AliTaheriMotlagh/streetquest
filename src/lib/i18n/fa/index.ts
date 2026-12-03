@@ -49,6 +49,7 @@ import trips from "./trips";
 import guide from "./guide";
 import simple from "./simple";
 import meet from "./meet";
+import reviews from "./reviews";
 
 const fa: Messages = {
   ...arena,
@@ -88,6 +89,7 @@ const fa: Messages = {
   ...guide,
   ...simple,
   ...meet,
+  ...reviews,
 };
 
 export default fa;

@@ -211,7 +211,7 @@ a { color: var(--sky); }
   --k: var(--sky); --k-soft: rgba(99, 179, 242, 0.14);
   position: relative; overflow: hidden; pointer-events: auto; cursor: pointer; touch-action: none; user-select: none;
   display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; padding: 9px 12px 10px 9px; padding-inline: 9px 12px;
-  background: rgba(22, 27, 39, 0.97); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow-3);
+  background: var(--panel-solid, rgba(22, 27, 39, 0.97)); color: var(--text); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow-3);
   transform: scale(calc(1 - var(--depth, 0) * 0.03)); opacity: calc(1 - var(--depth, 0) * 0.14); transform-origin: 50% 0;
   transition: transform 0.25s var(--ease-out), opacity 0.25s;
   animation: toastIn 0.4s var(--ease-spring);

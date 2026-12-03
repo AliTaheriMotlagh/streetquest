@@ -971,6 +971,17 @@ mood scales XP; loot funds research; territory funds the army.
   server-side street helper). Maths `src/lib/midpoint.ts` (tests
   `tests/midpoint.test.ts`), server `src/server/midpoint.ts`, `GET/POST /api/party/midpoint` (`?method=`, `?lite=1`),
   UI `src/components/game/Vasatyab.tsx`, `DriveParty.meetLat/meetLng/meetName`.
+- **Reviews (نظرها) on every store** — the same store cards (Snappfood vendor, Torob store, real place, business,
+  Market shop, the 3D city's store sheet) show the rating (average, a bar per star) and players' reviews: stars 1–5
+  and up to 1,000 characters, one per player per place (writing again edits it; delete any time), sorted by most
+  helpful / newest / highest / lowest. 👍 *Helpful* counts each player once; ⚑ reports (spam, rude, fake, private
+  details, not about this place) hide a review after three until an admin looks (Admin → ⭐ Reviews: show, hide,
+  delete). Links, handles, phone numbers and slurs are refused; 15 new reviews a day. The place's owner — a player's
+  own shop, or a business on the game that is that OSM place, Snappfood restaurant or Torob shop — is told about a new
+  review, answers it (the reviewer is told), and can't review their own place. A shop's public page (`/s/<id>`)
+  lists the reviews and puts `aggregateRating` + `review` in its schema.org data. Keys as Siktir's
+  (`lib/reviews.ts` pure, `server/reviews.ts`, `/api/reviews`, `/api/admin/reviews`, `game/PlaceReviews.tsx`;
+  tests `tests/reviews.test.ts`, `e2e/api/reviews.spec.ts`).
 - **Siktir (سیکتیر) — "never again" for a place** — mark a place you didn't like, with a reason (dirty, rude staff,
   overpriced, unsafe, scam, too noisy, bad quality, something else) and an optional note of up to 280 characters.
   Every store card (Snappfood vendor, Torob store, real place, business, Market shop) has a **Siktir** button and
@@ -1401,7 +1412,8 @@ mood scales XP; loot funds research; territory funds the army.
 - **Explore the map** — ⋯ → 🧭 *Explore the map*, or *Just explore the map* when there's no GPS: the map moves freely and
   Snappfood, Torob, Divar, the real places and players load around the middle of the map instead of around you, with
   quick jumps to big cities and the north (Sari, Babol, Babolsar, Amol, Royan, Nur, Chalus, Nowshahr, Ramsar, Rasht,
-  Gorgan). Picking things up still needs you there; ◎ goes back to you (`src/lib/explore.ts`, `/api/explore`).
+  Gorgan), and a «Go to a city…» box over the 400+ towns of the trip planner (`findCities`). Picking things up still
+  needs you there; ◎ goes back to you (`src/lib/explore.ts`, `/api/explore`, bar `game/Explore.tsx` in theme colours).
 - **The north (shomal)** — city packs for Sari, Babol & Babolsar, Amol, Qaemshahr, Royan / Nur / Izadshahr, Chalus &
   Nowshahr, Ramsar & Tonekabon, Rasht & Anzali and Gorgan (`npm run city:pack -- sari babol amol qaemshahr royan chalus
   ramsar rasht gorgan`). In small towns Snappfood's vendors deliver only a short way, so the map reads the cells around

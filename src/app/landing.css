@@ -5,8 +5,8 @@
    Its own prefix (lp-) so nothing here leaks into the app. No images: everything is CSS + icons. */
 .lp { overflow-x: clip; background: var(--bg); color: var(--text); }
 .lp h1, .lp h2, .lp h3 { font-family: var(--body); font-weight: 800; letter-spacing: -.02em; color: var(--text); }
-.lp .topbar, .feat .topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 86%, transparent);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--bg) 86%, transparent), 0 1px 0 var(--line); clip-path: inset(0 -100vmax -1px); }
+.lp .topbar, .feat .topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 95%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--bg) 95%, transparent), 0 1px 0 var(--line); clip-path: inset(0 -100vmax -1px); }
 .logo-mark { color: var(--brand); }
 .logo .logo-word { font: 800 19px/1 var(--body); letter-spacing: -.02em; color: var(--text); }
 
@@ -79,6 +79,9 @@
 .lp-pillar { --tone: var(--brand); display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 22px; background: var(--surface-1); border: 1px solid var(--line); box-shadow: var(--shadow-1); }
 .lp-pillar:nth-child(2) { --tone: var(--violet); }
 .lp-pillar:nth-child(3) { --tone: var(--leaf); }
+.lp-pillar:nth-child(4) { --tone: var(--sky); }
+.lp-pillar:nth-child(5) { --tone: var(--gold); }
+.lp-pillar:nth-child(6) { --tone: var(--rose); }
 .lp-pillar-ic { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 6px; border-radius: 16px; background: color-mix(in srgb, var(--tone) 13%, transparent); color: var(--tone); }
 .lp-pillar h2 { margin: 0; font-size: 21px; line-height: 1.25; }
 .lp-pillar p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; flex: 1; }
@@ -156,3 +159,12 @@
   .lp-final { padding: 38px 18px; }
   .logo-word { font-size: 17px; }
 }
+
+/* ---- where the data comes from: a quiet row of names */
+.lp-sources { display: grid; gap: 12px; justify-items: center; padding: 8px 0 28px; text-align: center; }
+.lp-sources h2 { margin: 0; font: 700 13px/1.3 var(--body); letter-spacing: .04em; color: var(--muted); }
+.lp-sources ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 900px; }
+.lp-sources li { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-1); color: var(--text); font: 600 13.5px/1.2 var(--body); }
+
+/* iPad portrait: two by two by two */
+@media (min-width: 641px) and (max-width: 980px) { .lp-pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

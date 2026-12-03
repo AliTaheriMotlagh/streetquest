@@ -11,6 +11,8 @@ export const SITE = {
     process.env.NEXT_PUBLIC_SITE_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000")
   ).replace(/\/$/, ""),
+  /** Who made it (the footer's «Made by», the structured data's founder). */
+  maker: { name: msg("Ali Taheri Motlagh"), url: "https://alitaherimotlagh.remixt.app/" },
   keywords: [msg("stores near me"), msg("restaurants near me"), msg("prices near me"), msg("free classified ads"), msg("post a free ad"), msg("local search"), msg("store directory"), msg("put my store on the map"), msg("order for pickup"), msg("3D city map"), msg("trip planner")],
 };
 

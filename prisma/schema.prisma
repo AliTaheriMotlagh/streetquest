@@ -154,6 +154,7 @@ model User {
   following       Follow[]           @relation("follower")
   followers       Follow[]           @relation("followee")
   bizClaims       BizClaim[]
+  placeReviews    PlaceReview[]
 
   @@index([lastSeenAt])
   @@index([trophies])
@@ -1811,6 +1812,53 @@ model PlaceDislike {
   @@index([lat, lng])
   @@index([placeKey])
   @@index([userId, createdAt])
+}
+
+// A player's review of a place (lib/reviews.ts, /api/reviews): stars and a few words, one per player per place
+// (`key` as Siktir's: the store id, or the spot rounded). The place's owner may answer (`reply`). Three reports hide it
+// until an admin looks (`hidden`); an admin can also hide or delete it.
+model PlaceReview {
+  id        String              @id @default(cuid())
+  userId    String
+  key       String
+  placeName String              @default("")
+  lat       Float
+  lng       Float
+  stars     Int
+  body      String              @default("")
+  reply     String              @default("")
+  replyAt   DateTime?
+  helpful   Int                 @default(0)
+  reports   Int                 @default(0)
+  hidden    Boolean             @default(false)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  votes     PlaceReviewVote[]
+  flags     PlaceReviewReport[]
+
+  @@unique([userId, key])
+  @@index([key, hidden])
+  @@index([hidden, reports])
+  @@index([userId, createdAt])
+}
+
+model PlaceReviewVote {
+  reviewId String
+  userId   String
+  review   PlaceReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
+}
+
+model PlaceReviewReport {
+  reviewId  String
+  userId    String
+  reason    String
+  createdAt DateTime    @default(now())
+  review    PlaceReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
 }
 
 // A key for the public read-only data API (/api/v1, server/apiKeys.ts). Only the SHA-256 of the

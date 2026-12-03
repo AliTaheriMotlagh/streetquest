@@ -31,6 +31,7 @@ import { pushBack } from "./backStack";
 import { Icon } from "../drive/icons";
 import { isSaved, placeKey } from "@/lib/saved";
 import { useSaved } from "./saved";
+import { PlaceReviews } from "./PlaceReviews";
 import { SiktirBar } from "./Siktir";
 
 /**
@@ -701,6 +702,7 @@ export function StoreExtras({ query, at, bare }: { query: Record<string, string 
         </div>
       )}
       {at && query.id && <SiktirBar placeKey={query.store === "place" ? String(query.id) : `${query.store}:${query.id}`} name={a.name || String(query.name ?? "")} at={at} />}
+      {at && <PlaceReviews placeKey={query.id ? (query.store === "place" ? String(query.id) : `${query.store}:${query.id}`) : null} name={a.name || String(query.name ?? "")} at={at} />}
       {!data.menu && !onTorob && <NoMenu name={a.name || String(query.name ?? "")} cls={String(query.cls ?? query.cat ?? "")} at={at ?? null} />}
       <StoreTabs tabs={tabs} />
     </div>
@@ -808,6 +810,7 @@ export function VendorCard({ v, onClose, onBack, focus }: { v: Vendor; onClose: 
         <GoButtons to={v} name={v.title} dist={dist} />
       </div>
       <SiktirBar placeKey={v.code} name={v.title} at={v} />
+      <PlaceReviews placeKey={v.code} name={v.title} at={v} />
       {error ? (
         <div className="ext-error">
           <p className="small warn-text">{error}</p>
@@ -848,6 +851,7 @@ export function TorobPlaceCard({ p, onClose }: { p: TorobPlace; onClose: () => v
         <GoButtons to={p} name={p.name} dist={dist} />
       </div>
       <SiktirBar placeKey={`torob:${p.id}`} name={p.name} at={p} />
+      <PlaceReviews placeKey={`torob:${p.id}`} name={p.name} at={p} />
       {error ? (
         <p className="small warn-text">{error}</p>
       ) : !data ? (

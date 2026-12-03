@@ -15,6 +15,8 @@ import { contactOf, KINDS, kindLine } from "@/lib/shopKinds";
 import { SITE } from "@/lib/site";
 import { getT } from "@/server/i18n";
 import { PRODUCT_SELECT, SHOP_SELECT, shopView } from "@/server/shops";
+import { shopReviews } from "@/server/reviews";
+import { reviewsLd, starText } from "@/lib/reviews";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -52,10 +54,11 @@ export default async function ShopPage({ params }: Props) {
   const cat = categoryOf(s.category);
   const osm = `https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lng}#map=18/${s.lat}/${s.lng}`;
   const play = `/play?shop=${s.id}`;
+  const rv = await shopReviews(s.id).catch(() => null);
 
   return (
     <main className="page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(shopLd(SITE.url, s, s.products)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson({ ...shopLd(SITE.url, s, s.products), ...(rv ? reviewsLd(rv.summary, rv.reviews) : {}) }) }} />
       <SiteHeader />
       <div className="wrap section storefront-page">
         {s.coverId && <img className="sf-cover" src={`/shop-img/${s.coverId}`} alt="" decoding="async" />}
@@ -103,6 +106,29 @@ export default async function ShopPage({ params }: Props) {
         ) : (
           <p className="muted">{t("Nothing on the shelves right now.")}</p>
         )}
+        <section className="sp-reviews" aria-labelledby="sp-rv-h">
+          <h2 id="sp-rv-h">{t("Reviews")}</h2>
+          {rv && rv.summary.count > 0 ? (
+            <>
+              <p className="sp-rv-sum">
+                <b>{fmtNum(rv.summary.avg, locale)}</b> <span className="sp-rv-stars" aria-hidden>{starText(rv.summary.avg)}</span>{" "}
+                <span className="muted">{t("{n} reviews", { n: fmtNum(rv.summary.count, locale) })}</span>
+              </p>
+              <ul className="sp-rv-list">
+                {rv.reviews.map((r, i) => (
+                  <li key={i}>
+                    <p className="small"><span className="sp-rv-stars" aria-label={t("{n} of 5 stars", { n: fmtNum(r.stars, locale) })}>{starText(r.stars)}</span> · <b dir="auto">{r.author}</b> · <time dateTime={new Date(r.createdAt).toISOString()}>{date(r.createdAt)}</time></p>
+                    <p dir="auto">{r.body}</p>
+                    {r.reply && <p className="small sp-rv-reply" dir="auto">🏪 {r.reply}</p>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="muted">{t("No reviews yet — be the first to say how it was.")}</p>
+          )}
+          <Link className="lp-btn ghost small" href={play}>✍️ {t("Write a review")}</Link>
+        </section>
         <p className="small muted" style={{ marginTop: 18 }}>{t("Coin prices are paid in the game and held safely until pickup. Toman prices are paid to the seller directly.")}</p>
       </div>
       <SiteFooter />
