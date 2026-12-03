@@ -74,12 +74,26 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
   to 5,000). Nothing is held or refunded; old coin requests keep escrow.
 - **3D** is "see it in 3D": drive, walk, go into stores. 💬 in the right column is a **mini chat** with friends and
   matches (`drive/DriveChat.tsx`, the 2D app's `Chat` inside, so it's the same conversation; typing never drives
-  the car). Menu → **🪁 Parasail off Kish** and **🤿 Dive the reef** (`drive/sea3d.ts`, HUD `SeaScreen.tsx`, rules
-  `lib/seaFun.ts`) are two short sea scenes drawn instead of the city, like a store's room: towed by a speedboat
-  round the Kish shore (hotels, palms, a pier), let line out to climb, reel in, swing left/right through 10 gold
-  rings; or a reef in blue water — coral, swaying seaweed, schools of fish that shy away, sun shafts, bubbles — with
-  8 pearls on the sand and an air tank that drains faster the deeper you go and refills at the surface. 1–3 stars;
-  arrows/WASD, Space rises, Shift sinks, or hold-buttons on a phone. Its game layer (guns and fist fights, crime → police
+  the car). Menu → **🎡 Outings** plays every city's real outings as short 3D games, each its own scene drawn instead of
+  the city (`lib/outings3d.ts` maps the planner's activities to a game + look; `drive/sea3d.ts` + `drive/outing/*.ts`,
+  HUD `SeaScreen.tsx`, rules `lib/seaFun.ts`, `lib/outingGames.ts`): parasail through gold rings off Kish (or
+  paraglide behind a jeep in Yazd), dive the reef for pearls with an air tank, race a jet ski / boat / banana /
+  glass-bottom boat / dolphin trip through buoy gates (Kish, Qeshm's Hara mangroves, Anzali, Chabahar), Tochal's,
+  Ramsar's and Kish's cable cars as a photo game, a mountain sled / snow tube that must brake for the bends, a buggy
+  or jeep to every flag in the Kaluts and Yazd's sand sea. Your city first, any other city a tap away; the intro card
+  says what the real one costs with «Book the real one»; best results stay on the device. Link straight to one:
+  `/play?drive=1&outing=kish:para`. 1–3 stars; a stick on phones, arrows/WASD on a keyboard, drag to look.
+  **🛍️ Walk round a mall** (top of the Outings tab, or walk into a mall's door in the city —
+  `lib/mall.ts` `isMallStore`; `/play?drive=1&outing=mall`): a two-storey mall built round the real stores near you
+  (nearest first, each lit and signed; the rest of the fronts show the usual trades by name only, never a made-up brand),
+  under a glass barrel vault with sun shafts, a tiled fountain under a mirror-work dome, an eight-pointed-star medallion,
+  palms, posters of Isfahan / Kish / Persepolis / Yazd, the season's banners (Yalda in December, Nowruz in March), a
+  Persian carpet and a tiled iwan at the far end (in Kish: the Persian Gulf and the Greek ship), shoppers from the
+  street's people models. First person: stick + drag (or WASD), tap a shop or the floor to walk there, ride the
+  escalators, a directory that walks you to any shop. A real store's door offers **Walk in** — its own room with its
+  real menu (ShopScreen) opens over the mall and leaving it puts you back in the mall. **Haft-sin hunt**: the seven
+  things of the Nowruz table are hidden round both floors — 5 minutes, 3 hints, the table by the fountain fills up as
+  you find them, 1–3 stars (`drive/mall3d.ts`, `drive/mall/{art,props}.ts`, HUD `MallScreen.tsx`). Its game layer (guns and fist fights, crime → police
   and wanted stars, story missions, Street Arena, coin prizes for party games, Coin Rush) is behind
   **Admin → Game settings → "Game layer"** (`cityGames`, off). Party races and tag stay. Store missions in the
   Business panel only show with the game layer on (or when a store still has an old campaign).

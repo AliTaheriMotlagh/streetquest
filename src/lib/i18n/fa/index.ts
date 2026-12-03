@@ -50,6 +50,8 @@ import guide from "./guide";
 import simple from "./simple";
 import meet from "./meet";
 import reviews from "./reviews";
+import outings from "./outings";
+import mall from "./mall";
 
 const fa: Messages = {
   ...arena,
@@ -90,6 +92,8 @@ const fa: Messages = {
   ...simple,
   ...meet,
   ...reviews,
+  ...outings,
+  ...mall,
 };
 
 export default fa;

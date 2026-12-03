@@ -1,5 +1,5 @@
-// Meet new people (lib/meet.ts, server/meet.ts, MeetPeople.tsx), the 3D mini chat (DriveChat.tsx), the Kish sea
-// scenes in 3D (SeaScreen.tsx) and the "things to do" SEO pages (app/things-to-do).
+// Meet new people (lib/meet.ts, server/meet.ts, MeetPeople.tsx), the 3D mini chat (DriveChat.tsx), and the
+// "things to do" SEO pages (app/things-to-do).
 // Glossary: match = هم‌پسند، card = کارت، like = لایک، pass = رد، unmatch = لغو هم‌پسندی، outing = تفریح.
 const meet: Record<string, string> = {
   // ---- meet new people
@@ -64,33 +64,6 @@ const meet: Record<string, string> = {
   // ---- the 3D mini chat
   "Chat with friends": "گفتگو با دوستان",
   "No friends yet — add people in Me → Friends & chat, or meet new people.": "هنوز دوستی نداری — از من ← دوستان و گفتگو اضافه کن، یا با آدم‌های تازه آشنا شو.",
-  // ---- Kish sea in 3D
-  "Parasail off Kish": "پاراسل در دریای کیش",
-  "Towed by a speedboat over the sea: fly through the gold rings": "پشت قایق تندرو روی دریا: از حلقه‌های طلایی رد شو",
-  "Dive the reef": "غواصی در مرجان‌ها",
-  "Coral, fish and pearls on the sand — watch your air": "مرجان، ماهی و مروارید روی شن‌ها — حواست به هوا باشد",
-  "Diving on the reef": "غواصی در مرجان‌ها",
-  "Parasailing off Kish": "پاراسل در دریای کیش",
-  "Dive": "غواصی",
-  "Parasail": "پاراسل",
-  "Air": "هوا",
-  "Low on air — swim up (Space)": "هوا کم است — برو بالا (Space)",
-  "Pick up the pearls on the sand: swim, turn, rise and sink with the buttons (arrows, Space and Shift on a keyboard). Air fills up at the surface.": "مرواریدهای روی شن را جمع کن: با دکمه‌ها شنا کن، بچرخ، بالا و پایین برو (روی کیبورد: جهت‌ها، Space و Shift). هوا روی سطح آب پر می‌شود.",
-  "Fly through the gold rings: up lets out line to climb, down reels you in, left and right swing you to the sides.": "از حلقه‌های طلایی رد شو: بالا طناب را باز می‌کند تا اوج بگیری، پایین جمعش می‌کند، چپ و راست تابت می‌دهد.",
-  "Left": "چپ",
-  "Right": "راست",
-  "Rise": "بالا رفتن",
-  "Swim": "شنا",
-  "Higher": "بالاتر",
-  "Lower": "پایین‌تر",
-  "Sink": "پایین رفتن",
-  "{n} of 3 stars": "{n} از ۳ ستاره",
-  "Out of air — the boat pulled you up": "هوا تمام شد — قایق بالا کشیدت",
-  "Every pearl — well done!": "همهٔ مرواریدها — آفرین!",
-  "Back on the boat": "برگشتی روی قایق",
-  "{n} of {m} pearls": "{n} از {m} مروارید",
-  "Again": "دوباره",
-  "Back to the city": "برگشت به شهر",
   // ---- things to do (SEO pages)
   "Things to do in Iran, city by city": "تفریح‌های ایران، شهر به شهر",
   "Diving and parasailing on Kish, Persepolis from Shiraz, Isfahan's bridges, Tehran's mountains — {n} cities, every outing with its price a person.": "غواصی و پاراسل در کیش، تخت جمشید از شیراز، پل‌های اصفهان، کوه‌های تهران — {n} شهر، هر تفریح با قیمت هر نفر.",

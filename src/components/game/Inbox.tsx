@@ -1,13 +1,14 @@
 "use client";
 // 🔔 Inbox: every notification the game sent you, newest first, grouped by day and
 // filterable by kind. Opening it marks everything read (clears the bell badge); tapping
-// an item opens what it's about; ✕ dismisses one, "Clear all" empties it.
+// an item opens what it's about; ✕ or a swipe sideways dismisses one, "Clear all" empties it.
 import { msg, t } from "@/lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./client";
 import { Sheet, useGame } from "./ui";
 import { Button } from "@/components/Button";
 import { splitIcon } from "./Toasts";
+import { useSwipe } from "./useSwipe";
 
 type Item = { id: string; kind: string; tag: string | null; title: string; body: string | null; link: string | null; readAt: string | null; createdAt: string };
 type Filter = "all" | "reward" | "event" | "social" | "delivery" | "info";
@@ -89,38 +90,37 @@ export function InboxPanel({ onClose, peek, onRead }: { onClose: () => void; pee
           <section key={g} className="inbox-day">
             <h3 className="inbox-when">{g}</h3>
             {list.map((i) => {
-              const [icon, title] = splitIcon(i.title, i.kind);
-              return (
-                <div
-                  key={i.id}
-                  className={`inbox-item ${i.readAt ? "" : "unread"} ${i.kind} ${i.link ? "linked" : ""}`}
-                  role={i.link ? "button" : undefined}
-                  tabIndex={i.link ? 0 : undefined}
-                  onClick={i.link ? () => openLink(i.link!) : undefined}
-                  onKeyDown={i.link ? (e) => e.key === "Enter" && openLink(i.link!) : undefined}
-                >
-                  <span className="ib-ic">{icon}</span>
-                  <div className="grow">
-                    <b>{title}</b>
-                    {i.body && <div className="ib-body">{i.body}</div>}
-                    <div className="ib-time">{ago(i.createdAt)}</div>
-                  </div>
-                  <Button
-                    className="ib-x"
-                    aria-label={t("Dismiss")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      dismiss(i.id);
-                    }}
-                  >
-                    ✕
-                  </Button>
-                </div>
-              );
+              return <InboxRow key={i.id} i={i} onOpen={i.link ? () => openLink(i.link!) : undefined} onDismiss={() => dismiss(i.id)} />;
             })}
           </section>
         ))}
       </div>
     </Sheet>
+  );
+}
+
+/** One notification: tap opens it, swipe sideways (or ✕) dismisses it. */
+function InboxRow({ i, onOpen, onDismiss }: { i: Item; onOpen?: () => void; onDismiss: () => void }) {
+  const [icon, title] = splitIcon(i.title, i.kind);
+  const { ref, handlers } = useSwipe<HTMLDivElement>({ axis: "x", onOut: onDismiss, onTap: onOpen });
+  return (
+    <div
+      ref={ref}
+      className={`inbox-item ${i.readAt ? "" : "unread"} ${i.kind} ${i.link ? "linked" : ""}`}
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onKeyDown={onOpen ? (e) => e.key === "Enter" && onOpen() : undefined}
+      {...handlers}
+    >
+      <span className="ib-ic">{icon}</span>
+      <div className="grow">
+        <b>{title}</b>
+        {i.body && <div className="ib-body">{i.body}</div>}
+        <div className="ib-time">{ago(i.createdAt)}</div>
+      </div>
+      <Button className="ib-x" aria-label={t("Dismiss")} onClick={(e) => (e.stopPropagation(), onDismiss())}>
+        ✕
+      </Button>
+    </div>
   );
 }

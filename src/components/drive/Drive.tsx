@@ -71,8 +71,15 @@ import { StoreChip, StoreSheet, type StoreTarget } from "./StoreCard";
 import { DrivePlaces, type PlaceRow } from "./DrivePlaces";
 import { ProductSearch } from "../game/ProductSearch";
 import { Travel } from "../game/Travel";
-import { Sea, type SeaKind } from "./sea3d";
+import { Sea, type OutingPick } from "./sea3d";
+import { OutingPicker } from "./OutingPicker";
+import { playable, type Playable } from "@/lib/outings3d";
+import { nearestCity } from "@/lib/travel";
 import { SeaScreen, type SeaApi } from "./SeaScreen";
+import { Mall, type MallSpec } from "./mall3d";
+import { MallScreen, type MallApi } from "./MallScreen";
+import { isMallStore, mallTrade, type Front, type MallShop, type MallStoreIn } from "@/lib/mall";
+import { STORE_LOOK } from "@/lib/storeKinds";
 import { DriveChat } from "./DriveChat";
 import { Planes3D } from "./planes3d";
 import type { Plane } from "@/lib/flights";
@@ -165,6 +172,10 @@ type Props = {
   stores?: { id: string; name: string; lat: number; lng: number; cls?: string }[];
   /** The loading scene has lifted: the city is playable (prompts held back until now may show). */
   onBooted?: () => void;
+  /** Open the 3D city somewhere else (a sight in another city, from the «Outings» tab). */
+  onVisit?: ((at: LatLng) => void) | null;
+  /** Start this 3D outing (lib/outings3d.ts id) once the city is up — /play?drive=1&outing=kish:para. */
+  outing?: string | null;
 };
 
 type Job = {
@@ -185,7 +196,7 @@ type Job = {
 };
 
 type CamMode = "cockpit" | "chase" | "far" | "top";
-type MenuTab = "jobs" | "places" | "garage" | "settings" | "play";
+type MenuTab = "jobs" | "places" | "fun" | "garage" | "settings" | "play";
 /** A line in the Places list: a real shop from the map, a player's shop or a business. */
 const CAM_LABEL: Record<CamMode, string> = { cockpit: "1P", chase: "3P", far: "FAR", top: "TOP" };
 type Picked = { emoji: string; title: string; sub: string; lat: number; lng: number; sel: Selected | null };
@@ -247,7 +258,7 @@ const store = {
   },
 };
 
-export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCollect, onSelect, onProfile, onExit, stores, onBooted }: Props) {
+export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCollect, onSelect, onProfile, onExit, stores, onBooted, onVisit, outing }: Props) {
   const storesRef = useRef(stores);
   storesRef.current = stores;
   const { me, world, act, refresh, toast } = useGame();
@@ -386,7 +397,10 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   const [talkWith, setTalkWith] = useState<number | null>(null);
   const [shopAt, setShopAt] = useState<StoreTarget | null>(null);
   /** Out at sea off Kish (SeaScreen over sea3d.ts), or the 3D mini chat open. */
-  const [seaKind, setSeaKind] = useState<SeaKind | null>(null);
+  const [seaPlay, setSeaPlay] = useState<Playable | null>(null);
+  /** Inside a mall (MallScreen over mall3d.ts); a store walked into from it opens over it (`shopAt`). */
+  const [mallAt, setMallAt] = useState<Omit<MallSpec, "lite"> | null>(null);
+  const mallFront = useRef<Front | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   /** Walking at a store's door takes you in (lib/walkIn.ts): the loop calls this; `walkInState.left` blocks a bounce. */
   const walkInRef = useRef<((id: string) => void) | null>(null);
@@ -424,7 +438,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   menuOpen.current = !!menu;
   /** Something is over the city (graphics/engine.ts cover): 1 = a menu or sheet, 2 = the store screen (nothing of the city shows → not drawn). */
   const coverRef = useRef(0);
-  coverRef.current = shopAt || seaKind ? 2 : menu || storeSheet || productsAt || tripPlan ? 1 : 0;
+  coverRef.current = shopAt || seaPlay || mallAt ? 2 : menu || storeSheet || productsAt || tripPlan ? 1 : 0;
   const menuTab = useRef<MenuTab | null>(null);
   menuTab.current = menu;
   // The pad's Start button (components/drive/gamepad.ts) opens and closes the menu.
@@ -487,8 +501,11 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     openRoom: (spec: Omit<InteriorSpec, "lite">, onLeave: () => void) => Interior | null;
     closeRoom: () => void;
     /** A Kish sea scene (sea3d.ts: parasail or dive), drawn instead of the city until `closeSea`. */
-    openSea: (kind: SeaKind, onEnd: (v: ReturnType<Sea["view"]>) => void) => Sea | null;
+    openSea: (pick: OutingPick, onEnd: (v: ReturnType<Sea["view"]>) => void) => Sea | null;
     closeSea: () => void;
+    /** A shopping mall (mall3d.ts), drawn instead of the city until `closeMall`; a store's room draws over it. */
+    openMall: (spec: Omit<MallSpec, "lite">) => Mall | null;
+    closeMall: () => void;
   } | null>(null);
   // Survives a graphics-style switch (which rebuilds the scene).
   const persist = useRef<{ frame: ReturnType<typeof makeFrame>; body: Body; placed: "" | "village" | "real"; placedAt: { x: number; z: number }; cam: CamMode; warpRound: number } | null>(null);
@@ -1949,11 +1966,11 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         renderer.toneMappingExposure = roomExposure;
         gfx.cut();
       },
-      openSea: (kind, onEnd) => {
+      openSea: (pick, onEnd) => {
         if (sea) sea.dispose();
         else seaExposure = renderer.toneMappingExposure;
         try {
-          sea = new Sea(kind, lite);
+          sea = new Sea(pick, lite, renderer);
         } catch {
           sea = null;
           return null;
@@ -1969,6 +1986,28 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         sea.dispose();
         sea = null;
         renderer.toneMappingExposure = seaExposure;
+        gfx.cut();
+      },
+      openMall: (spec) => {
+        if (mall) mall.dispose();
+        else mallExposure = renderer.toneMappingExposure;
+        try {
+          mall = new Mall({ ...spec, lite }, renderer);
+        } catch {
+          mall = null;
+          return null;
+        }
+        mallLast = 0;
+        renderer.toneMappingExposure = 1;
+        gfx.cut();
+        if (process.env.NODE_ENV !== "production") (window as unknown as { __mall?: Mall | null }).__mall = mall;
+        return mall;
+      },
+      closeMall: () => {
+        if (!mall) return;
+        mall.dispose();
+        mall = null;
+        renderer.toneMappingExposure = mallExposure;
         gfx.cut();
       },
       shoplift: () => street.shoplift(st.x, st.z),
@@ -2226,6 +2265,8 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     let room: Interior | null = null, roomLast = 0, roomExposure = 1;
     /** A Kish sea scene (parasail, dive): like the room, drawn instead of the city. */
     let sea: Sea | null = null, seaLast = 0, seaExposure = 1;
+    /** Inside a mall: like the sea, drawn instead of the city (a store's room opened from it draws first). */
+    let mall: Mall | null = null, mallLast = 0, mallExposure = 1;
     const poke = () => (lastActive = performance.now());
     const onSaver = () => (saver = saverPick());
     const POKES = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
@@ -2248,7 +2289,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
           busy: combat.inMatch || !!chute || def().flies,
           covered: cover > 0,
           // The pause menu fills a phone or a portrait tablet (app/hud.css: a side column from 900 px).
-          hidden: (cover === 2 && !room && !sea) || (menuOpen.current && el.clientWidth < 900),
+          hidden: (cover === 2 && !room && !sea && !mall) || (menuOpen.current && el.clientWidth < 900),
         });
         if (!paced) pc = { fps: 0, draw: pc.draw, measure: true };
         if (!pacer.ready(now, pc.fps)) return;
@@ -2263,6 +2304,17 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         gfx.frame(now, pc.fps, pc.measure);
         fps = gfx.fps;
         gfx.render(room.scene, room.camera);
+        return;
+      }
+      // -- in a mall: only the mall moves and is drawn
+      if (mall) {
+        const dt = Math.min(0.05, (now - (mallLast || now)) / 1000);
+        mallLast = now;
+        last = now;
+        mall.update(dt, el.clientWidth / Math.max(1, el.clientHeight));
+        gfx.frame(now, pc.fps, pc.measure);
+        fps = gfx.fps;
+        gfx.render(mall.scene, mall.camera);
         return;
       }
       // -- out at sea: only the sea scene moves and is drawn
@@ -3062,7 +3114,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     };
     let raf = requestAnimationFrame(tick);
     ensureTiles();
-    if (process.env.NODE_ENV !== "production") (window as unknown as { __drive?: unknown }).__drive = { st, frame, scene, camera, tiles, loose, corners, boards, cinemaBoards, storefronts, shops: () => shops, obstacles, renderer, mats, live, input, collision, others, markers, landmarks, combat, feed, traffic, crowd, street, skyline, applyPhase: (p: Phase) => setTimeOfDay(p === "night" ? "night" : p === "day" ? "day" : "sunset"), setWeather, gfx, fps: () => fps, dpr: () => gfx.dpr, pace: () => ({ ...pc, booted, idleMs: Math.round(performance.now() - lastActive), cover: coverRef.current, saver, lowBat, menu: menuOpen.current }), pickAt, model: () => model, signs: { makeDirectionSign, makeGantry, makeCornerSign }, room: () => room, enterShop: (s: StoreTarget) => setShopAt(s) };
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __drive?: unknown }).__drive = { st, frame, scene, camera, tiles, loose, corners, boards, cinemaBoards, storefronts, shops: () => shops, obstacles, renderer, mats, live, input, collision, others, markers, landmarks, combat, feed, traffic, crowd, street, skyline, applyPhase: (p: Phase) => setTimeOfDay(p === "night" ? "night" : p === "day" ? "day" : "sunset"), setWeather, gfx, fps: () => fps, dpr: () => gfx.dpr, pace: () => ({ ...pc, booted, idleMs: Math.round(performance.now() - lastActive), cover: coverRef.current, saver, lowBat, menu: menuOpen.current }), pickAt, model: () => model, signs: { makeDirectionSign, makeGantry, makeCornerSign }, room: () => room, enterShop: (s: StoreTarget) => setShopAt(s), outing: (id: string) => setSeaPlay(playable(id)), sea: () => sea, mall: () => mall };
 
     const onResize = () => {
       gfx.resize(el.clientWidth, el.clientHeight);
@@ -3197,12 +3249,52 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   }, []);
   // The store's room in 3D (interior3d.ts), for ShopScreen: drawn instead of the city while I'm inside.
   const roomApi = useMemo(() => ({ open: (spec: Omit<InteriorSpec, "lite">, onLeave: () => void) => api3d.current?.openRoom(spec, onLeave) ?? null, close: () => api3d.current?.closeRoom() }), []);
-  const seaApi = useMemo<SeaApi>(() => ({ open: (kind, onEnd) => api3d.current?.openSea(kind, onEnd) ?? null, close: () => api3d.current?.closeSea() }), []);
+  const seaApi = useMemo<SeaApi>(() => ({ open: (pick, onEnd) => api3d.current?.openSea(pick, onEnd) ?? null, close: () => api3d.current?.closeSea() }), []);
+  const mallApi = useMemo<MallApi>(() => ({ open: (spec) => api3d.current?.openMall(spec) ?? null, close: () => api3d.current?.closeMall() }), []);
+  /** A mall here: the real stores round it go into its fronts (nearest first), its name from the map if it has one. */
+  const openMallAt = (at: LatLng, name?: string, id?: string) => {
+    const list: MallStoreIn[] = [];
+    let found: { name: string; id: string; d: number } | null = null;
+    for (const s of storesRef.current ?? []) {
+      const d = distanceM(at, s);
+      if (d > 1500) continue;
+      if (isMallStore(s.cls, s.name)) {
+        if (!found || d < found.d) found = { name: s.name, id: s.id, d };
+        continue;
+      }
+      if (d > 900 || !s.name?.trim() || civicKind(s.cls ?? "", s.name)) continue;
+      const k = storeKind(s.cls, s.name), look = STORE_LOOK[k];
+      list.push({ id: s.id, name: s.name, cls: mallTrade(s.cls, k), emoji: look.emoji, color: look.awning, lat: s.lat, lng: s.lng, dist: d });
+    }
+    const here = name ? { name, id: id ?? `m${Math.round(at.lat * 1e4)},${Math.round(at.lng * 1e4)}` } : found && found.d < 1200 ? found : null;
+    const city = nearestCity(at);
+    setMenu(null);
+    setMallAt({ id: here?.id ?? `m${Math.round(at.lat * 1e3)},${Math.round(at.lng * 1e3)}`, name: here?.name ?? t("Shopping centre"), kish: city?.key === "kish", stores: list, at });
+  };
+  const leaveMall = () => ((mallFront.current = null), setMallAt(null));
+  /** From a mall's front into the store's own room (ShopScreen); walking out puts you back in the mall. */
+  const enterFromMall = (shop: MallShop, f: Front) => {
+    mallFront.current = f;
+    setShopAt({ id: shop.id, name: shop.name, cls: shop.cls, lat: shop.lat, lng: shop.lng, emoji: shop.emoji, color: shop.color, sub: t("In the mall") });
+  };
+  // The city the 3D view is in (its outings come first in the «Outings» tab).
+  const hereCity = useMemo(() => nearestCity(start)?.key ?? null, [start]);
+  // A link straight to an outing (/play?drive=1&outing=…): open it once the city is up.
+  const outingOpened = useRef(false);
+  useEffect(() => {
+    if (!outing || outingOpened.current || !hud) return;
+    outingOpened.current = true;
+    const p = playable(outing);
+    if (outing === "mall") return void openMallAt(start);
+    if (p) setSeaPlay(p);
+  }, [outing, hud]); // eslint-disable-line react-hooks/exhaustive-deps
   // Walk into the store at hand / talk to whoever's beside me (B and Y on a keyboard).
   const enterShop = () => {
     const st = hud?.store;
     if (!st || st.kind !== "store" || !st.enter || st.lat == null || st.lng == null) return;
     setTalkWith(null);
+    // A mall's door opens the mall, not a single shop's room.
+    if (isMallStore(st.cls, st.name)) return openMallAt({ lat: st.lat, lng: st.lng }, st.name, st.id);
     setShopAt({ id: st.id, name: st.name, cls: st.cls, lat: st.lat, lng: st.lng, emoji: st.emoji, color: st.color, sub: st.sub });
   };
   walkInRef.current = (id) => {
@@ -3309,6 +3401,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   const tabs: { key: MenuTab; icon: IconName; label: string; title?: string; badge?: number }[] = [
     { key: "places", icon: "map", label: t("Map"), title: t("Places") },
     { key: "jobs", icon: "list", label: t("Missions"), title: t("Jobs nearby"), badge: hud?.jobs.length },
+    { key: "fun", icon: "compass", label: t("Outings"), title: t("Outings in 3D") },
     { key: "garage", icon: "garage", label: t("Garage") },
     { key: "play", icon: "people", label: t("Party"), title: t("Play together"), badge: party?.members.length || fight?.lobbies.length || undefined },
     { key: "settings", icon: "sliders", label: t("Settings") },
@@ -3316,7 +3409,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   const cam = hud?.cam ?? "chase";
 
   return (
-    <div className={`drive ${canDrive && touch ? "has-pad" : ""} ${onFoot ? "on-foot" : ""} ${fight?.inMatch ? "in-match" : ""} ${touchPrefs.left ? "lefty" : ""} ${shopAt ? "in-shop" : ""} ${seaKind ? "in-sea" : ""}`} role="application" aria-label={t("3D city")}>
+    <div className={`drive ${canDrive && touch ? "has-pad" : ""} ${onFoot ? "on-foot" : ""} ${fight?.inMatch ? "in-match" : ""} ${touchPrefs.left ? "lefty" : ""} ${shopAt ? "in-shop" : ""} ${seaPlay || mallAt ? "in-sea" : ""}`} role="application" aria-label={t("3D city")}>
       <div className="drive-canvas" ref={mount} />
       <div className="drive-wp" ref={wpRoot} aria-hidden />
 
@@ -3591,22 +3684,13 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
               </button>
             )}
             {!fight?.inMatch && (
-              <>
-                <button className="drive-job sky-start" onClick={() => (setMenu(null), setSeaKind("parasail"))}>
-                  <span className="ic">🪁</span>
-                  <span className="grow">
-                    <b>{t("Parasail off Kish")}</b>
-                    <span className="small muted">{t("Towed by a speedboat over the sea: fly through the gold rings")}</span>
-                  </span>
-                </button>
-                <button className="drive-job sky-start" onClick={() => (setMenu(null), setSeaKind("dive"))}>
-                  <span className="ic">🤿</span>
-                  <span className="grow">
-                    <b>{t("Dive the reef")}</b>
-                    <span className="small muted">{t("Coral, fish and pearls on the sand — watch your air")}</span>
-                  </span>
-                </button>
-              </>
+              <button className="drive-job sky-start" onClick={() => setMenu("fun")}>
+                <span className="ic">🎡</span>
+                <span className="grow">
+                  <b>{t("Outings in 3D")}</b>
+                  <span className="small muted">{t("Parasail off Kish, Tochal's cable car, a jet ski, the Kaluts in a buggy — every city's, from here")}</span>
+                </span>
+              </button>
             )}
             {hud.jobs.length === 0 && <p className="small muted">{t("No jobs around here yet — drive on, or check back in a few minutes.")}</p>}
             {hud.jobs.map((j) => (
@@ -3617,6 +3701,19 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
               </button>
             ))}
           </div>
+        )}
+        {menu === "fun" && (
+          <OutingPicker
+            here={hereCity}
+            onPlay={(p) => (setMenu(null), setSeaPlay(p))}
+            onMall={() => openMallAt(start)}
+            onVisit={(pl) => {
+              setMenu(null);
+              // Near where the city was opened: drive there; another city: open the 3D city there.
+              if (canDrive && distanceM(start, pl) < 20_000) api3d.current?.teleport({ lat: pl.lat, lng: pl.lng, yaw: 0 });
+              else onVisit?.({ lat: pl.lat, lng: pl.lng });
+            }}
+          />
         )}
         {menu === "places" && (
           <DrivePlaces rows={places} here={placeHere} onQuery={onPlaceQuery} onOpen={onPlaceOpen} onGo={onPlaceGo} onSelect={onSelect} onMap={onExit} onProducts={onProducts} />
@@ -3718,12 +3815,17 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
           <ShopScreen s={shopAt} onClose={() => ((walkInState.current.left = shopAt.id), setShopAt(null))} say={(text) => api3d.current?.shopkeeper(text)} room={roomApi} onSteal={() => api3d.current?.shoplift()} />
         </Guard>
       )}
-      {seaKind && (
-        <Guard where="sea" onExit={() => setSeaKind(null)}>
-          <SeaScreen kind={seaKind} sea={seaApi} onClose={() => setSeaKind(null)} />
+      {seaPlay && (
+        <Guard where="sea" onExit={() => setSeaPlay(null)}>
+          <SeaScreen play={seaPlay} sea={seaApi} onClose={() => setSeaPlay(null)} onOther={() => (setSeaPlay(null), setMenu("fun"))} />
         </Guard>
       )}
-      {chatOpen && !seaKind && !shopAt && <DriveChat onClose={() => setChatOpen(false)} />}
+      {mallAt && (
+        <Guard where="mall" onExit={leaveMall}>
+          <MallScreen spec={mallAt} mall={mallApi} hidden={!!shopAt} onClose={leaveMall} onEnter={enterFromMall} />
+        </Guard>
+      )}
+      {chatOpen && !seaPlay && !shopAt && !mallAt && <DriveChat onClose={() => setChatOpen(false)} />}
       {storeSheet && <StoreSheet s={storeSheet} onClose={() => setStoreSheet(null)} onGo={() => (api3d.current?.setGoal({ lat: storeSheet.lat, lng: storeSheet.lng }), toast({ title: t("🧭 Heading to {place}", { place: storeSheet.name }) }), setStoreSheet(null))} />}
 
       {picked && (

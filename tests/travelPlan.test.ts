@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { billOf, cleanPlan, compareWays, driveOf, fuelCost, itinerary, legsOf, newPlan, roomsFor, stopDays, tripDays, type Plan } from "../src/lib/travel/plan";
+import { billOf, budgetOf, cityCost, cleanPlan, compareWays, dailyCost, driveOf, fuelCost, itinerary, legsOf, newPlan, roomsFor, stopDays, tripDays, type Plan } from "../src/lib/travel/plan";
 import { cityByKey, type Stay, type Trip } from "../src/lib/travel";
 
 const plan = (over: Partial<Plan> = {}): Plan => ({ home: "tehran", stops: [{ city: "isfahan", nights: 2 }, { city: "shiraz", nights: 3 }], back: true, travellers: 2, start: "2026-12-01", ...over });
@@ -50,7 +50,7 @@ test("the bill: tickets for everyone, fuel per car, stays for each night and eno
   assert.equal(b.stays, 2_000_000);
   assert.equal(b.total, 3_000_000 + fuel);
   assert.equal(b.perPerson, Math.round(b.total / 2));
-  assert.deepEqual(b.open, { legs: 1, stays: 1 });
+  assert.deepEqual(b.open, { legs: 1, stays: 1, nights: 3 });
   assert.equal(roomsFor(stay(1, 2), 5), 3);
 });
 
@@ -116,4 +116,38 @@ test("the trip on the map: flights bow, the rest go straight, unchosen legs have
   assert.deepEqual(arc[0], [0, 0]);
   assert.deepEqual(arc.at(-1), [0, 10]);
   assert.ok(Math.abs(arc[12][0]) > 0.5, "bowed off the straight line");
+});
+
+test("the days cost something too: food and getting round, a person a day, at each city's prices", () => {
+  const rates = { save: 1_000_000, mid: 2_000_000, comfort: 5_000_000 };
+  const p: Plan = { ...newPlan("tehran", Date.UTC(2026, 11, 1)), travellers: 2, stops: [{ city: "kish", nights: 3 }, { city: "yazd", nights: 2 }] };
+  assert.equal(dailyCost(p, rates), Math.round((3 * 2_000_000 * cityCost("kish") + 2 * 2_000_000 * cityCost("yazd")) * 2), "comfortable by default");
+  assert.ok(cityCost("kish") > cityCost("tehran") && cityCost("tehran") > cityCost("yazd"), "Kish dearest, then Tehran, the smaller cities below");
+  assert.ok(dailyCost({ ...p, spend: "save" }, rates) < dailyCost(p, rates) && dailyCost(p, rates) < dailyCost({ ...p, spend: "comfort" }, rates));
+  assert.equal(dailyCost({ ...p, stops: [] }, rates), 0);
+});
+
+test("a budget: what's planned (chosen + the days), what's left, and what a night may cost in the stays still open", () => {
+  const p: Plan = { ...newPlan("tehran", Date.UTC(2026, 11, 1)), stops: [{ city: "kish", nights: 4 }] };
+  const bill = { tickets: 6_000_000, fuel: 0, stays: 0, acts: 0, steps: 0, total: 6_000_000, perPerson: 6_000_000, daily: 8_000_000, open: { legs: 0, stays: 1, nights: 4 } };
+  assert.equal(budgetOf(p, bill), null, "no budget set: nothing to show");
+  const b = budgetOf({ ...p, budget: 30_000_000 }, bill)!;
+  assert.equal(b.planned, 14_000_000);
+  assert.equal(b.left, 16_000_000);
+  assert.equal(b.state, "ok");
+  assert.equal(b.stayFits, 4_000_000, "16 M left over 4 open nights");
+  assert.equal(budgetOf({ ...p, budget: 15_000_000 }, bill)!.state, "tight");
+  const over = budgetOf({ ...p, budget: 10_000_000 }, bill)!;
+  assert.equal(over.state, "over");
+  assert.ok(over.left < 0 && over.stayFits === null);
+  assert.equal(budgetOf({ ...p, budget: 30_000_000 }, { ...bill, open: { legs: 1, stays: 1, nights: 4 } })!.stayFits, null, "a ticket still open: can't say yet");
+});
+
+test("budget and spending survive a save, nonsense doesn't", () => {
+  const p = cleanPlan({ home: "tehran", stops: [], budget: 25_000_000.4, spend: "save" })!;
+  assert.equal(p.budget, 25_000_000);
+  assert.equal(p.spend, "save");
+  const q = cleanPlan({ home: "tehran", stops: [], budget: -5, spend: "lavish" })!;
+  assert.equal(q.budget, undefined);
+  assert.equal(q.spend, undefined);
 });

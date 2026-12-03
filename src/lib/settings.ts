@@ -167,6 +167,11 @@ const DEFAULTS = {
   fuelTier2Toman: 3000,
   fuelTier2Litres: 50,
   fuelToman: 10000,
+  // the days themselves: food, getting round town (taxi, Snapp, metro) and small things, toman a person a day, by how
+  // you spend (lib/travel/plan.ts dailyCost; times each city's price level)
+  dailySaveToman: 1_200_000,
+  dailyMidToman: 2_800_000,
+  dailyComfortToman: 6_000_000,
 
   // ---- setbacks in the open city (lib/street/setback.ts): coins taken when arrested (per wanted star) or knocked out.
   // 0 = none (the default: the game takes no money unless the admin turns this on).
@@ -296,6 +301,9 @@ export const SETTING_DEFS: SettingDef[] = [
   { key: "fuelTier2Toman", group: msg("Travel planner"), label: msg("Petrol, second price (toman a litre)"), help: msg("After the quota, up to the second-tier litres."), min: 0, max: 1_000_000 },
   { key: "fuelTier2Litres", group: msg("Travel planner"), label: msg("Second-tier litres a month"), help: "", min: 0, max: 1000 },
   { key: "fuelToman", group: msg("Travel planner"), label: msg("Petrol beyond the quota (toman a litre)"), help: msg("What a trip's fuel costs by default — a trip is extra driving."), min: 0, max: 1_000_000 },
+  { key: "dailySaveToman", group: msg("Travel planner"), label: msg("A thrifty day (toman a person)"), help: msg("Food and getting round town: street food, cafeterias, metro and buses."), min: 0, max: 100_000_000 },
+  { key: "dailyMidToman", group: msg("Travel planner"), label: msg("A comfortable day (toman a person)"), help: msg("Restaurants and Snapp rides."), min: 0, max: 100_000_000 },
+  { key: "dailyComfortToman", group: msg("Travel planner"), label: msg("A treat-yourself day (toman a person)"), help: msg("Good restaurants and cafés, taxis everywhere."), min: 0, max: 100_000_000 },
   { key: "bustFinePerStar", group: msg("Street life"), label: msg("Arrest fine per wanted star (coins)"), help: msg("Taken when the police arrest you; 0 = no fine. Never more than the player has."), min: 0, max: 100_000 },
   { key: "hospitalBill", group: msg("Street life"), label: msg("Hospital bill when knocked out (coins)"), help: msg("Taken when you come to at the hospital; 0 = free."), min: 0, max: 100_000 },
   { key: "metroFareToman", group: msg("Metro fares"), label: msg("Tehran metro, one trip (toman)"), help: msg("With a metro card; changing lines inside is free."), min: 0, max: 1_000_000 },

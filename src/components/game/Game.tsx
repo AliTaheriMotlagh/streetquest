@@ -37,7 +37,7 @@ import { GpsChip, LocationGate, markModeAsked, ModePrompt, useModePrompt } from 
 import { guardPageZoom } from "./zoomGuard";
 import { AdModal, type AdOffer, celebrate, CelebrationLayer, Directions, GpsBanner, useGpsGame } from "./Play";
 import { flyRewards, parseRewards } from "./Rewards";
-import { Toasts, toastLife } from "./Toasts";
+import { heldToasts, Toasts, toastLife } from "./Toasts";
 import { AskCards } from "./Asks";
 import { ASKS_CHANGED, askOfTag, asksFrom, mergeAsks, syncAsks, type Ask } from "@/lib/asks";
 import { Button } from "@/components/Button";
@@ -224,7 +224,9 @@ export default function Game() {
   const [announce, setAnnounce] = useState<{ id: string; title: string; body: string; ctaLabel: string | null; ctaUrl: string | null } | null>(null);
   const [now, setNow] = useState(Date.now());
   // The 3D city (drive mode), optionally heading somewhere; and a profile to open in Social.
-  const [driveOn, setDriveOn] = useState<{ goal: LatLng | null } | null>(null);
+  // `visit`: the 3D city opened at a sight somewhere else (the «Outings» tab) — free to drive, my position untouched.
+  // `outing`: a 3D outing to start once it's up (/play?drive=1&outing=kish:para).
+  const [driveOn, setDriveOn] = useState<{ goal: LatLng | null; visit?: LatLng; outing?: string | null } | null>(null);
   const [vasaOpen, setVasaOpen] = useState(false);
   // Search (the home) or the Map (lib/appView.ts); ＋ Post, 3D and Me open over them.
   const [view, setViewState] = useState<AppView>("list");
@@ -508,6 +510,7 @@ export default function Game() {
       onProfile: () => (driveFns.current.leaveDrive(), driveFns.current.profile()),
       onExit: () => driveFns.current.leaveDrive(),
       onBooted: () => setDriveBooted(true),
+      onVisit: (at: LatLng) => (setDriveBooted(false), setDriveOn((d) => (d ? { goal: null, visit: at } : d))),
     }),
     [],
   );
@@ -516,7 +519,7 @@ export default function Game() {
   useEffect(() => {
     if (!driveOn) setDriveBooted(false);
   }, [driveOn]);
-  const driveStart = useMemo(() => (driveOn ? pos ?? me?.lastPos ?? null : null), [driveOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const driveStart = useMemo(() => (driveOn ? driveOn.visit ?? pos ?? me?.lastPos ?? null : null), [driveOn]); // eslint-disable-line react-hooks/exhaustive-deps
   // In the 3D city the 2D map is hidden underneath: its store layers wait (no matching stores
   // against each other every time the car reports where it is — that was most of the lag).
   // The List view covers it too (a full page): nothing on the map needs drawing then.
@@ -693,7 +696,8 @@ export default function Game() {
     (n: Toast) => {
       const id = Math.random();
       setToasts((ts) => (ts.some((x) => !x.out && x.title === n.title && x.body === n.body) ? ts : [...ts.slice(-3), { ...n, id }]));
-      setTimeout(() => dismissToast(id), toastLife(n));
+      const expire = () => (heldToasts.has(id) ? setTimeout(expire, 700) : dismissToast(id));
+      setTimeout(expire, toastLife(n));
     },
     [dismissToast],
   );
@@ -1082,9 +1086,10 @@ export default function Game() {
   useEffect(() => {
     if (!wantDrive.current || !me || !canStart) return;
     wantDrive.current = false;
-    queueScenario(new URLSearchParams(location.search).get("scenario"));
+    const q = new URLSearchParams(location.search);
+    queueScenario(q.get("scenario"));
     history.replaceState(null, "", "/play");
-    setDriveOn({ goal: null });
+    setDriveOn({ goal: null, outing: q.get("outing") });
   }, [me?.id, canStart]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- map interactions
@@ -1765,12 +1770,15 @@ export default function Game() {
         {driveOn && driveStart && (
           <Guard where="3d" onExit={driveCbs.onExit} exitLabel={t("Back to the map")}>
           <Drive
+            key={driveOn.visit ? `v${driveOn.visit.lat},${driveOn.visit.lng}` : "here"}
             start={driveStart}
             goal={driveOn.goal}
-            canDrive={simMode || homeMode}
+            canDrive={simMode || homeMode || !!driveOn.visit}
             sim={simMode}
-            follow={simMode || homeMode ? null : pos}
-            onMove={simMode || homeMode ? driveCbs.onMove : null}
+            follow={simMode || homeMode || driveOn.visit ? null : pos}
+            onMove={(simMode || homeMode) && !driveOn.visit ? driveCbs.onMove : null}
+            onVisit={driveCbs.onVisit}
+            outing={driveOn.outing ?? null}
             onCollect={driveCbs.onCollect}
             onSelect={driveCbs.onSelect}
             onProfile={driveCbs.onProfile}

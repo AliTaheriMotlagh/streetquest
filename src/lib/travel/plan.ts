@@ -40,6 +40,10 @@ export type Plan = {
   steps?: Step[];
   /** The "before you go" items ticked off (lib/travel/prep.ts ids). */
   prep?: string[];
+  /** What the whole trip may cost, for everyone (toman); 0 or missing: no budget set. */
+  budget?: number;
+  /** How you spend on the days (food, getting round town): thrifty, comfortable, treat yourself. Default comfortable. */
+  spend?: Spend;
 };
 /** An outing added to the trip: the price a person (toman, editable — the list's is an estimate) and how many of you go. */
 export type ActPick = { id: string; city: string; title: string; emoji: string; price: number; people: number };
@@ -119,6 +123,26 @@ export function driveOf(from: City | null, to: City | null, travellers = 1, quot
   return { km, minutes: Math.round((km / ROAD_KMH) * 60), litres, fuel: fuelCost(litres, quota) * cars, cars };
 }
 
+// ---------------------------------------------------------------- money for the days
+/** How you spend on the days: food, getting round town (taxi, Snapp, metro), small things. */
+export type Spend = "save" | "mid" | "comfort";
+export const SPENDS: Record<Spend, { emoji: string; label: string; help: string }> = {
+  save: { emoji: "🥙", label: msg("Thrifty"), help: msg("Street food and cafeterias, metro and buses") },
+  mid: { emoji: "🍽️", label: msg("Comfortable"), help: msg("Restaurants and Snapp rides") },
+  comfort: { emoji: "🥂", label: msg("Treat yourself"), help: msg("Good restaurants and cafés, taxis everywhere") },
+};
+export const SPEND_KEYS = Object.keys(SPENDS) as Spend[];
+/** Toman a person a day for each way of spending (Admin → Game settings → Travel planner). */
+export const dailyRates = (): Record<Spend, number> => ({ save: S.dailySaveToman, mid: S.dailyMidToman, comfort: S.dailyComfortToman });
+/** How dear a city is next to the average: Kish's island prices and Tehran's above it, the smaller cities below. */
+const CITY_COST: Record<string, number> = { kish: 1.3, tehran: 1.15, qeshm: 1.1, isfahan: 1, shiraz: 1, mashhad: 1, tabriz: 0.95, yazd: 0.9, kerman: 0.9, hamedan: 0.9, kashan: 0.9, rasht: 0.95, ramsar: 1, chabahar: 0.9, bandarabbas: 0.95 };
+export const cityCost = (city: string) => CITY_COST[city] ?? 1;
+/** Food and getting round for everyone: a day's spending for each night in each city, at that city's prices. */
+export function dailyCost(p: Plan, rates: Record<Spend, number> = dailyRates()): number {
+  const per = rates[p.spend ?? "mid"] ?? 0;
+  return Math.round(p.stops.reduce((sum, s) => sum + Math.max(0, s.nights) * per * cityCost(s.city), 0) * Math.max(1, p.travellers));
+}
+
 // ---------------------------------------------------------------- the bill
 export type Bill = {
   tickets: number;
@@ -128,16 +152,19 @@ export type Bill = {
   acts: number;
   /** Your own steps (pasted links). */
   steps: number;
+  /** Everything chosen (tickets, fuel, stays, outings, your steps). */
   total: number;
   perPerson: number;
-  /** Legs and stops with nothing chosen yet. */
-  open: { legs: number; stays: number };
+  /** Food and getting round on the days — an estimate (dailyCost), not in `total`. */
+  daily: number;
+  /** Legs and stops with nothing chosen yet (and the nights of those stops). */
+  open: { legs: number; stays: number; nights: number };
 };
 
 /** Everything added up for everyone: tickets × travellers, fuel per car, each stay × its nights. */
 export function billOf(p: Plan, legPicks: Record<number, LegPick | undefined>, stayPicks: Record<number, StayPick | undefined>): Bill {
   const legs = legsOf(p);
-  let tickets = 0, fuel = 0, stays = 0, openLegs = 0, openStays = 0;
+  let tickets = 0, fuel = 0, stays = 0, openLegs = 0, openStays = 0, openNights = 0;
   for (const l of legs) {
     const pick = legPicks[l.i];
     if (!pick) openLegs++;
@@ -147,7 +174,7 @@ export function billOf(p: Plan, legPicks: Record<number, LegPick | undefined>, s
   p.stops.forEach((s, i) => {
     if (s.nights <= 0) return;
     const pick = stayPicks[i];
-    if (!pick) openStays++;
+    if (!pick) (openStays++, (openNights += s.nights));
     else stays += pick.stay.price * s.nights * roomsFor(pick.stay, p.travellers);
   });
   // Outings only count in cities the trip still goes to.
@@ -155,7 +182,16 @@ export function billOf(p: Plan, legPicks: Record<number, LegPick | undefined>, s
   const acts = (p.acts ?? []).reduce((sum, a) => sum + (where.has(a.city) ? Math.max(0, a.price) * Math.max(0, a.people) : 0), 0);
   const steps = stepsCost(p.steps);
   const total = tickets + fuel + stays + acts + steps;
-  return { tickets, fuel, stays, acts, steps, total, perPerson: Math.round(total / Math.max(1, p.travellers)), open: { legs: openLegs, stays: openStays } };
+  return { tickets, fuel, stays, acts, steps, total, perPerson: Math.round(total / Math.max(1, p.travellers)), daily: dailyCost(p), open: { legs: openLegs, stays: openStays, nights: openNights } };
+}
+
+/** The trip against its budget: what's planned (everything chosen + the days' spending), what's left, how full. */
+export type BudgetLook = { budget: number; planned: number; left: number; pct: number; state: "ok" | "tight" | "over"; /** With every ticket chosen: what a night may cost in the stays still open and still fit. */ stayFits: number | null };
+export function budgetOf(p: Plan, bill: Bill): BudgetLook | null {
+  if (!p.budget || p.budget <= 0) return null;
+  const planned = bill.total + bill.daily, left = p.budget - planned, pct = planned / p.budget;
+  const stayFits = left > 0 && bill.open.legs === 0 && bill.open.nights > 0 ? Math.floor(left / bill.open.nights) : null;
+  return { budget: p.budget, planned, left, pct, state: pct > 1 ? "over" : pct > 0.9 ? "tight" : "ok", stayFits };
 }
 
 /** One thing on a day of the trip: travelling a leg, a night in a city, or home again. */
@@ -229,5 +265,7 @@ export function cleanPlan(v: unknown, now = Date.now()): Plan | null {
   const steps = cleanSteps(o.steps);
   // Known-looking ids only, no repeats.
   const prep = [...new Set((Array.isArray(o.prep) ? o.prep : []).filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x)))].slice(0, 80);
-  return { home: o.home, stops, back: o.back !== false, travellers: Math.max(1, Math.min(MAX_TRAVELLERS, Math.round(Number(o.travellers) || 1))), start, ...(acts.length ? { acts } : {}), ...(o.quota === true ? { quota: true } : {}), ...(steps.length ? { steps } : {}), ...(prep.length ? { prep } : {}) };
+  const budget = Math.max(0, Math.min(1e13, Math.round(Number(o.budget) || 0)));
+  const spend = typeof o.spend === "string" && o.spend in SPENDS ? o.spend : null;
+  return { home: o.home, stops, back: o.back !== false, travellers: Math.max(1, Math.min(MAX_TRAVELLERS, Math.round(Number(o.travellers) || 1))), start, ...(acts.length ? { acts } : {}), ...(o.quota === true ? { quota: true } : {}), ...(steps.length ? { steps } : {}), ...(prep.length ? { prep } : {}), ...(budget ? { budget } : {}), ...(spend ? { spend } : {}) };
 }

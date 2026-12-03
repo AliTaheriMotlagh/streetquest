@@ -1,7 +1,27 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-12-03, evening (Meet people, 3D sea + chat, SEO pages).
+(then delete it next time), add what's new. Last gathered: 2026-12-04 (3D mall, every city's outings in 3D, trip budget).
+
+## 3D mall, every city's outings in 3D, trip budget, swipe-away notifications (2026-12-04) — code, unit tests, fa/tr, README
+- **Outings tab** (3D view → 🎡): 21 of the planner's real outings play as 3D games in 6 kinds — parasail/paraglide, dive,
+  ride (jet ski, boats, banana, glass boat, dolphins, mangroves), cable car (photo game), slope (sled, snow tube), dunes
+  (buggy, jeep) — in 10 looks (Kish, Qeshm, Anzali, Caspian, Alborz, snow, indoor, Yazd at dusk, Kaluts, Chabahar).
+  Every one opened, started and driven in headless Chrome at 390×844 with no page errors (dev hook `__drive.outing(id)`).
+  Tests `outingGames`, `seaFun`, `outings3d`.
+- **3D mall** (`lib/mall.ts` pure + `tests/mall.test.ts`; `drive/mall3d.ts`, `drive/mall/{art,props}.ts`, `MallScreen.tsx`):
+  from the Outings tab, a mall's door in the city (`isMallStore`) or `/play?drive=1&outing=mall`. Real stores near you
+  in the fronts (walk in → its room + menu, back out into the mall), directory with auto-walk (escalators included),
+  tap to walk, Haft-sin hunt (7 items, 5 min, 3 hints, stars). 75 draw calls, 60 fps at 1280×720 / ~59 at 360×740 in
+  headless Chrome; a 13-step flow script passed twice (hunt, hint, directory, escalator, walk-in, leave).
+- **Trip budget** (`lib/travel/plan.ts` `dailyCost`, `budgetOf`; Travel.tsx `BudgetBox`): how you'll spend on the days
+  (thrifty / comfortable / treat yourself, toman a person a day × city price level — Admin → Game settings → Travel
+  planner), a budget for everyone with a bar (amber > 90 %, red over), what's left, and what a night may still cost.
+- Persian separators: every fa translation with «·» now uses «•» (test `dot`), and the outing HUD uses `dot()`.
+To do:
+- [ ] Mall on a real phone (fps on the low tier; the stick + drag under a thumb). The lite tier drops env map, dust, half the spray.
+- [ ] Mall: stores without a position (Snappfood-only) can't be in it; a «food court» front could list nearby delivery menus.
+- [ ] Budget: real per-city food prices (Snappfood menus round each city's centre could set `CITY_COST`), not a fixed table.
 
 ## Respina24, one way out of a panel, switches, play from home in 3D, iPad room (2026-12-03, night) — code, unit tests, fa/tr, README, .env.example
 - **Respina24** source: flights/trains/buses as a third price, hotels joined with Jabama's (photo first), outings in its

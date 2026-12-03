@@ -1,4 +1,4 @@
-// Meet new people, the 3D mini chat, the Kish sea scenes in 3D and the "things to do" pages (see fa/meet.ts).
+// Meet new people, the 3D mini chat and the "things to do" pages (see fa/meet.ts).
 const meet: Record<string, string> = {
   // ---- meet new people
   "Meet new people": "Yeni insanlarla tanış",
@@ -62,33 +62,6 @@ const meet: Record<string, string> = {
   // ---- the 3D mini chat
   "Chat with friends": "Arkadaşlarla sohbet",
   "No friends yet — add people in Me → Friends & chat, or meet new people.": "Henüz arkadaşın yok — Ben → Arkadaşlar ve sohbet'ten ekle ya da yeni insanlarla tanış.",
-  // ---- Kish sea in 3D
-  "Parasail off Kish": "Kiş açıklarında paraşüt (parasailing)",
-  "Towed by a speedboat over the sea: fly through the gold rings": "Sürat teknesinin arkasında denizin üstünde: altın halkalardan geç",
-  "Dive the reef": "Mercanlarda dalış",
-  "Coral, fish and pearls on the sand — watch your air": "Mercan, balık ve kumda inciler — havana dikkat et",
-  "Diving on the reef": "Mercanlarda dalış",
-  "Parasailing off Kish": "Kiş açıklarında parasailing",
-  "Dive": "Dalış",
-  "Parasail": "Parasailing",
-  "Air": "Hava",
-  "Low on air — swim up (Space)": "Havan azaldı — yukarı yüz (Space)",
-  "Pick up the pearls on the sand: swim, turn, rise and sink with the buttons (arrows, Space and Shift on a keyboard). Air fills up at the surface.": "Kumdaki incileri topla: düğmelerle yüz, dön, yüksel ve alçal (klavyede oklar, Space ve Shift). Hava yüzeyde dolar.",
-  "Fly through the gold rings: up lets out line to climb, down reels you in, left and right swing you to the sides.": "Altın halkalardan geç: yukarı ipi salar ve yükselirsin, aşağı seni çeker, sol ve sağ yanlara savurur.",
-  "Left": "Sol",
-  "Right": "Sağ",
-  "Rise": "Yüksel",
-  "Swim": "Yüz",
-  "Higher": "Daha yüksek",
-  "Lower": "Daha alçak",
-  "Sink": "Alçal",
-  "{n} of 3 stars": "3 yıldızdan {n}",
-  "Out of air — the boat pulled you up": "Hava bitti — tekne seni yukarı çekti",
-  "Every pearl — well done!": "Bütün inciler — aferin!",
-  "Back on the boat": "Teknedesin",
-  "{n} of {m} pearls": "{m} inciden {n}",
-  "Again": "Tekrar",
-  "Back to the city": "Şehre dön",
   // ---- things to do (SEO pages)
   "Things to do in Iran, city by city": "İran'da yapılacaklar, şehir şehir",
   "Diving and parasailing on Kish, Persepolis from Shiraz, Isfahan's bridges, Tehran's mountains — {n} cities, every outing with its price a person.": "Kiş'te dalış ve parasailing, Şiraz'dan Persepolis, İsfahan'ın köprüleri, Tahran'ın dağları — {n} şehir, her etkinlik kişi başı fiyatıyla.",

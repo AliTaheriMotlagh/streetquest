@@ -433,3 +433,22 @@ article.tv-stay .fx-meta { flex-wrap: wrap; white-space: normal; row-gap: 2px; }
 .tg-prep-group label { min-height: 44px; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgb(var(--ink) / .04); font-size: 13px; cursor: pointer; }
 .tg-prep-group label.done .grow { text-decoration: line-through; opacity: .6; }
 .tg-prep-group input { width: 20px; height: 20px; flex: none; accent-color: var(--gold, #f0c05a); }
+
+/* ---- the trip's money (Travel.tsx BudgetBox): how you'll spend on the days, the budget and its bar */
+.tg-daily { --c: #f6c453; }
+.tg-money { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgb(var(--ink) / .03); }
+.tg-spend { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-spend button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 6px 8px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--text); font: 600 13px/1.2 var(--body); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-spend button.on { border-color: var(--sky); background: rgb(var(--sky-rgb, 56 152 236) / .14); color: var(--text); }
+.tg-rate { margin: 0; }
+.tg-budget { display: flex; align-items: center; gap: 8px; font: 600 13.5px/1.3 var(--body); }
+.tg-budget span { flex: none; }
+.tg-budget input { flex: 1; min-width: 0; min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel, transparent); color: var(--text); font: 700 15px/1.2 var(--body); font-variant-numeric: tabular-nums; text-align: end; }
+.tg-budget small { color: var(--muted); }
+.tg-budget-bar { display: grid; gap: 4px; --c: #34c759; }
+.tg-budget-bar.tight { --c: #ff9f0a; }
+.tg-budget-bar.over { --c: #ff453a; }
+.tg-budget-bar .tg-bar i:first-child { background: var(--c); }
+.tg-budget-bar p { margin: 0; }
+.tg-budget-bar.over b { color: var(--c); }
+@media (max-width: 380px) { .tg-spend button { font-size: 12px; padding: 6px; } .tg-budget { flex-wrap: wrap; } }

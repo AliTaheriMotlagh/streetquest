@@ -21,9 +21,10 @@ import {
   tourLink, TRAVEL_SITES, TRIP_SORT_KEYS, TRIP_SORTS, tripFacets, type City, type DayPart, type Mode, type Amenity, type Stay, type StayKind, type StaySort, type Trip, type TripSort,
 } from "@/lib/travel";
 import {
-  billOf, cheapestTrip, cleanPlan, compareWays, driveOf, itinerary, legsOf, MAX_NIGHTS, MAX_STOPS, MAX_TRAVELLERS, newPlan, roomsFor, stopDays, tripDays, WAYS, type Leg, type LegPick, type Plan, type StayPick, type Way,
+  billOf, budgetOf, cheapestTrip, dailyRates, cityCost, SPENDS, SPEND_KEYS, type Spend, cleanPlan, compareWays, driveOf, itinerary, legsOf, MAX_NIGHTS, MAX_STOPS, MAX_TRAVELLERS, newPlan, roomsFor, stopDays, tripDays, WAYS, type Leg, type LegPick, type Plan, type StayPick, type Way,
 } from "@/lib/travel/plan";
 import { iranTime } from "@/lib/flights";
+import { latinDigits } from "@/lib/localData";
 import { api } from "./client";
 import { NDJSON_TYPE, readNdjson } from "@/lib/ndjson";
 import { adapterOf, compareLinks, type SourceOffer } from "@/lib/travel/sources";
@@ -300,7 +301,7 @@ export function Travel({ at, onClose, initialTo, onExplore }: { at: LatLng | nul
         </div>
 
         {legs.length > 0 && (
-          <TripGlance plan={plan} legs={legs} days={days} answers={answers} legPicks={legPicks} stayPicks={stayPicks} bill={bill} onLeg={(l) => setView({ kind: "leg", key: legKey(l) })} onStay={(i) => setView({ kind: "stay", i })} onSteps={(steps) => setPlan((p) => ({ ...p, steps }))} onPrep={(prep) => setPlan((p) => ({ ...p, prep }))} />
+          <TripGlance plan={plan} legs={legs} days={days} answers={answers} legPicks={legPicks} stayPicks={stayPicks} bill={bill} onLeg={(l) => setView({ kind: "leg", key: legKey(l) })} onStay={(i) => setView({ kind: "stay", i })} onSteps={(steps) => setPlan((p) => ({ ...p, steps }))} onPrep={(prep) => setPlan((p) => ({ ...p, prep }))} onMoney={(m) => setPlan((p) => ({ ...p, ...m }))} />
         )}
 
         <ol className="tp-line">
@@ -408,9 +409,10 @@ function legLook(l: Leg, pick: LegPick | undefined, answer: Answer | undefined, 
  * leg with how, how long and how much — solid once chosen, dashed while open), the cost split into
  * tickets / fuel / stays, then the trip day by day or on the map. Every piece opens its own screen.
  */
-function TripGlance({ plan, legs, days, answers, legPicks, stayPicks, bill, onLeg, onStay, onSteps, onPrep }: {
+function TripGlance({ plan, legs, days, answers, legPicks, stayPicks, bill, onLeg, onStay, onSteps, onPrep, onMoney }: {
   plan: Plan; legs: Leg[]; days: { arrive: string; leave: string }[]; answers: Record<string, Answer>; legPicks: Record<number, LegPick | undefined>; stayPicks: Record<number, StayPick | undefined>;
   bill: ReturnType<typeof billOf>; onLeg: (l: Leg) => void; onStay: (i: number) => void; onSteps: (steps: Step[]) => void; onPrep: (ids: string[]) => void;
+  onMoney: (m: { budget?: number; spend?: Spend }) => void;
 }) {
   const [tab, setTab] = useState<"line" | "days" | "map" | "book">("line");
   const [adding, setAdding] = useState<string | null>(null);
@@ -420,7 +422,9 @@ function TripGlance({ plan, legs, days, answers, legPicks, stayPicks, bill, onLe
     { k: "fuel", n: bill.fuel, label: t("Fuel"), emoji: "⛽" },
     { k: "stays", n: bill.stays, label: t("Stays"), emoji: "🏨" },
     { k: "steps", n: bill.steps, label: t("Your steps"), emoji: "🔗" },
+    { k: "daily", n: bill.daily, label: t("Food & getting round (estimate)"), emoji: SPENDS[plan.spend ?? "mid"].emoji },
   ].filter((x) => x.n > 0);
+  const all = parts.reduce((n, x) => n + x.n, 0);
   const seg = (l: Leg) => {
     const x = legLook(l, legPicks[l.i], answers[legKey(l)], plan.travellers, !!plan.quota);
     return (
@@ -549,19 +553,83 @@ function TripGlance({ plan, legs, days, answers, legPicks, stayPicks, bill, onLe
 
       {tab === "map" && <CityMap route={[plan.home, ...plan.stops.map((s) => s.city), ...(plan.back ? [plan.home] : [])]} here={plan.home} onPick={() => {}} />}
 
-      {bill.total > 0 && (
+      {plan.stops.length > 0 && <BudgetBox plan={plan} bill={bill} onMoney={onMoney} />}
+
+      {all > 0 && (
         <div className="tg-cost-bar" role="img" aria-label={parts.map((x) => `${x.label} ${toman(x.n)}`).join("، ")}>
           <div className="tg-bar">
             {parts.map((x) => <i key={x.k} className={`tg-${x.k}`} style={{ flexGrow: x.n }} />)}
           </div>
           <div className="tg-legend">
             {parts.map((x) => (
-              <span key={x.k} className={`tg-${x.k}`}><i aria-hidden />{x.emoji} {x.label} <b>{fmtNum(Math.round((x.n / bill.total) * 100))}%</b></span>
+              <span key={x.k} className={`tg-${x.k}`}><i aria-hidden />{x.emoji} {x.label} <b>{fmtNum(Math.round((x.n / all) * 100))}%</b></span>
             ))}
           </div>
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The money side of the trip: how you'll spend on the days (food and getting round, a person a day at each city's
+ * prices — lib/travel/plan.ts dailyCost) and, if you set one, the budget: planned against it on a bar (amber when
+ * nearly full, red over), what's left, and — once every ticket is chosen — what a night may cost in the stays still open.
+ */
+function BudgetBox({ plan, bill, onMoney }: { plan: Plan; bill: ReturnType<typeof billOf>; onMoney: (m: { budget?: number; spend?: Spend }) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const spend = plan.spend ?? "mid", rate = dailyRates()[spend];
+  const avg = plan.stops.length ? plan.stops.reduce((n, s) => n + cityCost(s.city), 0) / plan.stops.length : 1;
+  const look = budgetOf(plan, bill);
+  const commit = () => {
+    if (draft == null) return;
+    const n = Math.round(Number(latinDigits(draft).replace(/[^\d]/g, "")) || 0);
+    onMoney({ budget: n > 0 ? n : undefined });
+    setDraft(null);
+  };
+  return (
+    <div className="tg-money">
+      <div className="tg-spend" role="radiogroup" aria-label={t("How you'll spend on the days")}>
+        {SPEND_KEYS.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={k === spend} className={k === spend ? "on" : ""} onClick={() => onMoney({ spend: k })} title={t(SPENDS[k].help)}>
+            <span aria-hidden>{SPENDS[k].emoji}</span> {t(SPENDS[k].label)}
+          </button>
+        ))}
+      </div>
+      <p className="small muted tg-rate">
+        {t("About {n} a person a day for food and getting round", { n: toman(Math.round((rate * avg) / 10_000) * 10_000) })}
+        {dot()}
+        {t(SPENDS[spend].help)}
+      </p>
+      <label className="tg-budget">
+        <span>💰 {t("Budget for everyone")}</span>
+        <input
+          inputMode="numeric"
+          enterKeyHint="done"
+          placeholder={t("No budget")}
+          value={draft ?? (plan.budget ? fmtNum(plan.budget) : "")}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+        />
+        <small>{t("toman")}</small>
+      </label>
+      {look && (
+        <div className={`tg-budget-bar ${look.state}`}>
+          <div className="tg-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, look.pct) * 100)}>
+            <i style={{ flexGrow: Math.min(1, look.pct), flexBasis: 0 }} />
+            <i style={{ flexGrow: Math.max(0, 1 - look.pct), flexBasis: 0, background: "none" }} />
+          </div>
+          <p className="small">
+            <b>{look.state === "over" ? t("{n} over budget", { n: toman(-look.left) }) : t("{n} left", { n: toman(look.left) })}</b>
+            {dot()}
+            {t("{a} of {b} planned", { a: toman(look.planned), b: toman(look.budget) })}
+          </p>
+          {look.stayFits != null && <p className="small muted">{t("Stays up to {n} a night still fit", { n: toman(look.stayFits) })}</p>}
+          {look.state === "over" && <p className="small muted">{t("Try thrifty days, fewer nights, or the cheapest ticket on each leg.")}</p>}
+        </div>
+      )}
+    </div>
   );
 }
 
