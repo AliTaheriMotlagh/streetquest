@@ -1137,6 +1137,14 @@ mood scales XP; loot funds research; territory funds the army.
   is a «Compare prices on» link only (its robots.txt keeps crawlers off its API). Elsewhere (Qeshm…) the outing keeps
   its search link. Cached an
   hour; `JABAMA_EVENTS_URL` (`off` disables; through the relay with `jabama` in `RELAY_FOR`).
+  **Respina24** ([respina24.ir](https://respina24.ir/), `lib/travel/respina.ts` + `fromRespina*` in `lib/travel/index.ts`,
+  `RESPINA_URL`): the open JSON its own pages read (robots.txt allows all), paced 60 a minute. Flights, trains and buses
+  join Alibaba's and MrBilit's rows as one more price (the same bus on two sites is matched by company words, minute and
+  VIP — `busId`); its hotels join Jabama's list (a hotel both have shows once; Respina's photo goes first where Jabama's
+  are Alibaba's slow 1–2 MB files), cached 3 h; its outings (Kish's sea fun, Mashhad's tours, a few in Tehran, Shiraz,
+  Tabriz, Nishapur) join «Book online in …», read twice a day. Outings can be searched, and «Everything around {city}
+  on the map» opens the map exploring the city. Photos that never arrive drop out after 20 s (`Gallery.tsx`), the kind's
+  icon showing under a slow one meanwhile.
   **Destination guides** (`lib/travel/guide.ts`, `Travel.tsx` GuideView, `game/GuideMap.tsx`): a stop with a guide
   (Kish: 57 places; since 2026-11-28 also Tehran, Mashhad, Isfahan, Shiraz, Tabriz, Yazd and Qeshm — 15–37 places
   each with their fun: theme and water parks, cable cars and zip-lines, sleds, bowling, escape rooms, zoos, rooftop

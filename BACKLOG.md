@@ -3,6 +3,18 @@
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
 (then delete it next time), add what's new. Last gathered: 2026-12-03, evening (Meet people, 3D sea + chat, SEO pages).
 
+## Respina24, one way out of a panel, switches, play from home in 3D, iPad room (2026-12-03, night) — code, unit tests, fa/tr, README, .env.example
+- **Respina24** source: flights/trains/buses as a third price, hotels joined with Jabama's (photo first), outings in its
+  six cities (`tests/respina.test.ts`, `npm run sources:check` has four Respina rows). Hotel photos: Alibaba's CDN sends
+  1–2 MB files in 10–15 s (some days 502) — kept last, Respina's photo first, kind icon underneath, 20 s stall drop.
+  Left: 14 of Kish's Jabama hotels have only Alibaba photos (Respina lists only hotels with free rooms) → an own image
+  resize/cache proxy would fix it for good (needs `sharp` on the one server; not on Cloudflare).
+- Panels: Back **or** ✕, never both (Sheet); every on/off is one switch style (`role="switch"`); 3D settings open
+  with «Where you drive» (real GPS / anywhere from home) and the GPS banner is a button to it.
+- iPad/desktop: an open side panel reserves its width (`--sheet-room`, simple.css) so the page and tab bar sit beside it.
+- Not done: international (world) tickets and stays — needs a world source (Skyscanner/Booking have no open API; Kiwi
+  Tequila needs a key) → decision for the user.
+
 ## Meet people, 3D sea + chat, «things to do» pages (2026-12-03, evening) — code, unit + e2e tests, fa/tr, README; committed on main
 - **Meet new people** (decision row «Dating» below): card (18+, photo blurred until tapped, interests, here-for), browse
   near/anywhere, like/pass, two likes = match → friends + notification + «Say hello»/video call, matches, unmatch,

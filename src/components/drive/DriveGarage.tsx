@@ -91,7 +91,7 @@ type Props = {
   section?: "garage" | "settings";
 };
 
-export function DriveGarage({ level, vehicle, paint, style, names, quality, autoTier, timeOfDay, weather, fps, locked, ctl, onVehicle, onPaint, onStyle, onNames, onQuality, onTime, onWeather, onCtl, onClose, section, embedded, offFx = [] }: Props) {
+export function DriveGarage({ level, vehicle, paint, style, names, quality, autoTier, timeOfDay, weather, fps, locked, ctl, onVehicle, onPaint, onStyle, onNames, onQuality, onTime, onWeather, onCtl, onClose, section, embedded, offFx = [], top }: Props & { /** Drawn first in the settings (Drive: where you drive). */ top?: React.ReactNode }) {
   const [saver, setSaver] = useState(saverPick);
   const [lowBat, setLowBat] = useState(false);
   useEffect(() => watchBattery((b) => setLowBat(lowBattery(b))), []);
@@ -147,6 +147,7 @@ export function DriveGarage({ level, vehicle, paint, style, names, quality, auto
       )}
       {showSettings && (
         <>
+      {top}
       {ctl && (
         <>
           <b className="small">{t("Steering")}</b>
@@ -238,9 +239,9 @@ function TouchPrefsCard() {
         <input type="range" min={0.5} max={2} step={0.1} value={p.look} onChange={(e) => saveTouchPrefs({ look: Number(e.target.value) })} aria-label={t("Look sensitivity")} />
       </div>
       <div className="tp-row">
-        <label className="small">
-          <input type="checkbox" checked={p.left} onChange={(e) => saveTouchPrefs({ left: e.target.checked })} />
-          {t("Left-handed layout")}
+        <label className="small tgl">
+          <span className="grow">{t("Left-handed layout")}</span>
+          <input type="checkbox" role="switch" checked={p.left} onChange={(e) => saveTouchPrefs({ left: e.target.checked })} />
         </label>
       </div>
     </div>

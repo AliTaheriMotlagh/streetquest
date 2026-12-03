@@ -36,7 +36,7 @@ export function DriveChat({ onClose }: { onClose: () => void }) {
           <button className="dh-x" onClick={() => setWith(null)} aria-label={t("Back")}><Icon name="back" size={16} /></button>
         ) : null}
         <b className="grow" dir="auto">{with_ ? `${with_.avatar} ${with_.username}` : t("Chat with friends")}</b>
-        <button className="dh-x" onClick={onClose} aria-label={t("Close")}><Icon name="close" size={16} /></button>
+        {!with_ && <button className="dh-x" onClick={onClose} aria-label={t("Close")}><Icon name="close" size={16} /></button>}
       </header>
       {with_ ? (
         <Chat room={`dm:${[me.id, with_.id].sort().join(":")}`} />

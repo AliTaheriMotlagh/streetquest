@@ -3,13 +3,14 @@
 // same trip share one request, and each site keeps its own gentle pace (lib/pace.ts). Each site can
 // go through the Iran relay or be switched off (lib/relayUrl.ts):
 //
-//   ALIBABA_URL / MRBILIT_FLIGHT_URL / MRBILIT_TRAIN_URL / JABAMA_URL / JABAMA_EVENTS_URL / ADSB_URL / JAJIGA_URL = "off" | <base>
+//   ALIBABA_URL / MRBILIT_FLIGHT_URL / MRBILIT_TRAIN_URL / JABAMA_URL / JABAMA_EVENTS_URL / ADSB_URL / JAJIGA_URL /
+//   RESPINA_URL = "off" | <base>
 //
 // A site that fails is named in `failed`; the others still answer.
 import { siteBase } from "@/lib/relayUrl";
 import { distanceM, type LatLng } from "@/lib/geo";
 import {
-  CITIES, cityByKey, cityHas, MODE_KEYS, fromAlibabaBuses, fromAlibabaFlights, fromAlibabaTrains, fromJabama, fromMrbilitFlights, fromMrbilitTrains, mergeTrips, type City, type Mode, type Route, type Stay, type Trip,
+  CITIES, cityByKey, cityHas, MODE_KEYS, fromAlibabaBuses, fromAlibabaFlights, fromAlibabaTrains, fromJabama, fromMrbilitFlights, fromMrbilitTrains, fromRespinaBuses, fromRespinaFlights, fromRespinaTrains, isoDay, mergeTrips, respinaSlug, type City, type Mode, type Route, type Stay, type Trip,
 } from "@/lib/travel";
 import { fromAdsb, iranTime, mergePlanes, scheduledPlane, type Plane, type Scheduled } from "@/lib/flights";
 import { cached, getJson, getText } from "./localData";
@@ -17,6 +18,7 @@ import { ndjsonStream } from "@/lib/ndjson";
 import { compareLinks, mergeOffers, readable, type SourceOffer, type SourceQuery, type SourceSite } from "@/lib/travel/sources";
 import { fromJabamaEvents, jabamaCity, type Experience } from "@/lib/travel/experiences";
 import { fromKishTakhfif } from "@/lib/travel/kishTakhfif";
+import { borrowPhotos, fromRespinaHotels, fromRespinaTourism, notListed, respinaTourismSlug } from "@/lib/travel/respina";
 import { warmCities, warmSearches } from "@/lib/travel/warm";
 
 const MIN = 60_000;
@@ -42,6 +44,7 @@ const base = {
   adsb: () => siteBase("adsb", process.env.ADSB_URL, "https://api.adsb.lol/v2"),
   jajiga: () => siteBase("jajiga", process.env.JAJIGA_URL, "https://www.jajiga.com"),
   kishTakhfif: () => siteBase("kishtakhfif", process.env.KISHTAKHFIF_URL, "https://kish-takhfif.com"),
+  respina: () => siteBase("respina", process.env.RESPINA_URL, "https://respina24.ir"),
 };
 /** Where each readable source site is fetched from (its own origin, or the relay / off). */
 const SOURCE_BASE: Partial<Record<SourceSite, { origin: string; base: () => string | null }>> = { jajiga: { origin: "https://www.jajiga.com", base: base.jajiga } };
@@ -66,8 +69,15 @@ async function alibabaTwoStep(start: () => Promise<{ result?: { requestId?: stri
 
 type Source = { site: string; run: () => Promise<Trip[] | null> };
 function sources(mode: Mode, r: Route): Source[] {
-  const a = base.alibaba(), mf = base.mrbilitFlight(), mt = base.mrbilitTrain();
+  const a = base.alibaba(), mf = base.mrbilitFlight(), mt = base.mrbilitTrain(), rs = base.respina();
   const out: Source[] = [];
+  // Respina24: one open POST a mode, prices in toman (lib/travel/index.ts fromRespina*).
+  if (rs && mode === "flight" && r.from.iata && r.to.iata)
+    out.push({ site: "respina", run: async () => { const j = await getJson(`${rs}/flight/Availability`, { from: r.from.iata, to: r.to.iata, adult: 1, child: 0, infant: 0, departureDate: r.date, currency: "TMN", type: "", source: "nuxt", META: 6, newver: true }); return j ? fromRespinaFlights(j, r) : null; } }); // prettier-ignore
+  if (rs && mode === "train" && r.from.train != null && r.to.train != null)
+    out.push({ site: "respina", run: async () => { const j = await getJson(`${rs}/train/getTrainAjax/json`, { DepartureGotrain: r.date, DepartureReturntrain: null, "count-passengertrain": 1, destinationtrain: respinaSlug(r.to.key), sourcetrain: respinaSlug(r.from.key), iscar: "0", iscoupe: "0", ishotel: "0", isreturn: "0", "type-tickettrain": "3", type: "" }); return j ? fromRespinaTrains(j, r) : null; } }); // prettier-ignore
+  if (rs && mode === "bus" && r.from.bus && r.to.bus)
+    out.push({ site: "respina", run: async () => { const j = await getJson(`${rs}/bus/getBusAjax`, { sourcebus: respinaSlug(r.from.key), destinationbus: respinaSlug(r.to.key), DepartureGobus: r.date, type: "" }); return j ? fromRespinaBuses(j, r) : null; } }); // prettier-ignore
   if (mode === "flight" && r.from.iata && r.to.iata) {
     if (a)
       out.push({
@@ -128,30 +138,53 @@ export async function tripsBetween(fromKey: string, toKey: string, date: string,
   return { trips: mergeTrips(lists), failed, none };
 }
 
+/** Respina24's hotels in a city (tonight-ish: tomorrow for one night), cached like Jabama's pages. */
+function respinaHotels(c: City, near: LatLng | null): Promise<Stay[] | null> {
+  const root = base.respina();
+  if (!root) return Promise.resolve(null);
+  const day = isoDay(Date.now(), 1), next = isoDay(Date.now(), 2);
+  return cached<unknown>(`rs:hotels:${c.key}:${day}`, STAYS_TTL, () =>
+    getJson(`${root}/nuxtApi/hotel/getCityHotels`, { city: respinaSlug(c.key), startDate: day, endDate: next, type: "all", roomType: "0", first: true, searchId: null }),
+  )
+    .catch(() => null)
+    .then((j) => {
+      const list = j ? fromRespinaHotels(j, c.key, near) : [];
+      return list.length ? list : null;
+    });
+}
+
 /**
  * Each page of a city's places to stay, as its own promise (Jabama's villas, suites and flats are its
  * `city-<key>` list; its hotels a separate `hotels-<key>` list (Alibaba's) the first never contains — a
- * few pages each, 40 a page), nearest to `here` when given. Null: the city or the site is unknown.
+ * few pages each, 40 a page), nearest to `here` when given; then Respina24's hotels. A Jabama hotel whose
+ * photos are on Alibaba's dead CDN takes Respina's photo of the same hotel (lib/travel/respina.ts joinHotels),
+ * and Respina's last "page" is only the hotels Jabama doesn't have. Null: the city or every site is unknown.
  */
 function stayPages(cityKey: string, here?: LatLng | null): Promise<Stay[] | null>[] | null {
   const c = cityByKey(cityKey), root = base.jabama();
-  if (!c || !root) return null;
-  const lists = [
+  if (!c || (!root && !base.respina())) return null;
+  const near = here ?? (c.lat != null ? { lat: c.lat, lng: c.lng! } : null);
+  const rs = respinaHotels(c, near);
+  const lists = !root ? [] : [
     ...[1, 2, 3].map((page) => ({ key: `jb:city:${c.key}:${page}`, url: `${root}/v4/keyword/city-${c.key}?allowEmptyCity=true&hasUnitRoom=true&platform=desktop`, page })),
     ...[1, 2].map((page) => ({ key: `jb:hotels:${c.key}:${page}`, url: `${root}/v4/keyword/hotels-${c.key}?allowEmptyCity=true&platform=desktop`, page })),
   ];
-  const near = here ?? (c.lat != null ? { lat: c.lat, lng: c.lng! } : null);
-  return lists.map((l) =>
+  const jb = lists.map((l) =>
     cached<unknown>(l.key, STAYS_TTL, () => getJson(l.url, { "page-number": l.page, "page-size": 40 }))
       .catch(() => null)
       .then((p) => (p ? fromJabama(p, near, c.key) : null)),
   );
+  // Jabama's pages wait for Respina's answer (cached, quick) to borrow its photos; Respina's own page waits for all of
+  // Jabama's to leave out the hotels already listed.
+  const withPhotos = jb.map((p) => p.then(async (list) => (list ? borrowPhotos(list, (await rs) ?? [], c.fa) : null)));
+  const rest = rs.then(async (theirs) => (theirs ? notListed((await Promise.all(jb)).flatMap((l) => l ?? []), theirs, c.fa) : null));
+  return [...withPhotos, rest];
 }
 
-/** Places to stay in a city (Jabama's list, its own order), nearest to `here` measured when given. */
+/** Places to stay in a city (Jabama's list, its own order, then Respina's other hotels), nearest to `here` measured when given. */
 export async function staysIn(cityKey: string, here?: LatLng | null): Promise<{ stays: Stay[]; failed: boolean }> {
   const pages = stayPages(cityKey, here);
-  if (!pages) return { stays: [], failed: !base.jabama() };
+  if (!pages) return { stays: [], failed: true };
   const got = await Promise.all(pages);
   return { stays: uniqueStays(got.flatMap((p) => p ?? [])), failed: got.every((p) => !p) };
 }
@@ -174,11 +207,18 @@ export function streamStays(cityKey: string, here?: LatLng | null): ReadableStre
 }
 
 /**
- * Things to book in a city (Jabama Events — lib/travel/experiences.ts): tours, walks, workshops, shows, with their
- * price a person, next date and reviews; two pages (40), cached an hour. `covered`: the site has the city at all.
+ * Things to book in a city: Jabama Events' tours, walks, workshops and shows (lib/travel/experiences.ts; two pages,
+ * 40, cached an hour) — on Kish, kish-takhfif.com's activities instead — and Respina24's outings in the six cities it
+ * sells them in (lib/travel/respina.ts). `covered`: some site has the city at all.
  */
 export async function experiencesIn(cityKey: string): Promise<{ experiences: Experience[]; covered: boolean; failed: boolean }> {
-  if (cityKey === "kish") return kishExperiences();
+  const [own, rs] = await Promise.all([cityKey === "kish" ? kishExperiences() : jabamaExperiences(cityKey), respinaOutings(cityKey)]);
+  if (!rs) return own;
+  const experiences = [...own.experiences, ...rs.list];
+  return { experiences, covered: true, failed: rs.failed && (own.failed || !own.covered) };
+}
+
+async function jabamaExperiences(cityKey: string): Promise<{ experiences: Experience[]; covered: boolean; failed: boolean }> {
   const slug = jabamaCity(cityKey), root = base.jabamaEvents();
   if (!slug || !root) return { experiences: [], covered: !!slug, failed: !!slug && !root };
   const first = await cached<unknown>(`je:${slug}:1`, EXPERIENCES_TTL, () => getJson(`${root}/events?city=${slug}`)).catch(() => null);
@@ -189,6 +229,28 @@ export async function experiencesIn(cityKey: string): Promise<{ experiences: Exp
   const seen = new Set<string>();
   const experiences = [first, second].flatMap((p) => fromJabamaEvents(p)).filter((e) => !seen.has(e.id) && !!seen.add(e.id));
   return { experiences, covered: true, failed: !first };
+}
+
+/** Respina24's outings in a city: everything it lists there (a few in most cities); where that's long — Kish, one row
+ *  per outing and day, 1,200+ — just the next two days (one row per outing and day; perPage tops out at 50). Two pages
+ *  at most, read twice a day. Null: it doesn't sell outings there (or is off). */
+const RESPINA_FUN_TTL = 12 * 60 * MIN;
+type RsPage = { list?: unknown[]; category?: unknown[]; pagination?: { total?: number; hasNext?: boolean } };
+async function respinaOutings(cityKey: string): Promise<{ list: Experience[]; failed: boolean } | null> {
+  const slug = respinaTourismSlug(cityKey), root = base.respina();
+  if (!slug || !root) return null;
+  const from = isoDay(Date.now(), 1), to = isoDay(Date.now(), 2);
+  const page = (n: number, dated: boolean) =>
+    cached<RsPage>(`rs:fun:${slug}:${dated ? from : "all"}:${n}`, RESPINA_FUN_TTL, async () => {
+      const j = await getJson<RsPage>(`${root}/apiTourism/getTravelsSearch`, { city: slug, page: n, perPage: 50, sort: "cheap", ...(dated ? { dateFrom: from, dateTo: to } : {}) });
+      return Array.isArray(j?.list) ? j : null;
+    }).catch(() => null);
+  let first = await page(1, false);
+  const dated = (first?.pagination?.total ?? 0) > 100;
+  if (dated) first = (await page(1, true)) ?? first;
+  const second = first?.pagination?.hasNext ? await page(2, dated) : null;
+  const joined = first ? { ...first, list: [...(first.list ?? []), ...(second?.list ?? [])] } : null;
+  return { list: fromRespinaTourism(joined, cityKey), failed: !first };
 }
 
 /** Kish's activities and vouchers on kish-takhfif.com (lib/travel/kishTakhfif.ts): its whole shop is one request (66

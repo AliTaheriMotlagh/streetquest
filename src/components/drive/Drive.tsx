@@ -3544,7 +3544,12 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       <a className="drive-credit" href="/credits" target="_blank" rel="noreferrer">© OpenStreetMap · {t("3D cars")}</a>
       {/* Stacked, so two never sit on top of each other. */}
       <div className="drive-notes">
-        {!canDrive && <div className={`drive-banner ${gpsNoteSmall ? "small" : ""}`}><Icon name="walk" size={16} />{gpsNoteSmall ? t("Real GPS") : t("Following your real GPS — switch to Play from home to drive anywhere")}</div>}
+        {!canDrive && (
+          <button type="button" className={`drive-banner tap ${gpsNoteSmall ? "small" : ""}`} onClick={() => setMenu("settings")} aria-label={t("Where you drive")}>
+            <Icon name="walk" size={16} />
+            {gpsNoteSmall ? t("Real GPS") : t("Following your real GPS — tap to drive anywhere")}
+          </button>
+        )}
         {!bootGone && <DriveBoot boot={boot} onSkip={() => (skipBoot.current = true)} onExit={onExit} onGone={() => setBootGone(true)} />}
         {boot.done && hud?.village && hud.loading > 0 && (
           <div className="drive-loading">
@@ -3648,6 +3653,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
           <DriveGarage
             embedded
             section="settings"
+            top={S.remoteEnabled && !sim ? <WhereYouDrive /> : null}
             level={me?.level ?? 1}
             vehicle={vehicle}
             paint={paint}
@@ -3790,4 +3796,31 @@ function paintGauge(el: HTMLDivElement | null, g: { speed: number; dial: number;
   text(".dg-unit", g.flying ? `↥ ${fmtNum(g.alt)} m` : t("km/h"));
   text(".dg-gear", g.gear ?? "");
   el.classList.toggle("redline", !g.flying && g.rpm > 0.88);
+}
+
+/**
+ * Where you drive in 3D (Menu → Settings): following your real GPS (the city moves with you; you can look, not drive
+ * away), or anywhere from home (the car is yours to drive; the map's "from home" mode — `me.remotePlay`).
+ */
+function WhereYouDrive() {
+  const { me, setHomeMode } = useGame();
+  const home = !!me?.remotePlay;
+  const [busy, setBusy] = useState(false);
+  const pick = async (on: boolean) => {
+    if (on === home || busy) return;
+    setBusy(true);
+    await setHomeMode(on).finally(() => setBusy(false));
+  };
+  return (
+    <>
+      <b className="small">{t("Where you drive")}</b>
+      <div className="seg" role="radiogroup" aria-label={t("Where you drive")}>
+        <Button role="radio" aria-checked={!home} disabled={busy} className={`btn small ${!home ? "yellow" : "ghost"}`} onClick={() => void pick(false)}>🚶 {t("My real GPS")}</Button>
+        <Button role="radio" aria-checked={home} disabled={busy} className={`btn small ${home ? "yellow" : "ghost"}`} onClick={() => void pick(true)}>🛋️ {t("Anywhere (from home)")}</Button>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        {home ? t("Drive and walk anywhere in the city — your real position isn't used.") : t("The 3D city follows where you really are. Pick «Anywhere» to drive wherever you like.")}
+      </p>
+    </>
+  );
 }

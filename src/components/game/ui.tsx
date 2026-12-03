@@ -59,7 +59,8 @@ export const MoveIcon = () => <>{useGame().moveIcon}</>;
 
 /**
  * A panel. `onBack`: it was opened from another one (a restaurant from the product list): a ‹
- * button goes back there, and so does the phone's Back; without it Back closes it.
+ * button goes back there, and so does the phone's Back, and there's no ✕ beside it (two ways out
+ * confused people on phones); without it ✕ and Back close it. Swiping it down still closes it all.
  */
 export function Sheet({ title, onClose, onBack, children, peek, actions, help, tall, hidden }: { title: string; onClose: () => void; onBack?: () => void; children: React.ReactNode; peek?: boolean; actions?: React.ReactNode; help?: string; tall?: boolean; /** Kept (state, scroll, Back) but not shown: a page opened from it is on top. */ hidden?: boolean }) {
   // "How this works": the first time, a one-line hint at the top that opens the card; after
@@ -113,7 +114,8 @@ export function Sheet({ title, onClose, onBack, children, peek, actions, help, t
             ?
           </button>
         )}
-        {!page && (
+        {/* One way out at a time: ‹ when it came from another panel (the phone's Back does the same), ✕ when it didn't. */}
+        {!page && !onBack && (
           <button className="close" onClick={onClose} aria-label={t("Close")}>
             ✕
           </button>

@@ -237,3 +237,5 @@ html[lang="en"] .pm-scroll b.small { text-transform: uppercase; letter-spacing: 
 @media (orientation: landscape) and (max-height: 500px) { .swing-hud { top: calc(60px + var(--safe-t)); padding-block: 2px; font-size: 14px; } }
 .cp-btn.hook { border-color: #ffc93c; }
 .cp-btn.hook.on { background: #ffc93c; color: #1a1200; }
+/* The "Real GPS" note is a button: it opens Menu → Settings → Where you drive. */
+.drive-banner.tap { pointer-events: auto; cursor: pointer; font: inherit; font-size: 12px; }

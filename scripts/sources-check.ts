@@ -17,6 +17,9 @@ const bySite = (stores: unknown, site: string) => (Array.isArray(stores) ? store
 
 type Check = { name: string; url: string; count: (j: J) => number; known?: string };
 const at = (p: { lat: number; lng: number }) => `lat=${p.lat}&lng=${p.lng}`;
+/** Trips Respina24 sells (an offer of its own on the merged row). */
+const respinaOffers = (trips: unknown) => (Array.isArray(trips) ? (trips as { offers?: { source?: string }[] }[]).filter((t) => t.offers?.some((o) => o.source === "respina")).length : 0);
+
 const CHECKS: Check[] = [
   { name: "Snappfood (food near)", url: `/api/local?near=1&${at(TEHRAN)}`, count: (j) => len(j.vendors) },
   { name: "Divar (ads near)", url: `/api/local?divar=1&${at(TEHRAN)}`, count: (j) => len(j.areas) },
@@ -35,6 +38,10 @@ const CHECKS: Check[] = [
   { name: "Stays Tehran (Jajiga offers)", url: `/api/travel?offers=stay&city=tehran`, count: (j) => len(j.offers) },
   { name: "Experiences Tehran (Jabama Events)", url: `/api/travel?experiences=tehran`, count: (j) => len(j.experiences) },
   { name: "Kish fun (kish-takhfif)", url: `/api/travel?experiences=kish`, count: (j) => len(j.experiences) },
+  { name: "Respina24 flights", url: `/api/travel?trips=1&from=tehran&to=kish&date=${day(2)}&modes=flight`, count: (j) => respinaOffers(j.trips) },
+  { name: "Respina24 trains + buses", url: `/api/travel?trips=1&from=tehran&to=mashhad&date=${day(2)}&modes=train,bus`, count: (j) => respinaOffers(j.trips) },
+  { name: "Respina24 hotels (Kish)", url: `/api/travel?stays=kish`, count: (j) => (Array.isArray(j.stays) ? (j.stays as { source?: string }[]).filter((s) => s.source === "respina").length : 0) },
+  { name: "Respina24 outings (Shiraz)", url: `/api/travel?experiences=shiraz`, count: (j) => (Array.isArray(j.experiences) ? (j.experiences as { site?: string }[]).filter((e) => e.site === "respina").length : 0) },
   { name: "Kish food (Snappfood)", url: `/api/local?near=1&${at(KISH)}`, count: (j) => len(j.vendors) },
 ];
 

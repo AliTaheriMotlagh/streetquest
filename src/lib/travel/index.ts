@@ -14,7 +14,7 @@ import { msg, dot } from "../i18n";
 import HUBS from "./hubs.generated.json";
 
 export type Mode = "flight" | "train" | "bus";
-export type TripSource = "alibaba" | "mrbilit";
+export type TripSource = "alibaba" | "mrbilit" | "respina";
 export const MODES: Record<Mode, { emoji: string; label: string }> = {
   flight: { emoji: "✈️", label: msg("Flights") },
   train: { emoji: "🚆", label: msg("Trains") },
@@ -26,6 +26,7 @@ export const MODE_KEYS = Object.keys(MODES) as [Mode, ...Mode[]];
 export const TRAVEL_SITES = {
   alibaba: { name: msg("Alibaba"), color: "#fdb713", reads: true },
   mrbilit: { name: msg("MrBilit"), color: "#0f6dd6", reads: true },
+  respina: { name: msg("Respina24"), color: "#e1251b", reads: true },
   jabama: { name: msg("Jabama"), color: "#ff7a00", reads: true },
   bookingir: { name: msg("Booking.ir"), color: "#2a62a8", reads: false },
 } as const;
@@ -227,6 +228,7 @@ export function bookUrl(site: TravelSite, mode: Mode, r: Route): string {
     if (mode === "train") return `https://www.alibaba.ir/train/${r.from.iata ?? r.from.key.toUpperCase().slice(0, 3)}-${r.to.iata ?? r.to.key.toUpperCase().slice(0, 3)}?adult=1&child=0&infant=0&departing=${j}&ticketType=Family&isExclusive=false`;
     return `https://www.alibaba.ir/bus/${r.from.bus}-${r.to.bus}?departing=${j}`;
   }
+  if (site === "respina") return mode === "flight" && r.from.iata && r.to.iata ? `https://respina24.ir/flight/${r.from.iata}-${r.to.iata}` : `https://respina24.ir/${mode}/${respinaSlug(r.from.key)}-${respinaSlug(r.to.key)}`;
   if (site === "mrbilit") return mode === "flight" ? `https://mrbilit.com/flights/${r.from.iata}-${r.to.iata}?departureDate=${r.date}&adultCount=1` : mode === "train" ? `https://mrbilit.com/trains/${r.from.key}-${r.to.key}?departureDate=${r.date}&adultCount=1` : "https://mrbilit.com/bus";
   return "https://www.alibaba.ir/";
 }
@@ -405,7 +407,7 @@ export function fromAlibabaBuses(json: unknown, r: Route): Trip[] {
   return list
     .filter((b) => b.departureDateTime && b.price)
     .map((b) => ({
-      id: `bus:${tidy(b.companyName)}:${local(b.departureDateTime)}:${tidy(b.busType)}`,
+      id: busId(b.companyName, local(b.departureDateTime), b.busType),
       mode: "bus" as const,
       from: r.from.key,
       to: r.to.key,
@@ -425,6 +427,114 @@ export function fromAlibabaBuses(json: unknown, r: Route): Trip[] {
       features: b.distance ? [`${Math.round(b.distance)} km`] : [],
       offers: [{ source: "alibaba" as const, price: toman(b.price), url: bookUrl("alibaba", "bus", r) }],
     }));
+}
+
+// ---- Respina24 (respina24.ir; its own open JSON, the same calls its pages make — robots.txt allows everything):
+//   POST /flight/Availability {from, to, departureDate, currency: "TMN", …} → { list }      prices TOMAN
+//   POST /train/getTrainAjax/json {sourcetrain, destinationtrain, DepartureGotrain, …} → { data: { Go } }  TOMAN
+//   POST /bus/getBusAjax {sourcebus, destinationbus, DepartureGobus} → { data }               TOMAN
+// Its city slugs are ours without dashes, Isfahan is "esfahan".
+const RESPINA_SLUG: Record<string, string> = { isfahan: "esfahan" };
+export const respinaSlug = (key: string) => RESPINA_SLUG[key] ?? key.replace(/-/g, "");
+/** "1:45" → 105. */
+const hm = (s?: string | null) => (s ? hhmm(s) : undefined);
+/** The arrival on the clock after `depart` (the next day when the clock time is earlier). */
+function arrivalAfter(depart: string, clock?: string | null): string | undefined {
+  const m = hm(clock), d = Date.parse(`${depart}Z`);
+  if (m == null || Number.isNaN(d)) return undefined;
+  const day = depart.slice(0, 10), at = Date.parse(`${day}T00:00:00Z`) + m * 60_000;
+  return new Date(at < d ? at + 86_400_000 : at).toISOString().slice(0, 19);
+}
+type RsFlight = { flightNumber?: string; airlineCode?: string; airelineNamePersian?: string; airlineName?: string; airlineLogo?: string; departureDate?: string; departureTime?: string; arrivalDateMiladi?: string; arrivalTime?: string; flightDuration?: string; adultPrice?: number; capacity?: number; cobin?: string; cobinPersian?: string; aircraft?: string; type?: string; stops?: number; Baggage?: string; refundable?: boolean; from_airport_name?: string; to_airport_name?: string; isInternational?: number };
+export function fromRespinaFlights(json: unknown, r: Route): Trip[] {
+  const list = (json as { list?: RsFlight[] })?.list ?? [];
+  return list
+    .filter((f) => f.departureDate && f.departureTime && f.adultPrice && !f.isInternational)
+    .map((f) => {
+      const depart = `${f.departureDate}T${f.departureTime}:00`.slice(0, 19);
+      const arrive = f.arrivalDateMiladi && f.arrivalTime ? `${f.arrivalDateMiladi}T${f.arrivalTime}:00`.slice(0, 19) : arrivalAfter(depart, f.arrivalTime);
+      const kg = f.Baggage?.match(/\d+/)?.[0];
+      return {
+        id: flightId(f.flightNumber, depart, cabinCode(f.cobin)),
+        mode: "flight" as const,
+        from: r.from.key,
+        to: r.to.key,
+        fromPlace: tidy(f.from_airport_name) || r.from.airport,
+        toPlace: tidy(f.to_airport_name) || r.to.airport,
+        depart,
+        arrive,
+        minutes: hm(f.flightDuration) ?? minutesBetween(depart, arrive),
+        price: f.adultPrice!,
+        seats: f.capacity,
+        company: tidy(f.airelineNamePersian) || AIRLINES[f.airlineCode ?? ""] || f.airlineName || "",
+        logo: f.airlineLogo || airlineLogo(f.airlineCode),
+        number: `${f.airlineCode ?? ""}${f.flightNumber ?? ""}`,
+        klass: tidy(f.cobinPersian) || tidy(f.cobin),
+        vehicle: f.aircraft,
+        refundable: f.refundable,
+        charter: f.type === "charter",
+        stops: f.stops ?? 0,
+        features: kg && kg !== "0" ? [`🧳 ${kg} kg`] : [],
+        offers: [{ source: "respina" as const, price: f.adultPrice!, url: bookUrl("respina", "flight", r) }],
+      };
+    });
+}
+type RsTrain = { number?: string; wagonname?: string; moveDate?: string; TimeOfArrival?: string; capacity?: number; price2?: number; discountprice?: number; isCompartment?: string; compartmentCapicity?: string; airConditioning?: string; media?: string; Ownerfa?: string; refundWithoutPenaltyAmount?: string };
+export function fromRespinaTrains(json: unknown, r: Route): Trip[] {
+  const list = (json as { data?: { Go?: RsTrain[] } })?.data?.Go ?? [];
+  return list
+    .filter((x) => x.moveDate && (x.discountprice || x.price2) && (x.capacity ?? 1) > 0)
+    .map((x) => {
+      const depart = local(x.moveDate), price = (x.discountprice || x.price2)!;
+      // trainTrip takes rials (the other sites'); Respina's are toman.
+      return trainTrip(r, "respina", {
+        number: String(x.number ?? ""), depart, arrive: arrivalAfter(depart, x.TimeOfArrival), price: price * 10, was: x.price2 && x.price2 > price ? x.price2 * 10 : undefined, seats: x.capacity, wagon: x.wagonname, company: x.Ownerfa,
+        compartment: x.isCompartment === "1" ? Number(x.compartmentCapicity) || undefined : undefined, features: [x.airConditioning === "true" && "❄️", x.media === "true" && "📺"].filter(Boolean) as string[],
+      });
+    });
+}
+type RsBus = { company?: string; deparureDate?: string; deparureTime?: string; busType?: string; typeBus?: string; source?: string; destination?: string; capacity?: number; fullprice?: number; newprice?: number; img?: string };
+export function fromRespinaBuses(json: unknown, r: Route): Trip[] {
+  const list = (json as { data?: RsBus[] })?.data;
+  if (!Array.isArray(list)) return [];
+  const out: Trip[] = [];
+  for (const b of list) {
+    const price = b.newprice || b.fullprice;
+    const d = b.deparureDate?.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    if (!price || !d || !b.deparureTime) continue;
+    // Respina writes the day in the Persian calendar: the route's day, or the next when it's a day on.
+    const day = jalaliIso(r.date) === `${d[1]}-${d[2].padStart(2, "0")}-${d[3].padStart(2, "0")}` ? r.date : isoDay(Date.parse(`${r.date}T12:00:00Z`) - 3.5 * 3600_000, 1);
+    const depart = `${day}T${b.deparureTime.padStart(5, "0")}:00`;
+    out.push({
+      id: busId(b.company, depart, `${b.typeBus ?? ""} ${b.busType ?? ""}`),
+      mode: "bus",
+      from: r.from.key,
+      to: r.to.key,
+      fromPlace: tidy(b.source) || r.from.fa,
+      toPlace: tidy(b.destination) || r.to.fa,
+      depart,
+      minutes: busMinutes(null, r.from, r.to),
+      about: true,
+      price,
+      seats: b.capacity,
+      company: tidy(b.company),
+      logo: b.img || undefined,
+      klass: tidy(b.busType?.split("/")[0]),
+      stops: 0,
+      features: [],
+      offers: [{ source: "respina", price, url: bookUrl("respina", "bus", r) }],
+    });
+  }
+  return out;
+}
+/**
+ * The same bus on two sites: its company (the words of its name, without "تعاونی", numbers and the like — the sites
+ * write "تعاونی ۴ میهن نور" and "میهن نور") at the same minute, VIP or not.
+ */
+export function busId(company: string | undefined, depart: string, type: string | undefined): string {
+  const words = (company ?? "").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u200c\u200d0-9۰-۹()«»"\-_.]/g, " ").split(/\s+/).filter((w) => w && !/^(تعاونی|شماره|شرکت|مسافربری|سهامی|خاص|حمل|نقل|و|اتوبوسرانی|مسافری)$/.test(w));
+  const vip = /vip|وی ?آی ?پی|2\s*\+\s*1|۲\s*\+\s*۱/i.test(type ?? "") ? "v" : "n";
+  return `bus:${[...new Set(words)].sort().join("-")}:${depart}:${vip}`;
 }
 
 /** One row per trip: offers from several sites joined (cheapest first; the row takes the cheapest's price). */
@@ -527,7 +637,7 @@ export const STAY_KINDS: Record<StayKind, { emoji: string; label: string }> = {
   room: { emoji: "🚪", label: msg("Rooms") },
   hostel: { emoji: "🎒", label: msg("Hostels & inns") },
 };
-export type Stay = { id: string; source: "jabama"; name: string; kind: StayKind; city: string; lat?: number; lng?: number; dist?: number; price: number; was?: number; rating?: number; reviews?: number; capacity?: number; bedrooms?: number; photo: string; photos: string[]; url: string; verified?: boolean; instant?: boolean; minNights?: number; stars?: number; amenities?: Amenity[] };
+export type Stay = { id: string; source: "jabama" | "respina"; name: string; kind: StayKind; city: string; lat?: number; lng?: number; dist?: number; price: number; was?: number; rating?: number; reviews?: number; capacity?: number; bedrooms?: number; photo: string; photos: string[]; url: string; verified?: boolean; instant?: boolean; minNights?: number; stars?: number; amenities?: Amenity[] };
 /** What a place to stay offers, as the filters and the card show it (Jabama's names folded into these). */
 export type Amenity = "pool" | "parking" | "wifi" | "breakfast" | "restaurant" | "gym" | "spa" | "elevator" | "kitchen" | "aircon" | "pets";
 export const AMENITIES: Record<Amenity, { emoji: string; label: string }> = {
@@ -562,6 +672,16 @@ const KIND_OF: Record<string, StayKind> = {
 type JbItem = { id?: string; code?: number; name?: string; type?: string; placeType?: string; image?: string; images?: string[]; location?: { city?: string; geo?: { lat?: number; long?: number } }; price?: { perNight?: number | null; mainPrice?: number; discountedPrice?: number; discountPercent?: number }; min_price?: number; rate_review?: { score?: number; count?: number } | null; capacity?: { base?: number; extra?: number }; accommodationMetrics?: { bedroomsCount?: number }; verified?: boolean; reservation_type?: string; min_night?: number; kind?: string; star?: number; amenities?: { name?: string }[] };
 /** Jabama's villas/suites (kind "accommodation", `city-<key>`) and hotels (kind "hotel", `hotels-<key>`).
  *  Hotels have no page of their own the game can link (they're Alibaba's), so they open the city's hotel list. */
+/**
+ * Jabama lists its hotels with Alibaba's photos, and Alibaba's CDN answers 502 or nothing for those paths (every one
+ * tried, 2026-12-03 — its airline logos still load): they're left out, and Respina's photo of the hotel stands in.
+ */
+/** Alibaba's hotel photos (on many of Jabama's hotels): full-size files of 1–2 MB that take 10–15 s, and some days the
+ *  CDN answers 502 for them (2026-12-03). They go last, and another site's photo of the same hotel goes first. */
+const SLOW_PHOTO = /^https?:\/\/cdn\.alibaba\.ir\/(inh|ostorage)\//;
+export const slowPhoto = (u: string) => SLOW_PHOTO.test(u);
+/** Quick photos first (the list's order otherwise kept). */
+export const quickFirst = (list: string[]) => [...list.filter((u) => !slowPhoto(u)), ...list.filter(slowPhoto)];
 export function fromJabama(json: unknown, here?: LatLng | null, cityKey?: string): Stay[] {
   const items = (json as { result?: { items?: JbItem[] } })?.result?.items ?? [];
   return items
@@ -587,8 +707,8 @@ export function fromJabama(json: unknown, here?: LatLng | null, cityKey?: string
         reviews: i.rate_review?.count || undefined,
         capacity: (i.capacity?.base ?? 0) + (i.capacity?.extra ?? 0) || undefined,
         bedrooms: i.accommodationMetrics?.bedroomsCount || undefined,
-        photo: i.image ?? i.images?.[0] ?? "",
-        photos: (i.images ?? []).slice(0, 8),
+        photo: quickFirst([i.image, ...(i.images ?? [])].filter((u): u is string => !!u))[0] ?? "",
+        photos: quickFirst((i.images ?? []).filter(Boolean)).slice(0, 8),
         url: hotel ? `https://www.jabama.com/hotels-${cityKey ?? ""}` : `https://www.jabama.com/stay/${type || "suite"}-${i.code}`,
         verified: i.verified,
         instant: i.reservation_type === "instant",

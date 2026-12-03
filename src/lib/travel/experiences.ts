@@ -7,6 +7,7 @@
 // Kish's come from kish-takhfif.com instead (lib/travel/kishTakhfif.ts); other cities it doesn't cover (Qeshm…) keep
 // the planner's search link.
 import type { Activity } from "./activities";
+import { respinaTourismSlug, respinaTourismUrl } from "./respina";
 import { msg } from "../i18n";
 
 /** Our city keys → Jabama Events' city slugs (only the cities it has things in). */
@@ -37,7 +38,7 @@ export type Experience = {
   was?: number;
   /** Not Jabama Events' (lib/travel/kishTakhfif.ts): its own page, and which site sells it. */
   url?: string;
-  site?: "kishtakhfif";
+  site?: "kishtakhfif" | "respina";
 };
 
 const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -110,8 +111,11 @@ export function matchExperience(a: Pick<Activity, "q">, list: readonly Experienc
 export const experienceUrl = (e: Pick<Experience, "id" | "url">) => e.url ?? `https://jabama.events/events/${encodeURIComponent(e.id)}`;
 export const cityExperiencesUrl = (slug: string) => `https://jabama.events/all?city=${encodeURIComponent(slug)}`;
 /** The site an experience is booked on (its name for the leave dialog). */
-export const experienceSite = (e: Pick<Experience, "site">) => (e.site === "kishtakhfif" ? msg("Kish Takhfif") : msg("Jabama Events"));
-/** Cities whose outings have a bookable list: Jabama Events' cities, and Kish (kish-takhfif.com). */
-export const bookableCity = (city: string) => jabamaCity(city) ?? (city === "kish" ? "kish" : null);
+export const experienceSite = (e: Pick<Experience, "site">) => (e.site === "kishtakhfif" ? msg("Kish Takhfif") : e.site === "respina" ? msg("Respina24") : msg("Jabama Events"));
+/** Cities whose outings have a bookable list: Jabama Events' cities, Kish (kish-takhfif.com) and Respina24's six. */
+export const bookableCity = (city: string) => jabamaCity(city) ?? (city === "kish" ? "kish" : respinaTourismSlug(city));
 /** Where to see everything bookable in a city. */
-export const bookableCityUrl = (city: string) => (city === "kish" ? "https://kish-takhfif.com/shop/" : jabamaCity(city) ? cityExperiencesUrl(jabamaCity(city)!) : null);
+export const bookableCityUrl = (city: string) =>
+  city === "kish" ? "https://kish-takhfif.com/shop/" : jabamaCity(city) ? cityExperiencesUrl(jabamaCity(city)!) : respinaTourismSlug(city) ? respinaTourismUrl(city) : null;
+/** The site that list is on (for the leave dialog). */
+export const bookableCitySite = (city: string) => (city === "kish" ? msg("Kish Takhfif") : jabamaCity(city) ? msg("Jabama Events") : msg("Respina24"));

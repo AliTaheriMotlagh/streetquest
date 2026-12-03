@@ -1,7 +1,8 @@
 /* Photo galleries (components/game/Gallery.tsx): swipe, dots, count, arrows; full screen with thumbnails. */
 .gl { position: relative; width: 100%; overflow: hidden; border-radius: inherit; background: #0d1018; isolation: isolate; }
 .gl-empty { display: grid; place-items: center; font-size: 42px; }
-.gl-strip { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.gl-under { position: absolute; inset: 0; display: grid; place-items: center; font-size: 42px; opacity: .55; pointer-events: none; }
+.gl-strip { position: relative; display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .gl-strip::-webkit-scrollbar { display: none; }
 .gl-slide { flex: 0 0 100%; height: 100%; padding: 0; border: 0; background: none; scroll-snap-align: center; scroll-snap-stop: always; cursor: zoom-in; }
 .gl-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }

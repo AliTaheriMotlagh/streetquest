@@ -467,14 +467,14 @@ export function VideoChat({ onClose }: { onClose: () => void }) {
             <li>{t("Never share your number or address with a stranger")}</li>
           </ul>
           <label className="vc-opt">
-            <input type="checkbox" checked={prefs.near} onChange={(e) => save({ near: e.target.checked })} />
+            <input type="checkbox" role="switch" checked={prefs.near} onChange={(e) => save({ near: e.target.checked })} />
             <span>
               <b>{t("Only people near me")}</b>
               <span className="small muted">{t("Within about 50 km — never your exact place")}</span>
             </span>
           </label>
           <label className="vc-opt">
-            <input type="checkbox" checked={prefs.blur} onChange={(e) => save({ blur: e.target.checked })} />
+            <input type="checkbox" role="switch" checked={prefs.blur} onChange={(e) => save({ blur: e.target.checked })} />
             <span>
               <b>{t("Blur new faces until I tap")}</b>
             </span>

@@ -42,7 +42,7 @@ import { PREP_GROUP_KEYS, PREP_GROUPS, prepDone, prepFor } from "@/lib/travel/pr
 import { Directions } from "./NavigateWith";
 import type { ActPick } from "@/lib/travel/plan";
 import { KISHTAFRIHAT_URL } from "@/lib/travel/kishTakhfif";
-import { bookableCity, bookableCityUrl, experienceSite, experienceUrl, matchExperience, type Experience } from "@/lib/travel/experiences";
+import { bookableCity, bookableCitySite, bookableCityUrl, experienceSite, experienceUrl, matchExperience, type Experience } from "@/lib/travel/experiences";
 import { LeaveLink } from "./LeaveGuard";
 import { Gallery } from "./Gallery";
 import { createPortal } from "react-dom";
@@ -256,6 +256,7 @@ export function Travel({ at, onClose, initialTo, onExplore }: { at: LatLng | nul
       <ActsView
         city={s.city}
         travellers={plan.travellers}
+        onExplore={onExplore ? (p) => (onExplore(p), onClose()) : undefined}
         picked={(plan.acts ?? []).filter((a) => a.city === s.city)}
         onChange={(list) => setPlan((p) => ({ ...p, acts: [...(p.acts ?? []).filter((a) => a.city !== s.city), ...list] }))}
         onBack={() => setView({ kind: "plan" })}
@@ -924,6 +925,9 @@ const hostOf = (url: string) => {
 };
 
 // ---------------------------------------------------------------- things to do in a city
+/** Search text folded: lower case, Arabic ي/ك as Persian, no ZWNJ or diacritics. */
+const foldFa = (s: string) => s.toLowerCase().replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/[\u200c\u064b-\u065f]/g, "");
+
 /**
  * What to do there (lib/travel/activities.ts): pick outings, each with its price a person (a
  * rough figure from the list — change it to what you're quoted) and how many of you go; they're
@@ -931,9 +935,17 @@ const hostOf = (url: string) => {
  * experience — its real price a person, its next date — and the city's other bookable tours, walks and workshops can
  * be added too; elsewhere "Find it" searches for who runs it now (all through the leave dialog).
  */
-function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { city: string; travellers: number; picked: ActPick[]; onChange: (l: ActPick[]) => void; onBack: () => void; onClose: () => void }) {
+function ActsView({ city, travellers, picked, onChange, onExplore, onBack, onClose }: { city: string; travellers: number; picked: ActPick[]; onChange: (l: ActPick[]) => void; onExplore?: (at: LatLng) => void; onBack: () => void; onClose: () => void }) {
   const all = activitiesIn(city);
   const [kind, setKind] = useState<ActKind | null>(null);
+  // Typed words narrow both lists (titles, kinds, hosts — Persian or English, any spelling of ی/ک).
+  const [q, setQ] = useState("");
+  const words = useMemo(() => foldFa(q).split(/\s+/).filter(Boolean), [q]);
+  const fits = (...txt: (string | null | undefined)[]) => {
+    if (!words.length) return true;
+    const hay = foldFa(txt.filter(Boolean).join(" "));
+    return words.every((w) => hay.includes(w));
+  };
   // What can really be booked there (null: still asking, or the site doesn't have the city).
   const slug = bookableCity(city);
   const [ex, setEx] = useState<Experience[] | null>(null);
@@ -953,20 +965,26 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
     const used = new Set([...matchOf.values()].filter(Boolean).map((e) => e!.id));
     return (ex ?? []).filter((e) => !used.has(e.id));
   }, [ex, matchOf]);
+  const extraShown = extra.filter((e) => fits(e.title, e.category, e.host, e.place));
   const nextOf = (e: Experience) => (e.next ? t("next: {day}", { day: fmtDate(e.next, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Tehran" }) }) : null);
   const flipEx = (e: Experience) => {
     const id = `jx:${e.id}`;
     onChange(picked.find((p) => p.id === id) ? picked.filter((p) => p.id !== id) : [...picked, { id, city, title: e.title, emoji: "🎟️", price: e.price, people: travellers }]);
   };
   const kinds = [...new Set(all.map((a) => a.kind))];
-  const shown = kind ? all.filter((a) => a.kind === kind) : all;
+  const shown = (kind ? all.filter((a) => a.kind === kind) : all).filter((a) => fits(t(a.title), a.title, t(ACT_KINDS[a.kind].label)));
   const has = (id: string) => picked.find((p) => p.id === id);
+  const c0 = cityByKey(city);
   // (Added with the bookable one's real price when there is one, the rough figure otherwise.)
   const flip = (a: (typeof all)[number]) => (has(a.id) ? onChange(picked.filter((p) => p.id !== a.id)) : onChange([...picked, { id: a.id, city, title: t(a.title), emoji: a.emoji, price: matchOf.get(a.id)?.price || a.price, people: travellers }]));
   const edit = (id: string, f: Partial<ActPick>) => onChange(picked.map((p) => (p.id === id ? { ...p, ...f } : p)));
   const sum = picked.reduce((n, a) => n + a.price * a.people, 0);
   return (
     <Sheet title={t("Things to do in {city}", { city: cityName(city) })} onBack={onBack} onClose={onClose} tall>
+      <SearchField value={q} onChange={setQ} placeholder={t("Search outings in {city}", { city: cityName(city) })} label={t("Search outings")} />
+      {onExplore && c0?.lat != null && (
+        <button type="button" className="btn small ta-map" onClick={() => onExplore({ lat: c0.lat!, lng: c0.lng! })}>🗺️ {t("Everything around {city} on the map", { city: cityName(city) })}</button>
+      )}
       <div className="fx-chips">
         <Chip label={t("All")} on={!kind} onClick={() => setKind(null)} />
         {kinds.map((k) => <Chip key={k} emoji={ACT_KINDS[k].emoji} label={t(ACT_KINDS[k].label)} on={kind === k} onClick={() => setKind(kind === k ? null : k)} />)}
@@ -1002,7 +1020,7 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
                   {m ? (
                     <LeaveLink className="btn small" href={experienceUrl(m)} site={t(experienceSite(m))}>{t("Book it ↗")}</LeaveLink>
                   ) : slug ? (
-                    <LeaveLink className="link-btn small" href={bookableCityUrl(city)!} site={t(city === "kish" ? "Kish Takhfif" : "Jabama Events")}>{t("What's bookable in {city} ↗", { city: cityName(city) })}</LeaveLink>
+                    <LeaveLink className="link-btn small" href={bookableCityUrl(city)!} site={t(bookableCitySite(city))}>{t("What's bookable in {city} ↗", { city: cityName(city) })}</LeaveLink>
                   ) : (
                     <LeaveLink className="link-btn small" href={activityUrl(a)} site={t("Google")}>{t("Find who runs it ↗")}</LeaveLink>
                   )}
@@ -1012,25 +1030,26 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
           );
         })}
       </ul>
+      {words.length > 0 && !shown.length && !extraShown.length && ex != null && <p className="small muted">{t("Nothing matches «{q}»", { q })}</p>}
       {slug && ex == null && <p className="tiny muted">{t("Looking for what can be booked in {city}…", { city: cityName(city) })}</p>}
       {city === "kish" && (
         <p className="tiny muted">
           {t("Compare prices on")} <LeaveLink className="link-btn small" href={KISHTAFRIHAT_URL} site={t("Kish Tafrihat")}>{t("Kish Tafrihat ↗")}</LeaveLink>
         </p>
       )}
-      {extra.length > 0 && (
+      {extraShown.length > 0 && (
         <>
           <h3 className="ta-head">🎟️ {t("Book online in {city}", { city: cityName(city) })}</h3>
           <ul className="ta-list">
-            {(moreEx ? extra : extra.slice(0, 6)).map((e) => {
+            {(moreEx || words.length ? extraShown : extraShown.slice(0, 6)).map((e) => {
               const p = has(`jx:${e.id}`);
               return (
                 <li key={e.id} className={`ta-item${p ? " on" : ""}`}>
                   <button type="button" className="ta-main" onClick={() => flipEx(e)} aria-pressed={!!p}>
-                    {e.image ? <img className="ta-emoji ta-img" src={`${e.image}?x-img=v1/resize,w_160/optimize,q_70`} alt="" loading="lazy" /> : <span className="ta-emoji" aria-hidden>🎟️</span>}
+                    {e.image ? <img className="ta-emoji ta-img" src={e.site ? e.image : `${e.image}?x-img=v1/resize,w_160/optimize,q_70`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(ev) => ev.currentTarget.replaceWith(Object.assign(document.createElement("span"), { className: "ta-emoji", textContent: "🎟️" }))} /> : <span className="ta-emoji" aria-hidden>🎟️</span>}
                     <span className="grow">
                       <b dir="auto">{e.title}</b>
-                      <small>{[e.price ? t("{price} a person", { price: toman(e.price) }) : t("Free"), e.duration || null, nextOf(e), e.rating ? `★ ${fmtNum(e.rating)} (${fmtNum(e.reviews)})` : null].filter(Boolean).join(dot())}</small>
+                      <small>{[e.price ? t("{price} a person", { price: toman(e.price) }) : t("Free"), e.duration || null, nextOf(e), e.rating ? `★ ${fmtNum(e.rating)} (${fmtNum(e.reviews)})` : null, t(experienceSite(e))].filter(Boolean).join(dot())}</small>
                     </span>
                     <span className="ta-check" aria-hidden>{p ? "✓" : "＋"}</span>
                   </button>
@@ -1047,8 +1066,8 @@ function ActsView({ city, travellers, picked, onChange, onBack, onClose }: { cit
               );
             })}
           </ul>
-          {!moreEx && extra.length > 6 && <button type="button" className="link-btn small" onClick={() => setMoreEx(true)}>{t("Show {n} more", { n: fmtNum(extra.length - 6) })}</button>}
-          <p className="tiny muted">{t("Booked and paid on Jabama Events, where you pick the date — prices are a person, in toman.")}</p>
+          {!moreEx && !words.length && extraShown.length > 6 && <button type="button" className="link-btn small" onClick={() => setMoreEx(true)}>{t("Show {n} more", { n: fmtNum(extraShown.length - 6) })}</button>}
+          <p className="tiny muted">{t("Booked and paid on the site that sells it, where you pick the date — prices are a person, in toman.")}</p>
           <AdSlot />
         </>
       )}
@@ -1474,7 +1493,7 @@ function StayPage({ s, nights, travellers, chosen, onPick, onClose }: { s: Stay;
         </div>
         <footer className="pp-foot sp-foot">
           {onPick && <button type="button" className={`btn grow${chosen ? " green" : ""}`} onClick={() => (onPick(), onClose())}>{chosen ? t("Chosen ✓") : t("Choose")}</button>}
-          <a className="pp-go grow" href={s.url} target="_blank" rel="noopener noreferrer">{t("Jabama")} ↗</a>
+          <a className="pp-go grow" href={s.url} target="_blank" rel="noopener noreferrer">{t(TRAVEL_SITES[s.source].name)} ↗</a>
         </footer>
       </div>
     </div>,
@@ -1522,7 +1541,7 @@ function StayCard({ s, nights, travellers, chosen, onPick }: { s: Stay; nights: 
         </div>
         <div className="row tv-stay-act">
           {onPick && <button type="button" className={`btn small grow${chosen ? " green" : ""}`} onClick={onPick}>{chosen ? t("Chosen ✓") : t("Choose")}</button>}
-          <a className={`btn small${onPick ? " ghost" : " grow"}`} href={s.url} target="_blank" rel="noreferrer noopener">{t("Jabama")} ↗</a>
+          <a className={`btn small${onPick ? " ghost" : " grow"}`} href={s.url} target="_blank" rel="noreferrer noopener">{t(TRAVEL_SITES[s.source].name)} ↗</a>
         </div>
       </div>
     </article>

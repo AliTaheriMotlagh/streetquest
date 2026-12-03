@@ -284,13 +284,13 @@ function CardForm({ profile, onSaved }: { profile: MyProfile | null; onSaved: (p
       </label>
       <fieldset>
         <legend>{t("Here for")}</legend>
-        <div className="fx-chips">
+        <div className="fx-chips wrap">
           {LOOKING_KEYS.map((k) => <Chip key={k} emoji={LOOKING[k].emoji} label={t(LOOKING[k].label)} on={looking === k} onClick={() => setLooking(k)} />)}
         </div>
       </fieldset>
       <fieldset>
         <legend>{t("Interests (up to {n})", { n: MAX_INTERESTS })}</legend>
-        <div className="fx-chips">
+        <div className="fx-chips wrap">
           {INTEREST_KEYS.map((k) => <Chip key={k} emoji={INTERESTS[k].emoji} label={t(INTERESTS[k].label)} on={interests.includes(k)} onClick={() => flip(k)} />)}
         </div>
       </fieldset>
@@ -299,9 +299,9 @@ function CardForm({ profile, onSaved }: { profile: MyProfile | null; onSaved: (p
         <textarea className="input" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={BIO_MAX} rows={3} dir="auto" />
       </label>
       {profile && (
-        <label className="row">
-          <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
-          <span>{t("Show my card to others")}</span>
+        <label className="tgl">
+          <span className="grow">{t("Show my card to others")}</span>
+          <input type="checkbox" role="switch" checked={on} onChange={(e) => setOn(e.target.checked)} />
         </label>
       )}
       <p className="tiny muted">{t("18 and over only. Meet in public places, and report anyone who makes you feel unsafe.")}</p>

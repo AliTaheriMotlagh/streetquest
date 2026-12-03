@@ -921,9 +921,9 @@ export function EventsPanel({ onClose, peek }: { onClose: () => void; peek: bool
               <input inputMode="numeric" value={String(f.maxPlayers)} onChange={(e) => setF({ ...f, maxPlayers: Number(toAsciiDigits(e.target.value).replace(/\D/g, "")) || 0 })} />
             </div>
           </div>
-          <label className="row" style={{ textTransform: "none" }}>
-            <input type="checkbox" checked={f.isPublic} onChange={(e) => setF({ ...f, isPublic: e.target.checked })} style={{ width: "auto" }} />
-            {t("Public (listed on the map & website)")}
+          <label className="tgl">
+            <span className="grow">{t("Public (listed on the map & website)")}</span>
+            <input type="checkbox" role="switch" checked={f.isPublic} onChange={(e) => setF({ ...f, isPublic: e.target.checked })} />
           </label>
           <p className="small muted">{t("Checked-in players get a squad bonus: +10% XP for every other player who shows up.")}</p>
           <Button className="btn block" disabled={!loc || !f.start || f.title.length < 3 || f.hours < 1 || f.maxPlayers < 2} onClick={create}>
@@ -1081,7 +1081,7 @@ function VoicePicker() {
           {others.map((s) => (
             <label key={s.family} className="row">
               <span className="grow">{s.gender === "f" ? "👩" : "👨"} {label(s)}</span>
-              <input type="checkbox" checked={extra.includes(s.family)} onChange={(e) => setExtra(s.family, e.target.checked, lang)} />
+              <input type="checkbox" role="switch" checked={extra.includes(s.family)} onChange={(e) => setExtra(s.family, e.target.checked, lang)} />
             </label>
           ))}
         </details>

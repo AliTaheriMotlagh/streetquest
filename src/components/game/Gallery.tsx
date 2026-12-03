@@ -3,7 +3,8 @@
 // photos on a phone: one big picture at a time that you swipe (scroll snap, so it's the browser's
 // own smooth swipe), dots and "3 / 8" so you know there's more, arrows on a computer, and a tap
 // opens them full screen with a strip of thumbnails, swipe or ←/→, Escape to close. Broken photos
-// drop out by themselves; with none left, the fallback (an emoji, the kind's icon) shows.
+// drop out by themselves (the fallback shows under a photo still coming) — also one that hasn't arrived after STALL_MS (a CDN that never answers, as Alibaba's hotel
+// photos did in 2026-12, leaves an empty box otherwise); with none left, the fallback (an emoji, the kind's icon) shows.
 // Styles: app/gallery.css.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -23,6 +24,9 @@ export function uniquePhotos(list: (string | null | undefined)[]): string[] {
   return out;
 }
 
+/** A photo on screen that hasn't loaded by then is dropped (ms). */
+const STALL_MS = 20_000;
+
 export function Gallery({ photos: list, alt = "", fallback, className = "", ratio = "4 / 3", badge }: { photos: (string | null | undefined)[]; alt?: string; fallback?: React.ReactNode; className?: string; ratio?: string; badge?: React.ReactNode }) {
   const [bad, setBad] = useState<Set<string>>(() => new Set());
   const photos = uniquePhotos(list).filter((u) => !bad.has(u));
@@ -30,6 +34,15 @@ export function Gallery({ photos: list, alt = "", fallback, className = "", rati
   const [full, setFull] = useState<number | null>(null);
   const strip = useRef<HTMLDivElement>(null);
   const drop = useCallback((u: string) => setBad((b) => new Set(b).add(u)), []);
+  const showing = photos[Math.min(at, photos.length - 1)];
+  useEffect(() => {
+    if (!showing) return;
+    const id = setTimeout(() => {
+      const img = [...(strip.current?.querySelectorAll("img") ?? [])].find((el) => el.getAttribute("src") === showing);
+      if (img && !(img.complete && img.naturalWidth > 0)) drop(showing);
+    }, STALL_MS);
+    return () => clearTimeout(id);
+  }, [showing, drop]);
   const onScroll = () => {
     const el = strip.current;
     if (!el) return;
@@ -47,6 +60,8 @@ export function Gallery({ photos: list, alt = "", fallback, className = "", rati
   if (!photos.length) return <div className={`gl gl-empty ${className}`} style={{ aspectRatio: ratio }}>{fallback}{badge}</div>;
   return (
     <div className={`gl ${className}`} style={{ aspectRatio: ratio }}>
+      {/* Under the photos: what shows while a slow one is still coming. */}
+      {fallback && <span className="gl-under" aria-hidden>{fallback}</span>}
       <div className="gl-strip" ref={strip} onScroll={onScroll} role="region" aria-roledescription={t("carousel")} aria-label={t("{n} photos", { n: fmtNum(photos.length) })}>
         {photos.map((u, i) => (
           <button key={u} type="button" className="gl-slide" onClick={() => setFull(i)} aria-label={t("Photo {i} of {n} — open full screen", { i: fmtNum(i + 1), n: fmtNum(photos.length) })}>

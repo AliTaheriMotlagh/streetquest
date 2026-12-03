@@ -23,9 +23,9 @@ export function MixSliders({ off, withMute }: { off?: boolean; /** Also the on/o
     <div className="mix">
       {withMute && (
         <label className="row mix-row">
-          <span className="mix-lb"><span aria-hidden>🔇</span> {t("Sound")}</span>
+          <span className="mix-lb"><span aria-hidden>{muted ? "🔇" : "🔊"}</span> {t("Sound")}</span>
           <span className="grow" />
-          <input type="checkbox" checked={!muted} onChange={(e) => (setMuted(!e.target.checked), setMutedState(!e.target.checked))} aria-label={t("Sound")} />
+          <input type="checkbox" role="switch" checked={!muted} onChange={(e) => (setMuted(!e.target.checked), setMutedState(!e.target.checked))} aria-label={t("Sound")} />
         </label>
       )}
       {row("master", "🔊", t("Everything"))}
