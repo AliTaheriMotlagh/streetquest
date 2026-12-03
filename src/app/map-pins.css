@@ -136,3 +136,18 @@
 .mf-foot .link-btn { white-space: nowrap; }
 .mf-foot .link-btn, .map-filter .link-btn { background: none; border: 0; padding: 4px 2px; color: var(--sky); font: 700 12.5px/1.2 var(--body); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .fg-caret, .fg-switch, .fg-switch i { transition: none; } }
+
+/* ---- a bubble of places (GameMap.tsx draw): how many, in the middle, on a disc in the colour of what most
+   of them are, ringed white with a soft halo; three sizes by how many. Specific enough to win over every
+   map style's disc rules above and in simple.css (the plain map painted the old bubble's glyph in its
+   own disc colour: blank discs). */
+.map .leaflet-marker-icon .mk.pin.pin-cluster .pin-b {
+  width: calc(var(--pin) + 4px); height: calc(var(--pin) + 4px);
+  background: var(--c); border: 2.5px solid #fff; color: #fff;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .3);
+}
+.map .leaflet-marker-icon .mk.pin.pin-cluster.n-m .pin-b { width: calc(var(--pin) + 10px); height: calc(var(--pin) + 10px); }
+.map .leaflet-marker-icon .mk.pin.pin-cluster.n-l .pin-b { width: calc(var(--pin) + 16px); height: calc(var(--pin) + 16px); box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 24%, transparent), 0 2px 8px rgba(0, 0, 0, .3); }
+.map .leaflet-marker-icon .mk.pin.pin-cluster .pin-f { font: 800 13px/1 var(--body); font-variant-numeric: tabular-nums; letter-spacing: -.02em; text-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+.map .leaflet-marker-icon .mk.pin.pin-cluster.n-l .pin-f { font-size: 14px; }
+.lod-far .mk.pin.pin-cluster .pin-f { font-size: 12px; }

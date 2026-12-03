@@ -139,6 +139,7 @@ model User {
   pushSubs        PushSub[]
   callsOut        Call[]             @relation("caller")
   callsIn         Call[]             @relation("callee")
+  vchatQueue      VchatQueue?
   shop            Shop?
   shopOrders      ShopOrder[]        @relation("shopBuyer")
   empire          Empire?
@@ -1045,7 +1046,9 @@ model Call {
   calleeId   String
   status     String       @default("RINGING") // RINGING | ACTIVE | ENDED
   video      Boolean      @default(true) // false: a voice call (no cameras)
-  endReason  String? // hangup | declined | missed | busy | lost
+  // A random video chat between strangers (/api/vchat): starts ACTIVE, never rings, not in call history.
+  random     Boolean      @default(false)
+  endReason  String? // hangup | declined | missed | busy | lost | skip | report
   createdAt  DateTime     @default(now())
   answeredAt DateTime?
   endedAt    DateTime?
@@ -1058,6 +1061,33 @@ model Call {
 
   @@index([calleeId, status])
   @@index([callerId, status])
+}
+
+// ---------------------------------------------------------------- random video chat (/api/vchat, lib/vchat.ts)
+// People waiting to be matched with a stranger. A row lives while its phone keeps polling (seenAt).
+model VchatQueue {
+  userId String   @id
+  near   Boolean  @default(false) // only people within NEAR_KM
+  lat    Float?
+  lng    Float?
+  lang   String?
+  since  DateTime @default(now())
+  seenAt DateTime @default(now())
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([seenAt])
+}
+
+// Never match these two again. reason "report:<why>" also counts towards a ban (lib/vchat.ts).
+model VchatBlock {
+  userId    String
+  blockedId String
+  reason    String   @default("block")
+  callId    String?
+  createdAt DateTime @default(now())
+
+  @@id([userId, blockedId])
+  @@index([blockedId, createdAt])
 }
 
 model CallSignal {

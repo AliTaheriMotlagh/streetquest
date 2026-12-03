@@ -214,6 +214,13 @@ const simple: Record<string, string> = {
   "Guns and fist fights, the police and wanted stars, Street Arena matches in the 3D city, and store missions that pay coins. Off: the 3D city is for looking around, driving, walking and going into stores.": "اسلحه و دعوا، پلیس و ستاره‌های تحت تعقیب، مسابقه‌های استریت آرنا توی شهر سه‌بعدی، و مأموریت‌های مغازه که سکه می‌دن. خاموش: شهر سه‌بعدی فقط برای گشتن، رانندگی، قدم زدن و رفتن توی مغازه‌هاست.",
   "Saved places": "جاهای ذخیره‌شده",
   "Nothing saved yet. Tap ★ Save on any place to keep it here.": "هنوز چیزی ذخیره نکردی. روی هر جایی ★ ذخیره رو بزن تا اینجا بمونه.",
+  // Search → Ads (list/AdsList.tsx)
+  "No ads match «{q}» here": "اینجا آگهی‌ای با «{q}» نیست",
+  "No ads near you yet": "هنوز آگهی‌ای نزدیکت نیست",
+  "Search ads: sofa, iPhone, Pride…": "جستجوی آگهی: مبل، آیفون، پراید…",
+  "Turn on location to see ads near you": "موقعیت مکانی رو روشن کن تا آگهی‌های نزدیکت رو ببینی",
+  "{n} ads": "{n} آگهی",
+  "People here": "آدم‌های همین‌جا",
 };
 
 export default simple;

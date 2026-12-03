@@ -1,7 +1,27 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-12-03, night (see the check-everything pass).
+(then delete it next time), add what's new. Last gathered: 2026-12-03, late night (see map + video chat below).
+
+## Native map, clusters, video chat, own TURN, Ads tile (2026-12-03, late night) — code, unit + e2e API tests, fa/tr, README; **not committed**
+- Map moves like a phone's map app: fractional zoom, longer glide, tiles load while panning (`lib/mapGesture.ts`), double-tap-and-slide
+  one-finger zoom, double tap in, two-finger tap out (`game/mapGestures.ts`). Seen working with synthetic pointer events in Playwright.
+- Cluster bubbles show the count (CSS specificity bug left them blank), coloured by what most are, 3 sizes (`clusterSize`);
+  a source's pile on one point (Irangaah's district-centre doctors, 99+) is dropped from the map and from «Near you» (`lib/mapPiles.ts`).
+  Light pins on the plain map seen at 360×740 fa.
+- **Video chat with new people** (`VideoChat.tsx`, `/api/vchat`, `server/vchat.ts`, `lib/vchat.ts`; models `VchatQueue`, `VchatBlock`,
+  `Call.random`): Next/skip, text over a data channel, friend request, report/block, near-me option, blur until tapped, 18+ confirm.
+  Tested end to end in two Chromes with fake cameras (match → connect → message → Next → both re-search); e2e `e2e/api/vchat.spec.ts`.
+- Own TURN: `turn` coturn container in docker/compose.yml (use-auth-secret, private peers denied), `lib/turnCreds.ts`, deploy derives
+  `TURN_SECRET` from AUTH_SECRET, installer sets `TURN_EXTERNAL_IP` + ufw. Checked with a real coturn: good creds allocate, bad fail, private peer 403.
+- Search → «Ads» tile is now a real list (`AdsList.tsx`, `/api/ads/near`, `lib/adsNear.ts`): people's ads + Divar + Sheypoor, search + chips. e2e `adsNear.spec.ts`.
+- Manifest: 4 Persian screenshots (`public/screenshots/`) + a Video chat shortcut.
+To do / unverified:
+- [ ] **Arvan security group: open 3478 UDP+TCP and UDP 49160–49260** (the user's panel) — without it the TURN relay is unreachable.
+- [ ] Prod DB: `VchatQueue`, `VchatBlock`, `Call.random` must be added at deploy (db push, additive).
+- [ ] Video chat never tried on real phones / mobile data (needs the TURN ports above); call-lte e2e can run once TURN is up.
+- [ ] Reports only go to the server log (`[vchat-report]`) — an Admin screen for them is not built.
+- [ ] Re-measure the 2D map's worst zoom frame on a phone (was 100–160 ms).
 
 ## Check-everything pass (2026-12-03, night) — commit dc67bc4, deployed to prod (run 47050166315 green; checked live:
 ## Escape/Back on results, the new place card); unit + e2e tests, fa/tr, README; see the Redesign list below
@@ -155,12 +175,12 @@ Build (2026-12-03, merged to main and deployed to prod 2026-12-03; npm test clea
 - [x] 2. New shell: Search · Map · ＋ · 3D · Me, Search home (lib/findHome.ts), Me (MePanel.tsx), light theme + auto dark (lib/theme.ts, app/simple.css), plain street map by default.
 - [x] 3. Place card: equal action tiles two by two (call · **one** directions — our route first, then map apps · 3D · Save), «Order/Buy on site» a tile, plain «Open on site» a link under the card, directory SEO blurbs dropped (`aboutText`); seen at 360×740 fa 2026-12-03 night.
 - [x] 4. ＋ Post (PostSheet.tsx): ad / product / my store, free; pickup orders paid at the shop (ShopOrder.currency "toman"); shops free; jobs paid in toman at the handover (lib/jobPay.ts).
-- [~] 5. Landing + feature pages + SEO + link previews rewritten (og:fa renders public/og/fa.png). **Not done:** speed pass (measure first screen on a mid phone), new manifest screenshots (removed: they showed the game).
+- [~] 5. Landing + feature pages + SEO + link previews rewritten (og:fa renders public/og/fa.png). **Not done:** speed pass (measure first screen on a mid phone), manifest screenshots done 2026-12-03 late night.
 Unverified / to do next:
 - Prod DB: `ShopOrder.currency`, `Delivery.currency`, `Ride.currency` added on the Arvan box 2026-12-03 (db push, additive, default "coins").
 - e2e API specs fixed and green: jobs, shops, drive, site, ads, seller, sync. **Not run:** the full e2e suite and the UI specs (`e2e/` that click the old Game tab / Play panel) — local Docker Postgres had an I/O error (disk nearly full); restart Docker Desktop and free space, then run them.
 - Prod has no announcements (checked 2026-12-03); the seed's "Launch week" one is replaced by a "Post a free ad" one.
-- Light pins for the plain map added (simple.css `.map-classic`); not screenshotted yet (local DB down).
+- [x] Light pins for the plain map: seen at 360×740 fa 2026-12-03 late night.
 - 3D view opened headless 2026-12-03 night: a reported crime adds no star (cityGames off); the HUD card no longer shows
   level / money. Not seen: on foot with no fire buttons (Real GPS mode has no get-out button headless) — check on the iPad sim.
 - [x] Coin screens: Wallet shows jobs only (map money lines + Money levels hidden: money is never on the map), balance
@@ -178,7 +198,7 @@ Unverified / to do next:
      streetquest Worker on Cloudflare. Why: from abroad Iran drops HTTP(S) to the box (Let's Encrypt and GitHub time out; SSH works).
      "Deploy to Cloudflare" is manual only now. Consequences to handle:
      - [ ] Players outside Iran can't reach the site (unverified from a real foreign browser; GitHub/LE time out).
-     - [ ] Optional: TURN relay for video calls (/api/health: no CLOUDFLARE_TURN_KEY_ID).
+     - [~] TURN relay for video calls: own coturn in compose (2026-12-03 late night); needs the Arvan ports opened + a deploy.
      - [ ] product3d runner (GitHub, abroad) → server (Iran): every run 2026-11-26…28 failed (classify: HTTP 500 = Neon
            402; reconstruct: setup.sh "venv already exists"). Fixed 2026-11-28: setup.sh keeps uv's Python in the cache;
            each job opens an SSH tunnel (scripts/product3d/tunnel.sh, secrets SERVER_SSH + SERVER_SSH_KEY) to the
@@ -257,7 +277,7 @@ Unverified / to do next:
 - [ ] Iranian radio stations (IRIB streams not https).
 
 ## Map / UI (open)
-- [ ] 2D map zoom still 100–160 ms worst frame — finish.
+- [~] 2D map zoom: fractional zoom + tiles while moving done 2026-12-03; worst frame not re-measured on a phone.
 - [ ] Apple-Maps-style minimal map UI; more lists on the shared engine (`lib/listEngine.ts` — shop products use it); product search on iPad.
 - [ ] Persian middle dots: fixed in translations and code joins 2026-11-26; admin screens still use «·» (left on purpose).
 - [ ] Feature inventory page (keep/remove), incl. gems/coins — user said "don't touch" money; let them decide.

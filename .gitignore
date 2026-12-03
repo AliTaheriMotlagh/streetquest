@@ -12,7 +12,7 @@ next-env.d.ts
 /playwright-report
 /.next-qa
 /.next-ui
-/.next-claude
+/.next-claude*
 .cache/
 # Cloudflare Workers build output, local secrets and generated binding types
 /.open-next/

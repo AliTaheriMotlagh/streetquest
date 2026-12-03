@@ -214,6 +214,13 @@ const simple: Record<string, string> = {
   "Guns and fist fights, the police and wanted stars, Street Arena matches in the 3D city, and store missions that pay coins. Off: the 3D city is for looking around, driving, walking and going into stores.": "Silahlar ve yumruk kavgaları, polis ve aranma yıldızları, 3D şehirde Street Arena maçları ve jeton ödeyen mağaza görevleri. Kapalı: 3D şehir etrafa bakmak, sürmek, yürümek ve mağazalara girmek içindir.",
   "Saved places": "Kaydedilen yerler",
   "Nothing saved yet. Tap ★ Save on any place to keep it here.": "Henüz bir şey kaydetmedin. Burada tutmak için herhangi bir yerde ★ Kaydet'e dokun.",
+  // Search → Ads (list/AdsList.tsx)
+  "No ads match «{q}» here": "Burada «{q}» ile eşleşen ilan yok",
+  "No ads near you yet": "Yakınında henüz ilan yok",
+  "Search ads: sofa, iPhone, Pride…": "İlan ara: kanepe, iPhone, araba…",
+  "Turn on location to see ads near you": "Yakınındaki ilanları görmek için konumu aç",
+  "{n} ads": "{n} ilan",
+  "People here": "Buradaki insanlar",
 };
 
 export default simple;

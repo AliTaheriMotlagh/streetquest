@@ -5,6 +5,7 @@ import { pulse } from "./pulse";
 import { pushSoon } from "./push";
 import { t } from "../lib/i18n";
 import { asUser } from "./hub";
+import { turnCreds, turnUrls } from "../lib/turnCreds";
 
 /** An unanswered call stops ringing after this long. */
 export const RING_MS = 40_000;
@@ -19,24 +20,38 @@ type CallRow = { id: string; callerId: string; calleeId: string; status: string;
  * carriers use symmetric NAT) the media can only flow through a TURN relay, so without
  * one calls ring and then freeze on "Connecting…". Configure one of:
  *
+ * - Our own relay (the one server runs coturn: docker/compose.yml "turn"): TURN_SECRET (+ TURN_HOST,
+ *   default SITE_DOMAIN; TURN_TLS=1 adds turns:5349). Credentials are minted here per person, valid a day.
  * - Cloudflare Realtime TURN: CLOUDFLARE_TURN_KEY_ID + CLOUDFLARE_TURN_API_TOKEN
  * - Metered: METERED_TURN_APP (the "<app>" in <app>.metered.live) + METERED_TURN_API_KEY
  * - Any TURN server with fixed credentials: TURN_URLS (comma-separated), TURN_USERNAME, TURN_CREDENTIAL
  *
  * The first two hand out short-lived credentials, fetched here and cached.
  */
-export async function iceServers(): Promise<RTCIceServer[]> {
+export async function iceServers(who = "sq"): Promise<RTCIceServer[]> {
   // Two STUN providers: some mobile networks block Google's.
   const servers: RTCIceServer[] = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
+  // Our own relay first: in the same country as the players, it's the shortest way round.
+  const own = ownTurn();
+  if (own) {
+    servers[0].urls = [`stun:${own.host}:3478`, ...(servers[0].urls as string[])];
+    servers.push({ urls: turnUrls(own.host, own.tls), ...(await turnCreds(own.secret, who, TURN_TTL_S)) });
+  }
   const turn = process.env.TURN_URLS?.split(",").map((s) => s.trim()).filter(Boolean);
   if (turn?.length) servers.push({ urls: turn, username: process.env.TURN_USERNAME, credential: process.env.TURN_CREDENTIAL });
   servers.push(...(await hostedTurn()));
   return servers;
 }
 
+/** Our own coturn (TURN_SECRET), at TURN_HOST or the site's domain. */
+function ownTurn() {
+  const secret = process.env.TURN_SECRET, host = process.env.TURN_HOST || process.env.SITE_DOMAIN;
+  return secret && host ? { secret, host, tls: process.env.TURN_TLS === "1" } : null;
+}
+
 /** Whether calls between different networks can work (for /api/health). */
 export const turnConfigured = () =>
-  !!(process.env.TURN_URLS || (process.env.CLOUDFLARE_TURN_KEY_ID && process.env.CLOUDFLARE_TURN_API_TOKEN) || (process.env.METERED_TURN_APP && process.env.METERED_TURN_API_KEY));
+  !!(ownTurn() || process.env.TURN_URLS || (process.env.CLOUDFLARE_TURN_KEY_ID && process.env.CLOUDFLARE_TURN_API_TOKEN) || (process.env.METERED_TURN_APP && process.env.METERED_TURN_API_KEY));
 
 const TURN_TTL_S = 24 * 3600;
 let turnCache: { at: number; servers: RTCIceServer[] } | null = null;

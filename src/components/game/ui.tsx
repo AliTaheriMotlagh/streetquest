@@ -24,6 +24,8 @@ export type GameCtx = {
   /** Ring a crew member: a video call, or a voice call with `video` false. */
   startCall: (peer: { id: string; username: string; avatar: string }, video?: boolean) => void;
   setPanel: (p: PanelId | null) => void;
+  /** Random video chat with new people (VideoChat.tsx). */
+  openVchat: () => void;
   /** Open what a notification links to: a panel id, or "me:<tab>" for a Hero tab. */
   openLink: (link: string) => void;
   /** Open the Market on one shop (tapped on the map). */

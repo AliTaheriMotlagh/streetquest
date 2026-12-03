@@ -70,5 +70,7 @@ export function clusterFace(faces: string[]): string {
   }
   return best;
 }
+/** A bubble's size step by how many it holds (a class on the pin). */
+export const clusterSize = (n: number) => (n >= 50 ? "n-l" : n >= 10 ? "n-m" : "n-s");
 /** "99+" past 99. */
 export const countText = (n: number, fmt: (n: number) => string = String) => (n > 99 ? `${fmt(99)}+` : fmt(n));

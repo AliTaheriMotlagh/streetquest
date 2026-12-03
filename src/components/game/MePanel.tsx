@@ -33,7 +33,7 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
   /** Unread notifications. */
   inbox: number;
 }) {
-  const { me } = useGame();
+  const { me, openVchat } = useGame();
   const [sub, setSub] = useState<"home" | "settings" | "profile" | "saved">("home");
   const saved = useSaved();
   const title = sub === "settings" ? t("Settings") : sub === "profile" ? t("Your name & picture") : sub === "saved" ? t("Saved places") : t("Me");
@@ -44,6 +44,7 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox }: {
     { key: "posts", icon: "megaphone", label: t("My ads & products"), go: () => onMarket("mine") },
     { key: "orders", icon: "bag", label: t("My orders"), go: () => onMarket("orders") },
     { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends, go: () => onOpen("crew") },
+    { key: "vchat", icon: "camera", label: t("Video chat with new people"), note: t("Next for someone new"), go: openVchat },
     { key: "meet", icon: "people", label: t("Where to meet friends"), go: onMeet },
     { key: "events", icon: "calendar", label: t("Events near me"), go: () => onOpen("events") },
     { key: "jobs", icon: "box", label: t("Jobs: deliveries & rides"), note: t("earn toman"), go: () => onOpen("jobs") },

@@ -30,10 +30,13 @@ import type { SiktirSpot } from "@/lib/siktir";
 import type { MidView } from "@/server/midpoint";
 import { DEFAULT_STYLE, SERVED_DEFAULT_TILES as DEFAULT_TILES, type MapStyle } from "./mapStyles";
 import { STORE_TYPES, typeOf, type AdArea, type DirStore, type StoreType } from "@/lib/stores/directory";
-import { clusterFace, countText, PIN_BOX, PIN_DOT_R, PIN_PX, pinClass, pinHtml, type PinSpec } from "@/lib/mapPins";
+import { clusterFace, clusterSize, countText, PIN_BOX, PIN_DOT_R, PIN_PX, pinClass, pinHtml, type PinSpec } from "@/lib/mapPins";
 import { glyphFor } from "@/lib/hudMarkers";
 import { benchOn } from "../perf/benchRunner";
 import { RailLayer, TripRoutes, TravelLayer } from "./TravelLayer";
+import { MAP_FEEL, tileFeel } from "@/lib/mapGesture";
+import { dropPiles } from "@/lib/mapPiles";
+import { nativeGestures } from "./mapGestures";
 
 /** When a new waypoint appears, zoom out so both you and it are on screen. */
 function FrameTarget({ target }: { target: LatLng | null }) {
@@ -47,14 +50,21 @@ function FrameTarget({ target }: { target: LatLng | null }) {
   return null;
 }
 
-/** The lag test pans this map (components/perf/benchRunner.ts): only during a bench. */
+/** The lag test pans this map (components/perf/benchRunner.ts): only during a bench, or in dev (screenshots). */
 function BenchHandle() {
   const map = useMap();
   useEffect(() => {
-    if (!benchOn()) return;
+    if (!benchOn() && process.env.NODE_ENV === "production") return;
     window.__sqMap = map;
     return () => void delete window.__sqMap;
   }, [map]);
+  return null;
+}
+
+/** One-finger zoom and two-finger tap (mapGestures.ts), on touch screens. */
+function Gestures() {
+  const map = useMap();
+  useEffect(() => nativeGestures(map), [map]);
   return null;
 }
 
@@ -177,7 +187,7 @@ function GameMap({ world, me, follow, picking, onUnfollow, onFollow, onMapClick,
   useEffect(() => (tuning.touch ? probeFrameRate() : undefined), [tuning.touch]);
 
   return (
-    <div className={`map ${look.css ?? ""} ${tint} ${picking ? "picking" : ""}`}>
+    <div className={`map ${look.css ?? ""} ${look.id === "classic" ? "map-classic" : ""} ${tint} ${picking ? "picking" : ""}`}>
       <MapContainer
         preferCanvas
         center={[center.lat, center.lng]}
@@ -186,17 +196,19 @@ function GameMap({ world, me, follow, picking, onUnfollow, onFollow, onMapClick,
         maxZoom={19}
         zoomControl={false}
         fadeAnimation={!tuning.touch}
+        {...MAP_FEEL}
         style={{ width: "100%", height: "100%" }}
       >
         {/* Keyed: a TileLayer only follows a new url, not new subdomains or zoom limits. */}
-        <TileLayer key={layerKey} eventHandlers={tileEvents} url={tiles.url} attribution={tiles.attribution} subdomains={tiles.subdomains ?? "abc"} maxNativeZoom={tiles.maxNativeZoom} maxZoom={19} keepBuffer={tuning.lite ? 1 : 2} updateWhenZooming={false} />
-        {look.labels && !onFallback && <TileLayer key={`${look.id}-labels`} className="labels" url={look.labels.url} attribution={look.labels.attribution} maxNativeZoom={look.labels.maxNativeZoom} maxZoom={19} keepBuffer={tuning.lite ? 1 : 2} updateWhenZooming={false} />}
+        <TileLayer key={layerKey} eventHandlers={tileEvents} url={tiles.url} attribution={tiles.attribution} subdomains={tiles.subdomains ?? "abc"} maxNativeZoom={tiles.maxNativeZoom} maxZoom={19} {...tileFeel(tuning.lite)} />
+        {look.labels && !onFallback && <TileLayer key={`${look.id}-labels`} className="labels" url={look.labels.url} attribution={look.labels.attribution} maxNativeZoom={look.labels.maxNativeZoom} maxZoom={19} {...tileFeel(tuning.lite)} />}
         {traffic && <TrafficLayer />}
         {route && <RouteLine route={route} />}
         <PlayerLayer follow={follow && !explore} guides={guides} onUnfollow={onUnfollow} onFollow={onFollow} />
         {explore && <ExploreView jump={explore.jump} onCenter={explore.onCenter} />}
         <FrameTarget target={game?.target ?? game?.area?.center ?? (game?.points && game.next != null ? game.points[game.next] : null) ?? null} />
         <Clicks onClick={onMapClick} />
+        {tuning.touch && <Gestures />}
         <BenchHandle />
         {travel && <TravelLayer />}
         {rail && <RailLayer />}
@@ -450,7 +462,8 @@ function placeItems({ vendors, spots, torob, dir, cinemas, deals, transit }: Pic
   for (const it of cin) it.spec.glyph = "film";
   // Metro stations stay on the map at city zoom too (with the cinemas): the city's landmarks.
   for (const { s, colour } of transit?.stations ?? []) cin.push({ id: `ms${s.id}`, lat: s.lat, lng: s.lng, z: 310, dot: false, sel: { type: "station", data: { city: transit!.city, station: s } }, spec: { family: "place", face: "🚇", color: colour, label: getLocale() === "fa" ? s.name : s.en || s.name } });
-  return { cinemas: cin, places };
+  // A source's pile of places on one guessed point (Irangaah's doctors on a district's middle) stays off the map.
+  return { cinemas: cin, places: dropPiles(places) };
 }
 
 /**
@@ -568,10 +581,10 @@ function Layers({ world, me, game, travelTo, travelPath, vendors, spots, divar, 
   /** One group as the map draws it: a bubble, a dot, or the pin. */
   const draw = (g: Group<Item>, clusterZ: number) => {
     if (g.items.length > 1) {
-      const faces = g.items.map((i) => i.spec.face);
-      const face = clusterFace(faces);
+      // A bubble: how many, big in the middle, in the colour of what most of them are; bigger the more it holds.
+      const face = clusterFace(g.items.map((i) => i.spec.face));
       const lead = g.items.find((i) => i.spec.face === face)!.spec;
-      const spec: PinSpec = { family: "cluster", face, glyph: lead.glyph, color: lead.color, badge: { text: countText(g.items.length, fmtNum), kind: "count" } };
+      const spec: PinSpec = { family: "cluster", face: countText(g.items.length, fmtNum), color: lead.color, state: [clusterSize(g.items.length)] };
       return <Pin key={g.key} lat={g.lat} lng={g.lng} html={pinHtml(spec)} cls={pinClass(spec)} z={clusterZ} named={false} title={t("{n} places here — tap to zoom in", { n: fmtNum(g.items.length) })} onClick={() => zoomInto(g)} />;
     }
     const it = g.items[0];

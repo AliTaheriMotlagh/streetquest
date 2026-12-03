@@ -23,6 +23,21 @@ if [ "$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)" -lt 3000 ] && ! $S
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | $SUDO tee -a /etc/fstab >/dev/null
 fi
 
+# The TURN relay (compose "turn") announces the box's public address: behind a cloud NAT the interface only
+# has a private one, so look it up once. And let its ports through ufw when ufw is on.
+if ! grep -q '^TURN_EXTERNAL_IP=' .env; then
+  ip4=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')
+  case "$ip4" in
+    10.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|192.168.*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*|"")
+      ip4=$(curl -fsS -m 6 https://api.ipify.org 2>/dev/null || curl -fsS -m 6 https://icanhazip.com 2>/dev/null || true) ;;
+    *) ip4= ;;
+  esac
+  if [ -n "$ip4" ]; then echo "TURN_EXTERNAL_IP=$ip4" >> .env; fi
+fi
+if command -v ufw >/dev/null 2>&1 && $SUDO ufw status 2>/dev/null | grep -q "Status: active"; then
+  $SUDO ufw allow 3478/udp >/dev/null; $SUDO ufw allow 3478/tcp >/dev/null; $SUDO ufw allow 49160:49260/udp >/dev/null
+fi
+
 echo "▸ Loading images"
 gunzip -c images.tar.gz | docker load -q
 rm -f images.tar.gz

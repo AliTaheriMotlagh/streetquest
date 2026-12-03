@@ -16,7 +16,7 @@ export type CallInvite = { id?: string; peer: CallPeer; role: "caller" | "callee
 
 type Phase = "ringing" | "calling" | "connecting" | "live" | "ended";
 type Signal = { id: number; kind: "offer" | "answer" | "ice" | "state"; data: string };
-type PeerState = { cam: boolean; mic: boolean };
+export type PeerState = { cam: boolean; mic: boolean };
 
 const END_TEXT: Record<string, string> = {
   hangup: msg("Call ended"),
@@ -33,7 +33,7 @@ const END_TEXT: Record<string, string> = {
  * smaller looks blurry once it's stretched to fill it. The encoder still scales down on
  * its own when the network or the phone can't keep up.
  */
-const CAMERA = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
+export const CAMERA = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
 const MIC = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 /** Video bitrate ceiling. Some browsers (Safari) cap it well below what 720p needs. */
 const VIDEO_BPS = 2_500_000;
@@ -60,9 +60,9 @@ const candType = (line: string) => / typ (\w+)/.exec(line)?.[1] ?? "?";
 const candProto = (line: string) => (/ tcp /i.test(line) ? "tcp" : "udp");
 
 /** Why the camera/mic couldn't be opened. */
-type MediaProblem = "blocked" | "busy" | "inapp" | "insecure" | "nodevice";
+export type MediaProblem = "blocked" | "busy" | "inapp" | "insecure" | "nodevice";
 
-const PROBLEM_TITLE: Record<Exclude<MediaProblem, "nodevice">, string> = {
+export const PROBLEM_TITLE: Record<Exclude<MediaProblem, "nodevice">, string> = {
   blocked: msg("Camera & mic are blocked"),
   busy: msg("Camera is busy"),
   inapp: msg("Open in your browser"),
@@ -79,7 +79,7 @@ function classify(e: unknown): MediaProblem {
 }
 
 /** Camera + mic (just the mic for a voice call); failing that, mic only (with the reason the camera failed). */
-async function getMedia(video: boolean): Promise<{ stream: MediaStream | null; problem: MediaProblem | null }> {
+export async function getMedia(video: boolean): Promise<{ stream: MediaStream | null; problem: MediaProblem | null }> {
   const md = navigator.mediaDevices;
   if (!md?.getUserMedia) return { stream: null, problem: browserInfo().inApp ? "inapp" : "insecure" };
   try {
@@ -96,8 +96,14 @@ async function getMedia(video: boolean): Promise<{ stream: MediaStream | null; p
   }
 }
 
-/** The WebRTC side of one call: peer connection, signaling outbox and poll loop. */
-class Session {
+export type SessionEvents = { connected: () => void; ended: (reason: string) => void; track: () => void; peer: (s: PeerState) => void; accepted: () => void; /** Text from the other side (video chat's data channel). */ msg?: (text: string) => void };
+
+/**
+ * The WebRTC side of one call: peer connection, signaling outbox and poll loop. Also the media of a
+ * random video chat (VideoChat.tsx), which keeps its camera from one person to the next (`keepLocal`)
+ * and talks over a data channel (`msg` / `say`).
+ */
+export class Session {
   pc: RTCPeerConnection | null = null;
   remote = new MediaStream();
   private after = 0;
@@ -113,11 +119,26 @@ class Session {
   /** What ICE found on each side, sent to the server logs when a call can't connect. */
   private diag = { local: {} as Record<string, number>, remote: {} as Record<string, number>, restarts: 0, iceState: "", gather: "" };
 
+  private dc: RTCDataChannel | null = null;
+
   constructor(
     public id: string,
     public local: MediaStream | null,
-    private on: { connected: () => void; ended: (reason: string) => void; track: () => void; peer: (s: PeerState) => void; accepted: () => void },
+    private on: SessionEvents,
+    private opts: { keepLocal?: boolean } = {},
   ) {}
+
+  /** The text channel: the caller opens it with the offer, the callee receives it. */
+  private chat(dc: RTCDataChannel) {
+    this.dc = dc;
+    dc.onmessage = (e) => typeof e.data === "string" && this.on.msg?.(e.data);
+  }
+  /** Send a line of text to the other side; false if the channel isn't open (yet). */
+  say(text: string) {
+    if (this.dc?.readyState !== "open") return false;
+    this.dc.send(text);
+    return true;
+  }
 
   connect(iceServers: RTCIceServer[], offerer: boolean, video: boolean) {
     // Hung up while this phone was still asking for the camera.
@@ -155,6 +176,10 @@ class Session {
         // Before connecting, the watchdog decides (restart, then give up).
       }
     };
+    if (this.on.msg) {
+      if (offerer) this.chat(pc.createDataChannel("chat", { ordered: true }));
+      else pc.ondatachannel = (e) => this.chat(e.channel);
+    }
     if (offerer)
       (async () => {
         await pc.setLocalDescription(await pc.createOffer());
@@ -300,9 +325,10 @@ class Session {
     const troubled = reason === "failed" || reason === "norelay" || reason === "lost";
     const net = (navigator as { connection?: { effectiveType?: string; type?: string } }).connection;
     const diag = troubled ? { reason, role: this.offerer ? "caller" : "callee", ...this.diag, net: net ? `${net.type ?? "?"}/${net.effectiveType ?? "?"}` : "?", ua: navigator.userAgent.slice(0, 160) } : undefined;
-    if (tellServer) api("/api/calls", { body: { action: "end", callId: this.id, reason: troubled ? reason : undefined, diag } }).catch(() => {});
+    if (tellServer) api("/api/calls", { body: { action: "end", callId: this.id, reason: troubled || reason === "skip" ? reason : undefined, diag } }).catch(() => {});
+    this.dc?.close();
     this.pc?.close();
-    this.local?.getTracks().forEach((t) => t.stop());
+    if (!this.opts.keepLocal) this.local?.getTracks().forEach((t) => t.stop());
     this.on.ended(reason);
   }
 

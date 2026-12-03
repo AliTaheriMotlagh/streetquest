@@ -669,7 +669,7 @@ function Chat({ room }: { room: string }) {
 }
 
 export function CrewPanel({ onClose, peek, chat, setChat }: { onClose: () => void; peek: boolean; chat: { room: string; label: string } | null; setChat: (c: { room: string; label: string } | null) => void }) {
-  const { act, pos, me, startCall, setPanel } = useGame();
+  const { act, pos, me, startCall, setPanel, openVchat } = useGame();
   const [tab, setTab] = useState<"friends" | "chat" | "ranks">(chat ? "chat" : "friends");
   const [data, setData] = useState<{ friends: Friend[]; incoming: Friend[]; outgoing: Friend[] }>({ friends: [], incoming: [], outgoing: [] });
   const [name, setName] = useState("");
@@ -715,6 +715,13 @@ export function CrewPanel({ onClose, peek, chat, setChat }: { onClose: () => voi
 
       {tab === "friends" && (
         <>
+          <button type="button" className="card list-item vc-entry" onClick={openVchat}>
+            <span className="icon-tile" aria-hidden>📹</span>
+            <span className="grow">
+              <b>{t("Video chat with new people")}</b>
+              <span className="small muted">{t("Meet someone new face to face — Next for someone else")}</span>
+            </span>
+          </button>
           <form
             className="row"
             onSubmit={(e) => {
