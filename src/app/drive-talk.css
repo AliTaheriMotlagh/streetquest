@@ -303,6 +303,7 @@ p.talk-voice { cursor: default; border-color: rgba(255, 255, 255, .12); backgrou
 .outings .out-cities button { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: rgb(var(--ink) / .05); color: inherit; font: inherit; cursor: pointer; }
 .outings .out-cities button.on { background: var(--cyan, #26c6da); border-color: transparent; color: #04222a; font-weight: 700; }
 .outings .out-cities .n { font-size: 11px; opacity: .7; }
+.outings .drive-job .grow { display: grid; gap: 2px; min-width: 0; } /* a place's name over its kind, not run together */
 .out-lead { margin: 2px 0 8px; }
 .out-list { display: grid; gap: 8px; }
 .out-card { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; border: 1px solid var(--line); background: rgb(var(--ink) / .035); }

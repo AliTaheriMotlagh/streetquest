@@ -108,6 +108,21 @@ it("a search's gathered hits are remembered by words, sources and spot (~11 m)",
   assert.notEqual(gatherKey(at, "pizza", ["food"]), gatherKey(at, "pizza", ["food", "deal"]));
 });
 
+it("a gathering with a failed site is kept briefly; a slower, smaller one never replaces a fuller one", async () => {
+  const { keepGathered, GATHERED_TTL_MS, GATHERED_FAILED_TTL_MS } = await import("../src/lib/productSearch");
+  const now = 1_000_000;
+  assert.deepEqual(keepGathered(undefined, { stores: 4, failed: [] }, now), { keep: true, at: now });
+  // Torob down: kept, but stored as if older, so it goes after GATHERED_FAILED_TTL_MS.
+  const k = keepGathered(undefined, { stores: 4, failed: ["torob"] }, now);
+  assert.ok(k.keep);
+  assert.equal(now - k.at + GATHERED_FAILED_TTL_MS, GATHERED_TTL_MS);
+  // The quick answer (fewer menus) finishing after the full one leaves the full one.
+  assert.deepEqual(keepGathered({ stores: 14, failed: [] }, { stores: 10, failed: [] }, now), { keep: false });
+  // …unless the full one had a failure the new one hasn't.
+  assert.equal(keepGathered({ stores: 14, failed: ["torob"] }, { stores: 10, failed: [] }, now).keep, true);
+  assert.equal(keepGathered({ stores: 10, failed: [] }, { stores: 14, failed: [] }, now).keep, true);
+});
+
 it("players' shops: a source everywhere (also without words); toman prices only, the shop's page, distance", () => {
   assert.ok(productSourcesAt({ lat: 52.5, lng: 13.4 }).includes("player"), "player shops answer anywhere");
   assert.ok(LOCAL_SOURCES.includes("player"));
@@ -123,4 +138,14 @@ it("players' shops: a source everywhere (also without words); toman prices only,
   assert.ok(toman.dist! > 100 && toman.dist! < 120);
   assert.deepEqual([coins.price, coins.was, coins.photo], [0, undefined, ""], "coin prices aren't comparable with toman");
   assert.equal(playerHits([{ id: "p3", title: "x", description: "", price: 1, priceNow: 1, currency: "toman", photoId: null, shop }], null)[0].dist, undefined);
+});
+
+it("kept filters come back only as far as they still make sense here", async () => {
+  const { readPrefs } = await import("../src/lib/productSearch");
+  const here = ["food", "deal", "torob", "player"] as const;
+  assert.equal(readPrefs(null, here, [4, 4.5], [500, 1000]), null);
+  assert.equal(readPrefs("nearest", here, [4, 4.5], [500, 1000]), null);
+  assert.deepEqual(readPrefs({ sort: "near", sources: ["torob", "torob", "basalam"], minRating: 4.5, maxDist: 1000, onlyOff: true }, here, [4, 4.5], [500, 1000]), { sort: "near", sources: ["torob"], minRating: 4.5, maxDist: 1000, onlyOff: true });
+  // An order or a step the screen no longer offers, a site that doesn't answer here: dropped, the rest kept.
+  assert.deepEqual(readPrefs({ sort: "cheapest!", sources: ["basalam"], minRating: 3, maxDist: 7, onlyOff: "yes" }, here, [4, 4.5], [500, 1000]), {});
 });

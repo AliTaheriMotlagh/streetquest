@@ -16,7 +16,7 @@ import { basalamSearch } from "./storeSites";
 import { sourceAt } from "@/lib/region";
 import { shopQuery } from "@/lib/search/query";
 import { Lru, singleFlight } from "@/lib/lru";
-import { gatherKey, type PlayerRow } from "@/lib/productSearch";
+import { GATHERED_TTL_MS, gatherKey, keepGathered, type PlayerRow } from "@/lib/productSearch";
 import { prisma } from "@/lib/db";
 import { matches, words } from "@/lib/listEngine";
 import { priceNow } from "@/lib/shops";
@@ -26,9 +26,9 @@ import { listedCurrency } from "./shops";
  * What the sites answered (every hit, before the price, rating, distance and order are applied), in
  * memory (O(1)): the same words from about the same spot within GATHERED_TTL_MS are answered from
  * here — so changing the price, the order or a filter never asks a site again, nor does typing back
- * over a word. Identical questions in flight share one gathering.
+ * over a word. Identical questions in flight share one gathering. One where a site failed is kept briefly
+ * (keepGathered): the site is soon asked again, but a filter tap never waits again for the one that's down.
  */
-const GATHERED_TTL_MS = 90_000;
 type Gathered = { hits: ProductHit[]; want: ProductSource[]; stores: number; more: boolean; failed: ProductSource[] };
 const gathered = new Lru<Gathered>(300, GATHERED_TTL_MS);
 const together = singleFlight<Gathered>();
@@ -131,8 +131,9 @@ async function gather(here: LatLng, q: string, want: ProductSource[], f: { city?
     }
   };
   const g: Gathered = { hits: (await Promise.all(want.map(run))).flat(), want, stores, more, failed };
-  // (Not with a failed source: the next question tries that site again.)
-  if (!failed.length) gathered.set(gatherKey(here, q, want, f.city), g);
+  const key = gatherKey(here, q, want, f.city);
+  const kept = keepGathered(gathered.get(key), g, Date.now());
+  if (kept.keep) gathered.set(key, g, kept.at);
   return g;
 }
 

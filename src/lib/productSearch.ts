@@ -81,6 +81,46 @@ export type ProductFilter = {
 export const gatherKey = (at: LatLng, q: string, sources: readonly ProductSource[], city?: string) =>
   `${q.trim().replace(/\s+/g, " ").toLowerCase()}|${[...sources].sort().join(",")}|${at.lat.toFixed(4)},${at.lng.toFixed(4)}|${city ?? ""}`;
 
+/** The filters a player chose to keep for next time ("Keep these filters next time"; kept on the phone). */
+export type ProductPrefs = { sort?: ProductSort; sources?: ProductSource[]; minRating?: number; maxDist?: number; onlyOff?: boolean };
+
+/**
+ * Saved filters as read back from the phone: only what still makes sense (a known order, sites that answer where
+ * the player is now, the rating and distance steps the screen offers). null: nothing kept.
+ */
+export function readPrefs(raw: unknown, here: readonly ProductSource[], ratings: readonly number[], distances: readonly number[]): ProductPrefs | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const p: ProductPrefs = {};
+  if (typeof r.sort === "string" && (PRODUCT_SORT_KEYS as string[]).includes(r.sort)) p.sort = r.sort as ProductSort;
+  if (Array.isArray(r.sources)) {
+    const s = r.sources.filter((x): x is ProductSource => typeof x === "string" && here.includes(x as ProductSource));
+    if (s.length) p.sources = [...new Set(s)];
+  }
+  if (typeof r.minRating === "number" && ratings.includes(r.minRating)) p.minRating = r.minRating;
+  if (typeof r.maxDist === "number" && distances.includes(r.maxDist)) p.maxDist = r.maxDist;
+  if (r.onlyOff === true) p.onlyOff = true;
+  return p;
+}
+
+/** How long the sites' answers to a search are remembered (ms). */
+export const GATHERED_TTL_MS = 90_000;
+/**
+ * …and when a site failed, only this long: that site is soon asked again, but meanwhile changing a filter or the order
+ * neither asks every site again nor waits once more for the one that's down.
+ */
+export const GATHERED_FAILED_TTL_MS = 20_000;
+
+/**
+ * Whether a new gathering replaces the remembered one, and as of when it is stored (so one with a failed site expires
+ * after GATHERED_FAILED_TTL_MS). A slower gathering that read fewer menus never replaces one with as few failures that
+ * read more (the quick answer finishing after the full one).
+ */
+export function keepGathered(prev: { stores: number; failed: readonly unknown[] } | undefined, next: { stores: number; failed: readonly unknown[] }, now: number): { keep: false } | { keep: true; at: number } {
+  if (prev && prev.stores > next.stores && prev.failed.length <= next.failed.length) return { keep: false };
+  return { keep: true, at: next.failed.length ? now - (GATHERED_TTL_MS - GATHERED_FAILED_TTL_MS) : now };
+}
+
 /** At most this many rows go to the player at once. */
 export const PRODUCT_LIMIT = 300;
 

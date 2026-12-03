@@ -119,7 +119,7 @@ html[lang="fa"] .dg-unit { letter-spacing: 0; text-transform: none; }
 html[lang="en"] .pm-lb { text-transform: uppercase; letter-spacing: .06em; }
 .pm-badge { position: absolute; top: 4px; inset-inline-end: calc(50% - 30px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--dpad-accent); color: #1a1200; font: 700 11px/18px var(--body); text-align: center; font-variant-numeric: tabular-nums; }
 .pm-exit { display: none; }
-.pm-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-inline: var(--safe-l) var(--safe-r); }
+.pm-body { flex: 1; min-height: 0; min-width: 0; /* a row on desktop: without it a wide child (the outings' city tabs) widened the column past the panel and its Play buttons were cut off */ display: flex; flex-direction: column; padding-inline: var(--safe-l) var(--safe-r); }
 .pm-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 16px; min-height: 56px; border-bottom: 1px solid var(--hud-line); }
 html[dir="rtl"] .pm-head { padding: 8px 16px 8px 8px; }
 .pm-head h2 { margin: 0; font: 600 20px/1.2 var(--body); letter-spacing: 0; }

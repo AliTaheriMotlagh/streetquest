@@ -1,7 +1,40 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-12-04 (3D mall, every city's outings in 3D, trip budget).
+(then delete it next time), add what's new. Last gathered: 2026-12-04 (iPhone outing fixes, desktop Outings menu, product search; hotel 3D + 360 planned).
+
+## iPhone outing fixes, desktop Outings menu, product search (2026-12-04, later) — code, unit tests, fa/tr; deployed
+Fixed (user tested on a real iPhone and on desktop):
+- **Sea white / no water on iPhone**: phones land in the low tier (Safari reports few cores, no memory) → lite water
+  material; the far-ripple shader patch touched `clearcoatNormal`, which only the full material has → shader failed,
+  no water. Now `#ifdef USE_CLEARCOAT` (outing/atmos.ts). All 21 outings smoke-tested in lite mode with console errors
+  caught (`LITE=1` run) — 0 errors. Lesson: smoke tests must listen to console errors, not only page errors.
+- **Cable car "keeps taking photos"**: the flash, score pop and countdown were siblings keyed by bare numbers (1 = 1)
+  → React mixed them up every 100 ms refresh and replayed the white flash. Keys prefixed (SeaScreen, MallScreen).
+  Checked on WebKit as an iPhone: one tap = one photo, one pop.
+- **Street sound at sea / in the mall / in a store**: the city's loops (hum, siren, engine) keep their last level
+  when the city stops ticking → `street.hush()` + engine to 0 every frame something else is drawn; the car radio
+  pauses there too.
+- **Desktop Outings tab: Play unclickable**: `.pm-body` had no `min-width: 0` in the desktop row layout, the city
+  tabs widened the column past the 480 px panel, Play buttons were clipped under the scrim. Place name/kind stacked.
+- Product search: "Discounted only" switches off words like "on sale" too; a gathering with a failed site (Torob
+  refuses the Arvan IP) is now kept 20 s, so filter taps don't re-ask every site (keepGathered); opt-in
+  "Keep these filters next time" (sort, sites, rating, distance, discount; readPrefs).
+Open (asked by the user, not built yet):
+- [ ] **Hotel / stay "look inside" in 3D** — plan: lobby (hotel/hostel) or living room (villa/suite/apartment) + the
+  room furnished from the listing (beds by capacity, amenities, Kish sea out of the window, ecolodge = orosi window,
+  toshak, samovar); the listing's real photos (Stay.photos, up to 8) framed on the walls, marked with the source,
+  full-screen on tap. Jabama's CDN sends CORS only for www.jabama.com and Respina none → needs a narrow image proxy
+  (whitelisted hosts, image/* only, size cap, cache); Jabama serves any size (`/image/1032x648/…`); Alibaba's CDN 502s
+  → skip. Entry: StayView/HotelFinder "Look inside" → Drive `stay` prop (like `outing`) or an event when 3D is open.
+- [ ] **Player 360° photos** of a store or stay (equirectangular, client downscale to 4096×2048), keyed like reviews
+  ("torob:123", Snappfood code, OSM id, "shop:<id>", "jabama:<id>"), bytes in Postgres like ShopScan, report/hide like
+  reviews; viewed as a sphere inside the 3D room.
+- [ ] **Decision for the user — video → walkable 3D** (Gaussian splatting / NVIDIA Cosmos-like): needs a GPU box
+  (≈10–30 min a room). Options: (a) reuse the product3d runner (scripts/product3d) on a rented GPU, pay per job;
+  (b) cheap now: a video becomes a street-view-like walk-through (frames as steps), no GPU; (c) skip.
+- [ ] Outings that feel different from each other: distinct vehicle/rider models (Sketchfab CC-BY via assets:find),
+  per-outing goals and set pieces, not only rings/flags; toasts shouldn't cover the stick during an outing.
 
 ## 3D mall, every city's outings in 3D, trip budget, swipe-away notifications (2026-12-04) — code, unit tests, fa/tr, README
 - **Outings tab** (3D view → 🎡): 21 of the planner's real outings play as 3D games in 6 kinds — parasail/paraglide, dive,

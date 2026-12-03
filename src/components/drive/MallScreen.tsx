@@ -231,7 +231,7 @@ export function MallScreen({ spec, mall, hidden, onClose, onEnter }: { spec: Omi
       </div>
 
       {pop && phase === "hunt" && (
-        <div key={pop.n} className="sea-pop" aria-live="assertive">
+        <div key={`pop${pop.n}`} className="sea-pop" aria-live="assertive">
           {HAFTSIN[pop.i]!.emoji} {t(HAFTSIN[pop.i]!.label)}
         </div>
       )}

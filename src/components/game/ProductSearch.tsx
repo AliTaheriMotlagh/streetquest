@@ -18,7 +18,7 @@ import { fmtNum, getLocale, t, dot } from "@/lib/i18n";
 import { formatDistance, type LatLng } from "@/lib/geo";
 import { msg } from "@/lib/i18n";
 import { snappfoodMenuUrl, type Vendor } from "@/lib/localData";
-import { filterProducts, LOCAL_SOURCES, offOf, priceSteps, PRODUCT_SORT_KEYS, PRODUCT_SORTS, PRODUCT_SOURCES, productSourcesAt, sameProducts, type ProductHit, type ProductSort, type ProductSource } from "@/lib/productSearch";
+import { filterProducts, LOCAL_SOURCES, offOf, priceSteps, PRODUCT_SORT_KEYS, PRODUCT_SORTS, PRODUCT_SOURCES, productSourcesAt, readPrefs, sameProducts, type ProductHit, type ProductPrefs, type ProductSort, type ProductSource } from "@/lib/productSearch";
 import { api } from "./client";
 import { Sheet } from "./ui";
 import { Icon } from "../drive/icons";
@@ -44,6 +44,7 @@ const ELSEWHERE: { name: string; url: (q: string) => string }[] = [
   { name: msg("Basalam"), url: (q) => `https://basalam.com/search?q=${encodeURIComponent(q)}` },
 ];
 const VIEW = "sq-product-view";
+const PREFS = "sq-product-prefs";
 const RATINGS = [4, 4.5];
 const DISTANCES = [500, 1000, 3000];
 const readLocal = <T,>(k: string, none: T): T => {
@@ -141,7 +142,34 @@ export function ProductSearch({ at, onClose, onStores, initialQ }: { at: LatLng 
   const [maxDist, setMaxDist] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
   const [grid, setGrid] = useState(false);
-  useEffect(() => (setRecent(readLocal<string[]>(RECENT, [])), setGrid(readLocal<boolean>(VIEW, false))), []);
+  /** "Keep these filters next time" is on (the filters below are saved on the phone as they change). */
+  const [pinned, setPinned] = useState(false);
+  /** The phone's copies are read (no search is asked before: it would be asked again with the kept filters). */
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    setRecent(readLocal<string[]>(RECENT, []));
+    setGrid(readLocal<boolean>(VIEW, false));
+    const p = readPrefs(readLocal<unknown>(PREFS, null), productSourcesAt(at), RATINGS, DISTANCES);
+    if (p) {
+      setPinned(true);
+      if (p.sort) setSort(p.sort);
+      if (p.sources) setSources(p.sources);
+      if (p.minRating) setMinRating(p.minRating);
+      if (p.maxDist) setMaxDist(p.maxDist);
+      if (p.onlyOff) setOnlyOff(true);
+    }
+    setReady(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (pinned) writeLocal(PREFS, { sort: chosenSort ?? undefined, sources, minRating, maxDist, onlyOff: chosenOff } satisfies ProductPrefs);
+  }, [pinned, chosenSort, sources, minRating, maxDist, chosenOff]);
+  const flipPin = () => {
+    if (pinned)
+      try {
+        localStorage.removeItem(PREFS);
+      } catch {}
+    setPinned(!pinned);
+  };
   /** What the words say beyond the words ("under 300k", "cheapest", "on sale", "flight to Mashhad"). */
   const [parsed, setParsed] = useState<Parsed>(() => parseQuery(""));
   const [open, setOpen] = useState(false);
@@ -186,7 +214,7 @@ export function ProductSearch({ at, onClose, onStores, initialQ }: { at: LatLng 
 
   const where = at ? `${at.lat.toFixed(4)},${at.lng.toFixed(4)}` : "";
   const base = `${q}|${sources.join(",")}|${where}`;
-  const key = at ? `${base}|${range.min}|${range.max}|${sort}|${onlyOff ? 1 : 0}|${minRating}|${maxDist}|${round}` : "";
+  const key = at && ready ? `${base}|${range.min}|${range.max}|${sort}|${onlyOff ? 1 : 0}|${minRating}|${maxDist}|${round}` : "";
   useEffect(() => {
     if (!key || !at) return;
     let live = true;
@@ -282,6 +310,13 @@ export function ProductSearch({ at, onClose, onStores, initialQ }: { at: LatLng 
   const flipGrid = () => (setGrid(!grid), writeLocal(VIEW, !grid));
   const partText = (k: Parsed["parts"][number]) =>
     k.kind === "max" ? t("Under {n}", { n: fmtNum(range.max) }) : k.kind === "min" ? t("From {n}", { n: fmtNum(range.min) }) : k.kind === "range" ? t("{a} to {b}", { a: fmtNum(range.min), b: fmtNum(range.max) }) : k.kind === "sort" ? t(PRODUCT_SORTS[sort]) : k.kind === "off" ? t("Discounted only") : t(PART_LABEL[k.kind]);
+  /** "Discounted only": off again also takes the words that asked for it ("on sale", "حراج") out of the search. */
+  const flipOff = () => {
+    if (!onlyOff) return setOnlyOff(true);
+    setOnlyOff(false);
+    const said = parsed.parts.find((k) => k.kind === "off");
+    if (said) setDraft(withoutPart(draft, said.text));
+  };
   const capTo = (s: number) => (setMaxDraft(range.max === s ? "" : String(s)), setRange((r) => ({ ...r, max: r.max === s ? 0 : s })));
   const srcChip = (s: ProductSource) => {
     const off = idle && !LOCAL_SOURCES.includes(s);
@@ -318,7 +353,7 @@ export function ProductSearch({ at, onClose, onStores, initialQ }: { at: LatLng 
           <SearchField value={draft} onChange={setDraft} onSubmit={() => setQ(draft.trim())} placeholder={t("Pizza, coffee, phone case…")} label={t("Search products")} />
           <FilterBar count={nSet} open={open} onToggle={() => setOpen(!open)} panelId={PANEL}>
             <Chip label={t(PRODUCT_SORTS[sort === "match" ? "cheap" : sort])} on={sort !== "match"} onClick={() => setSort(sort === "match" ? "cheap" : "match")} />
-            <Chip label={t("Discounted only")} on={onlyOff} onClick={() => setOnlyOff(!chosenOff)} />
+            <Chip label={t("Discounted only")} on={onlyOff} onClick={flipOff} />
             <Chip label={grid ? t("List") : t("Grid")} emoji={grid ? "☰" : "▦"} onClick={flipGrid} />
             {steps.slice(0, 2).map((s) => (
               <Chip key={s} label={t("Under {n}", { n: fmtNum(s) })} on={range.max === s} onClick={() => capTo(s)} />
@@ -339,7 +374,7 @@ export function ProductSearch({ at, onClose, onStores, initialQ }: { at: LatLng 
               {steps.map((s) => (
                 <Chip key={s} label={t("Under {n}", { n: fmtNum(s) })} on={range.max === s} onClick={() => capTo(s)} />
               ))}
-              <Chip label={t("Discounted only")} on={onlyOff} onClick={() => setOnlyOff(!chosenOff)} />
+              <Chip label={t("Discounted only")} on={onlyOff} onClick={flipOff} />
             </FilterGroup>
             <FilterGroup title={t("Store rating")}>
               <Chip label={t("Any")} on={!minRating} onClick={() => setMinRating(0)} />
@@ -352,6 +387,9 @@ export function ProductSearch({ at, onClose, onStores, initialQ }: { at: LatLng 
               </FilterGroup>
             )}
             {here.length > 1 && <FilterGroup title={t("Sites")}>{here.map(srcChip)}</FilterGroup>}
+            <FilterGroup title={t("Next time")}>
+              <Chip emoji="📌" label={t("Keep these filters")} on={pinned} onClick={flipPin} title={t("The search opens with these filters next time")} />
+            </FilterGroup>
           </FilterPanel>
           {parsed.parts.length > 0 && (
             <div className="fx-chips ps-understood" aria-label={t("Understood")}>

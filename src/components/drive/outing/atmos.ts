@@ -190,11 +190,12 @@ export function makeWater(k: Kit, o: { size: number; color?: number; amp?: numbe
       : new THREE.MeshPhysicalMaterial({ ...common, clearcoat: 1, clearcoatRoughness: 0.05, clearcoatNormalMap: n2, clearcoatNormalScale: new THREE.Vector2(0.45, 0.45), ior: 1.333, specularIntensity: 1 }),
   );
   // Far off, the ripples fade to the smooth swell: a calm mirror of the sky at the horizon instead of a glittering
-  // moire (as a real sea looks from a height).
+  // moire (as a real sea looks from a height). (The clear coat exists only on the full material: the lite one has no
+  // `clearcoatNormal`, and touching it there failed the shader — no water at all on phones in the lite tier.)
   mat.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  float sqFar = smoothstep(90.0, 700.0, length(vViewPosition));\n  normal = normalize(mix(normal, nonPerturbedNormal, sqFar));")
-      .replace("#include <clearcoat_normal_fragment_maps>", "#include <clearcoat_normal_fragment_maps>\n  clearcoatNormal = normalize(mix(clearcoatNormal, nonPerturbedNormal, sqFar));");
+      .replace("#include <clearcoat_normal_fragment_maps>", "#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\n  clearcoatNormal = normalize(mix(clearcoatNormal, nonPerturbedNormal, sqFar));\n#endif");
   };
   mat.customProgramCacheKey = () => "sq-water-far";
   const mesh = new THREE.Mesh(geo, mat);

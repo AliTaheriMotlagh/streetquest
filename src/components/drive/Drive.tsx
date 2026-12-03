@@ -305,7 +305,6 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     radioRef.current = r;
     return () => (r.dispose(), void (radioRef.current = null));
   }, []);
-  useEffect(() => radioRef.current?.setInCar(!onFoot && !fight?.inMatch), [onFoot, fight?.inMatch]);
   const [footKeys, setFootKeys] = useState(false);
   useEffect(() => {
     setFootKeys(onFoot);
@@ -400,6 +399,8 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   const [seaPlay, setSeaPlay] = useState<Playable | null>(null);
   /** Inside a mall (MallScreen over mall3d.ts); a store walked into from it opens over it (`shopAt`). */
   const [mallAt, setMallAt] = useState<Omit<MallSpec, "lite"> | null>(null);
+  // The radio waits on foot, in a match, and while a store's room, a mall or an outing is open.
+  useEffect(() => radioRef.current?.setInCar(!onFoot && !fight?.inMatch && !seaPlay && !mallAt && !shopAt), [onFoot, fight?.inMatch, seaPlay, mallAt, shopAt]);
   const mallFront = useRef<Front | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   /** Walking at a store's door takes you in (lib/walkIn.ts): the loop calls this; `walkInState.left` blocks a bounce. */
@@ -2267,6 +2268,11 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     let sea: Sea | null = null, seaLast = 0, seaExposure = 1;
     /** Inside a mall: like the sea, drawn instead of the city (a store's room opened from it draws first). */
     let mall: Mall | null = null, mallLast = 0, mallExposure = 1;
+    const hushCity = () => {
+      street.hush();
+      const out = engine ? audioOut("vehicles") : null;
+      if (engine && out) (engine.gain.gain.setTargetAtTime(0, out.ctx.currentTime, 0.12), engine.lfoGain.gain.setTargetAtTime(0, out.ctx.currentTime, 0.12));
+    };
     const poke = () => (lastActive = performance.now());
     const onSaver = () => (saver = saverPick());
     const POKES = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
@@ -2294,6 +2300,9 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         if (!paced) pc = { fps: 0, draw: pc.draw, measure: true };
         if (!pacer.ready(now, pc.fps)) return;
       }
+      // A store's room, a mall or an outing is drawn instead of the city: the city's own sounds (its hum, sirens, the
+      // engine) stop with it — they're only set while the city ticks, so they'd keep their last level otherwise.
+      if (room || mall || sea) hushCity();
       // -- inside a store: only its room moves and is drawn
       if (room) {
         const dt = Math.min(0.05, (now - (roomLast || now)) / 1000);

@@ -832,6 +832,12 @@ export class StreetLife {
   }
 
   /** Nothing of this in a match, or when drive mode closes. */
+  /** The city isn't drawn (a store's room, a mall, an outing): its hum and sirens fade out (tick brings them back). */
+  hush() {
+    this.city.level(0);
+    this.siren.level(0);
+  }
+
   clear() {
     this.police.clear();
     this.voices.clear();

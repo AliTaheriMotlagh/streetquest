@@ -298,12 +298,12 @@ export function SeaScreen({ play, sea, onClose, onOther }: { play: Playable; sea
         <span />
       </div>
       {pop && playing && (
-        <div key={pop.n} className={`sea-pop ${pop.bad ? "bad" : ""}`} aria-live="assertive">
+        <div key={`pop${pop.n}`} className={`sea-pop ${pop.bad ? "bad" : ""}`} aria-live="assertive">
           {pop.text}
           {pop.pts ? <small> +{fmtNum(pop.pts)}</small> : null}
         </div>
       )}
-      {flashWhite > 0 && <div key={flashWhite} className="sea-flash" aria-hidden />}
+      {flashWhite > 0 && <div key={`flash${flashWhite}`} className="sea-flash" aria-hidden />}
 
       {playing && (
         <div className="sea-pad">
@@ -350,7 +350,7 @@ export function SeaScreen({ play, sea, onClose, onOther }: { play: Playable; sea
         </div>
       )}
       {phase === "count" && (
-        <div key={count} className="sea-count" aria-live="assertive">
+        <div key={`count${count}`} className="sea-count" aria-live="assertive">
           {count > 0 ? fmtNum(count) : t("Go!")}
         </div>
       )}
