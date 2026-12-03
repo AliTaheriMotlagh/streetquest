@@ -1,7 +1,22 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-12-03, day (sources pass + Kish fun, below).
+(then delete it next time), add what's new. Last gathered: 2026-12-03, evening (Meet people, 3D sea + chat, SEO pages).
+
+## Meet people, 3D sea + chat, «things to do» pages (2026-12-03, evening) — code, unit + e2e tests, fa/tr, README; committed on main
+- **Meet new people** (decision row «Dating» below): card (18+, photo blurred until tapped, interests, here-for), browse
+  near/anywhere, like/pass, two likes = match → friends + notification + «Say hello»/video call, matches, unmatch,
+  block/report (shared `VchatBlock`), hide. Models `MeetProfile`, `MeetLike` (CI's `prisma db push` adds them).
+  Unit `meet.test.ts`, e2e `meet.spec.ts` (two users match, block hides, under-18 refused).
+- **3D mini chat** (`DriveChat.tsx`): 💬 in Drive's right column → friends (online first) → that DM, the 2D `Chat` inside.
+- **3D Kish sea** (`sea3d.ts`, `SeaScreen.tsx`, pure `seaFun.ts` + `seaFun.test.ts`): Menu → 🪁 Parasail off Kish / 🤿 Dive
+  the reef, own scenes like a store's room. Seen in headless Chrome at 1280×720 and 360×740.
+- **SEO**: `/things-to-do` + `/things-to-do/<city>` (JSON-LD, FAQ, live prices, sitemap, footer); `/play?travel=<city>`.
+- Cinema: a failed Cinematicket call isn't retried for 10 min (prod's OSM fallback took 32 s per request).
+To do:
+- [ ] Sea scenes on a real phone (iPad sim / user's phone): fps on the low tier, the hold-buttons under a thumb.
+- [ ] Meet: a reward or nudge to make a card (empty Discover on a fresh server); moderation view for `[meet-report]` logs.
+- [ ] Parasail/dive have no prize — add one only if the game layer (`cityGames`) is on.
 
 ## Sources pass, notifications, Kish fun (2026-12-03, day) — code, unit + e2e tests, fa/tr, README, .env.example; **not committed**
 Probed every source on prod through the app (new `npm run sources:check [url]`). Found and fixed:
@@ -22,7 +37,7 @@ Probed every source on prod through the app (new `npm run sources:check [url]`).
 To do:
 - [ ] **USER: deploy the egress Worker** (`npx wrangler login`, `npm run egress:deploy`), then set `CINEMATICKET_URL` in
       `.env.server` → `gh secret set SERVER_ENV < .env.server` → push. Auto mode refused the Cloudflare deploy for Claude.
-- [ ] **USER: commit + push** this pass (main deploys prod); then `npm run sources:check` must say «Every source answered».
+- [x] Committed + pushed (322f229), deployed; prod sources checked (cinemas via the OSM fallback until the egress Worker).
 - [ ] Netbarg deals' Persian slugs are percent-encoded in our URLs — the detail card's fetch worked on a live page; watch.
 - [ ] kish-takhfif restaurant vouchers (Shandiz, Boon, Kokolounge…) are in the Kish «Book online» list, not on the map —
       they need positions (OSM names differ) to become map pins.
@@ -34,13 +49,9 @@ Not started — each needs its own session; the order is a suggestion:
       (already). Iran: Balad/Neshan (have keys?), Snappfood/Divar/Takhfifan/Irangaah done. Decide the paid source first.
 - [ ] **Kish fun on the 2D map**: the 39 outings' places as a «Fun» layer on Kish (guide places exist; show them when the
       player is on the island — backlog idea since 2026-11-28).
-- [ ] **3D Kish**: parasail / jet ski / diving as things you can do in the 3D city (a boat + a parachute over the Marina,
-      an underwater view) — a design question first: the 3D city has no game rules now («View in 3D»).
-- [ ] **Mini chat in the 3D view**: the 2D chat (crew/DM) as a small overlay in Drive; check it doesn't hit FPS on low tier.
-- [ ] **Meeting new people («dating»)**: video chat with new people exists (VideoChat.tsx); profile cards, interests,
-      mutual-like, safety (18+, report/block exist) — needs the user's decisions on what it should be.
-- [ ] **SEO tools**: per-place pages for Kish outings (/kish/<activity>, JSON-LD TouristAttraction + Offer), sitemap
-      entries, IndexNow on change; landing copy for Kish.
+- [x] 3D Kish (parasail + dive), mini chat in 3D, Meet new people, «things to do» pages — done (section above).
+- [ ] **SEO tools, next**: IndexNow ping on deploy; a page per outing (/things-to-do/kish/<activity>) if search data shows
+      demand; jet ski in 3D.
 
 
 ## Native map, clusters, video chat, own TURN, Ads tile (2026-12-03, late night) — code, unit + e2e API tests, fa/tr, README; **not committed**
@@ -208,6 +219,7 @@ camera over roofs, scan floor, setback respawn, NPC store-kind lines — never s
 | Look | **Light & clean, auto dark**: one brand colour, big readable Persian text. |
 | Name | Keep **StreetQuest**. |
 | Process | Clickable mockup first → user approves → build in phases. |
+| Dating (answered 2026-12-03) | **«Meet new people», not «dating»:** profile card (photo, 18+ age, city, interests, looking for friends / chat / more), browse nearby or in the city, ❤️ like → both like = match → private chat + video call; photos blurred until tapped, block/report, hide me. No gender filters. |
 
 Mockup (8 screens, Persian, clickable): https://claude.ai/artifact/XqH3hQoc5i3goQ3cg5rCR1 — user OK'd it 2026-12-02 ("do it all better, SEO and marketing").
 Build (2026-12-03, merged to main and deployed to prod 2026-12-03; npm test clean, 360×740 fa screenshots of landing, Search, Me, ＋ Post, Map, dark Search):

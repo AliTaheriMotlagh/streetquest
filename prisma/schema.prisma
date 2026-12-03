@@ -140,6 +140,7 @@ model User {
   callsOut        Call[]             @relation("caller")
   callsIn         Call[]             @relation("callee")
   vchatQueue      VchatQueue?
+  meetProfile     MeetProfile?
   shop            Shop?
   shopOrders      ShopOrder[]        @relation("shopBuyer")
   empire          Empire?
@@ -335,7 +336,7 @@ model Delivery {
   dropoffLat   Float
   dropoffLng   Float
   reward       Int // toman, paid to the courier at the handover (lib/jobPay.ts); "coins" = old escrow
-  currency     String   @default("coins")
+  currency     String    @default("coins")
   dropoffCode  String // sender gives this to the recipient; courier enters it on handover
   status       String    @default("OPEN") // OPEN | ACCEPTED | PICKED_UP | DELIVERED | CANCELLED
   createdAt    DateTime  @default(now())
@@ -362,7 +363,7 @@ model Ride {
   seats        Int       @default(1)
   note         String    @default("")
   fare         Int // toman, paid to the driver at the drop-off (lib/jobPay.ts); "coins" = old escrow
-  currency     String   @default("coins")
+  currency     String    @default("coins")
   pin          String // rider tells the driver at pickup; proves they actually met
   status       String    @default("REQUESTED") // REQUESTED | ACCEPTED | ONBOARD | DONE | CANCELLED
   createdAt    DateTime  @default(now())
@@ -1076,6 +1077,41 @@ model VchatQueue {
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([seenAt])
+}
+
+// ---------------------------------------------------------------- meet new people (/api/meet, lib/meet.ts)
+// A profile card to be found by: 18+ only (birthYear), a photo (blurred for others until tapped), interests and what
+// they're here for. `lat`/`lng` are the last position rounded to ~1 km — never the exact spot. `on` false = hidden.
+model MeetProfile {
+  userId    String    @id
+  on        Boolean   @default(true)
+  name      String
+  birthYear Int
+  city      String    @default("")
+  bio       String    @default("")
+  interests String[]
+  looking   String    @default("friends") // friends | chat | more
+  photo     Bytes?
+  photoType String?
+  photoAt   DateTime?
+  lat       Float?
+  lng       Float?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([on, updatedAt])
+}
+
+// One person's answer about another: like or pass. Two likes = a match (an accepted Friendship: chat and calls).
+model MeetLike {
+  fromId    String
+  toId      String
+  kind      String   @default("like") // like | pass
+  createdAt DateTime @default(now())
+
+  @@id([fromId, toId])
+  @@index([toId, kind])
 }
 
 // Never match these two again. reason "report:<why>" also counts towards a ban (lib/vchat.ts).

@@ -48,6 +48,7 @@ import street from "./street";
 import trips from "./trips";
 import guide from "./guide";
 import simple from "./simple";
+import meet from "./meet";
 
 const fa: Messages = {
   ...arena,
@@ -86,6 +87,7 @@ const fa: Messages = {
   ...trips,
   ...guide,
   ...simple,
+  ...meet,
 };
 
 export default fa;

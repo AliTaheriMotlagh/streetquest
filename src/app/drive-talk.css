@@ -176,3 +176,40 @@ p.talk-voice { cursor: default; border-color: rgba(255, 255, 255, .12); backgrou
 .talk-acts.orders button { font-size: 12.5px; }
 @media (min-width: 560px) { .talk-acts.orders { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .talk.speaking .talk-wave, .talk-dots i { animation: none; } .talk-rest { opacity: .5; } }
+
+/* ---- Kish sea scenes (SeaScreen over sea3d.ts): the city's HUD steps aside, like inside a store. */
+.drive.in-sea > :not(.drive-canvas):not(.sea):not(:has(.sea)) { visibility: hidden; pointer-events: none; }
+.sea { position: absolute; inset: 0; z-index: var(--z-raised); pointer-events: none; color: #fff; font: 500 14px/1.3 var(--body); }
+.sea > * { pointer-events: auto; }
+.sea-top { position: absolute; top: calc(10px + var(--safe-t, 0px)); inset-inline: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sea-title, .sea-stat { padding: 7px 12px; border-radius: 999px; background: rgba(6, 30, 46, .62); backdrop-filter: blur(8px); white-space: nowrap; }
+.sea-title { font-weight: 700; }
+.sea-x { margin-inline-start: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; background: rgba(6, 30, 46, .62); cursor: pointer; }
+.sea-air { position: absolute; top: calc(60px + var(--safe-t, 0px)); inset-inline-start: 10px; width: min(220px, 55vw); height: 22px; border-radius: 999px; overflow: hidden; background: rgba(6, 30, 46, .62); }
+.sea-air i { position: absolute; inset-block: 0; inset-inline-start: 0; background: linear-gradient(90deg, #26c6da, #80deea); transition: width .15s linear; }
+.sea-air.low i { background: linear-gradient(90deg, #ef5350, #ff8a65); }
+.sea-air span { position: relative; padding-inline: 10px; font-size: 12px; line-height: 22px; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+.sea-hint { position: absolute; top: calc(92px + var(--safe-t, 0px)); left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 20px)); margin: 0; padding: 10px 14px; border-radius: 14px; background: rgba(6, 30, 46, .7); text-align: center; }
+.sea-pad { position: absolute; bottom: calc(74px + var(--safe-b, 0px)); inset-inline: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; }
+.sea-pad-l, .sea-pad-r { display: flex; gap: 10px; pointer-events: auto; }
+.sea-pad-r { display: grid; grid-template-columns: repeat(2, auto); }
+.sea-btn { width: 64px; height: 64px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(6, 30, 46, .55); color: #fff; font-size: 24px; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.sea-btn:active { background: rgba(38, 198, 218, .55); }
+.sea-end { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 24px)); padding: 20px; border-radius: 22px; background: rgba(6, 30, 46, .86); backdrop-filter: blur(10px); text-align: center; }
+.sea-end h2 { margin: 4px 0; font-size: 20px; }
+.sea-end p { margin: 4px 0; }
+.sea-stars { font-size: 34px; color: #ffca28; letter-spacing: 4px; }
+.sea-end-row { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+@media (max-width: 380px) { .sea-btn { width: 56px; height: 56px; } }
+
+/* ---- the 3D mini chat (DriveChat): a small card over the city, the 2D app's chat inside. */
+.drive-chat { position: absolute; z-index: 12; inset-inline-end: 72px; bottom: calc(80px + var(--safe-b, 0px)); width: min(340px, calc(100% - 88px)); max-height: min(420px, 60vh); display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--hud-r, 16px); background: var(--hud-solid); color: var(--text); border: 1px solid var(--hud-line); }
+.drive-chat-head { display: flex; align-items: center; gap: 6px; }
+.drive-chat-head .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drive-chat-list { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; gap: 2px; }
+.drive-chat-list button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.drive-chat-list button:hover { background: var(--hud-line); }
+.drive-chat-list .grow { flex: 1; }
+.drive-chat-on { width: 8px; height: 8px; border-radius: 50%; background: #4caf50; }
+.drive-chat > :last-child { min-height: 0; overflow: auto; }
+@media (max-width: 480px) { .drive-chat { inset-inline: 8px; width: auto; bottom: calc(150px + var(--safe-b, 0px)); max-height: 50vh; } }

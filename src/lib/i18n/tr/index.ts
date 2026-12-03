@@ -44,6 +44,7 @@ import street from "./street";
 import trips from "./trips";
 import guide from "./guide";
 import simple from "./simple";
+import meet from "./meet";
 
 const tr: Messages = {
   ...arena,
@@ -82,6 +83,7 @@ const tr: Messages = {
   ...trips,
   ...guide,
   ...simple,
+  ...meet,
 };
 
 export default tr;

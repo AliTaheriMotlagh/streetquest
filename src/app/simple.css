@@ -436,3 +436,38 @@ a { color: var(--sky); }
 .ad-src { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); }
 .ad-nopic { display: grid; place-items: center; font-size: 22px; background: var(--surface-2); }
 .ads-post { margin: 12px 0 4px; min-height: 46px; }
+
+/* Meet new people (MeetPeople.tsx): one card at a time, ✕ / ❤ under it; fits a 360 px phone. */
+.meet-card { display: grid; gap: 10px; margin-top: 10px; }
+.meet-photo { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; max-height: 52vh; border: 0; padding: 0; border-radius: 20px; overflow: hidden; background: var(--surface-1, #eef1f6); cursor: pointer; }
+.meet-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.meet-nophoto { display: grid; place-items: center; font-size: 64px; font-weight: 700; color: var(--brand, #2b6cff); cursor: default; }
+.meet-tap { position: absolute; inset: auto 0 14px; text-align: center; color: #fff; font-weight: 700; text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.meet-body h3 { margin: 0; font-size: 22px; }
+.meet-sub { margin: 2px 0 8px; color: var(--muted, #6b7280); font-size: 14px; }
+.meet-tags { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.meet-tags li { padding: 4px 10px; border-radius: 999px; background: var(--surface-1, #eef1f6); font-size: 13px; }
+.meet-tags li.on { background: var(--brand-soft, rgba(60, 120, 255, .14)); color: var(--brand, #2b6cff); font-weight: 600; }
+.meet-bio { margin: 0; white-space: pre-line; line-height: 1.6; }
+.meet-actions { display: flex; align-items: center; justify-content: center; gap: 22px; flex-wrap: wrap; }
+.meet-btn { width: 64px; height: 64px; border-radius: 50%; font-size: 28px; border: 1px solid var(--line, #e3e6ec); background: var(--surface-0, #fff); box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }
+.meet-btn.like { color: #e0245e; }
+.meet-btn.pass { color: var(--muted, #6b7280); }
+.meet-more { flex-basis: 100%; }
+.meet-report { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.meet-match { text-align: center; display: grid; gap: 10px; padding: 24px 6px; }
+.meet-match-big { font-size: 72px; line-height: 1; }
+.meet-match h3 { margin: 0; font-size: 26px; }
+.meet-empty { text-align: center; padding: 28px 0; display: grid; gap: 10px; justify-items: center; }
+.meet-matches { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.meet-matches li { display: flex; align-items: center; gap: 8px; }
+.meet-matches .meet-photo { width: 52px; height: 52px; aspect-ratio: auto; border-radius: 50%; flex: none; }
+.meet-matches .meet-nophoto { font-size: 22px; }
+.meet-matches .meet-tap { display: none; }
+.meet-form { display: grid; gap: 12px; margin-top: 10px; }
+.meet-form label { display: grid; gap: 4px; }
+.meet-form label.row { display: flex; gap: 8px; align-items: center; }
+.meet-form fieldset { border: 0; margin: 0; padding: 0; }
+.meet-form legend { margin-bottom: 6px; font-weight: 600; }
+.meet-photo-pick { display: grid !important; place-items: center; width: 120px; height: 150px; border-radius: 18px; overflow: hidden; background: var(--surface-1, #eef1f6); cursor: pointer; justify-self: center; }
+.meet-photo-pick img { width: 100%; height: 100%; object-fit: cover; }

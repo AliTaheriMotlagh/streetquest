@@ -15,6 +15,7 @@ export async function SiteFooter() {
         <span className="grow" />
         <span>{t("Meet in public places, see what you buy before you pay, and never share a bank code.")}</span>
         <Link href="/features">{t("Features")}</Link>
+        <Link href="/things-to-do">{t("Things to do")}</Link>
         <Link href="/events">{t("Events")}</Link>
         <a href="/developers">{t("Developers")}</a>
         <a href="/credits">{t("Credits")}</a>

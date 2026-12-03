@@ -47,6 +47,17 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
   language is preferred. A match is an ordinary call row (`Call.random`, created live — it never rings and stays
   out of call history), so the 1:1 call's WebRTC session, relay and diagnostics carry it; a match that can't
   connect in 20 s moves on. Link: `/play?vchat=1`.
+- **Meet new people** (`MeetPeople.tsx`, `/api/meet`, `server/meet.ts`, rules `lib/meet.ts`; decided 2026-12-03: a
+  "meet new people" feature, not a dating app, no gender filters): Me → Meet new people. **My card** — first name,
+  year of birth (18+ only; the card shows the age), city, a photo (blurred for others until tapped, the video chat's
+  blur setting), up to 8 interests, a short "about me" and what I'm here for (🤝 new friends · 💬 someone to talk to ·
+  ❤️ maybe more); "show my card" hides it at any time. **Discover** — people anywhere or **near me** (30 km, by a
+  position rounded to ~1 km, shown as "3 km away", never closer than 1 km), shared interests, the same "here for",
+  close, active and with a photo first; ❤️ like or pass. **Two likes are a match**: both get a notification, they
+  become friends (so DMs, calls and the 3D chat just work) and the match screen offers "Say hello" and a video call.
+  **Matches** lists them; unmatch ends the friendship. Block / report uses the video chat's `VchatBlock` (hidden
+  both ways everywhere; three reports in a day lock someone out of both for 24 h, `[meet-report]` in the log).
+  Models `MeetProfile`, `MeetLike`. Link: `/play?panel=meet`.
 - **Me** (`MePanel.tsx`): my store and wallet, my ads & products, my orders, friends & chat (the friends list;
   🏠 on top opens the social feed; leaderboards and levels only with the game layer), where to meet
   (Vasatyab), events, jobs, notifications, verify my real store, saved places, settings (language, theme,
@@ -61,7 +72,14 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
 - **Jobs: deliveries & rides** pay in **toman at the handover** (`lib/jobPay.ts`; `Delivery.currency`,
   `Ride.currency`), suggested from the distance (rides 40,000 + 15,000/km, parcels 30,000 + 10,000/km, rounded
   to 5,000). Nothing is held or refunded; old coin requests keep escrow.
-- **3D** is "see it in 3D": drive, walk, go into stores. Its game layer (guns and fist fights, crime → police
+- **3D** is "see it in 3D": drive, walk, go into stores. 💬 in the right column is a **mini chat** with friends and
+  matches (`drive/DriveChat.tsx`, the 2D app's `Chat` inside, so it's the same conversation; typing never drives
+  the car). Menu → **🪁 Parasail off Kish** and **🤿 Dive the reef** (`drive/sea3d.ts`, HUD `SeaScreen.tsx`, rules
+  `lib/seaFun.ts`) are two short sea scenes drawn instead of the city, like a store's room: towed by a speedboat
+  round the Kish shore (hotels, palms, a pier), let line out to climb, reel in, swing left/right through 10 gold
+  rings; or a reef in blue water — coral, swaying seaweed, schools of fish that shy away, sun shafts, bubbles — with
+  8 pearls on the sand and an air tank that drains faster the deeper you go and refills at the surface. 1–3 stars;
+  arrows/WASD, Space rises, Shift sinks, or hold-buttons on a phone. Its game layer (guns and fist fights, crime → police
   and wanted stars, story missions, Street Arena, coin prizes for party games, Coin Rush) is behind
   **Admin → Game settings → "Game layer"** (`cityGames`, off). Party races and tag stay. Store missions in the
   Business panel only show with the game layer on (or when a store still has an old campaign).
@@ -71,7 +89,11 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
 - **Landing & SEO** (`app/page.tsx`, `landing.css`): a search-engine hero with the real home screen drawn in a
   phone, category links into the app, three pillars, a block for shop owners, steps, FAQ (FAQPage JSON-LD,
   WebSite SearchAction, WebApplication, Organization). Feature pages: `stores-prices`, `post-free-ad`,
-  `store-on-map`, `3d-city`, `travel`, `metro`; `/features/street-arena` and `/features/earn-money` redirect
+  `store-on-map`, `3d-city`, `travel`, `metro`; **Things to do** — `/things-to-do` (every city with outings, by
+  mood) and `/things-to-do/<city>` for each (`lib/thingsToDo.ts`, built at deploy from `lib/travel/activities.ts`
+  and the guide): each outing with its price a person and time, today's price where a site sells it (Kish Takhfif,
+  Jabama…), the places on the map, FAQ, TouristDestination + ItemList JSON-LD with offers, links to nearby cities,
+  and "Plan a trip" (`/play?travel=<city>` opens the trip planner there); all in the sitemap and the footer; `/features/street-arena` and `/features/earn-money` redirect
   (next.config.ts). The link preview is `app/og-card` (English) and `public/og/fa.png` (Persian, rendered with
   Vazirmatn by `npm run og:fa`).
 
@@ -1261,7 +1283,8 @@ mood scales XP; loot funds research; territory funds the army.
   `src/server/cinema.ts`, `/api/cinema`, read from cinematicket's own JSON API, which answers from abroad: no relay;
   the list cached a day, a cinema's sessions ten minutes; `CINEMATICKET_URL`. Cinematicket drops the Arvan server's
   address (no TCP at all): until `CINEMATICKET_URL` goes through the egress Worker (Deploy → «Sites that refuse the
-  server»), Iran's cinemas come from the open map instead — on the map, without sessions, a search for «سانس …»; like every place it shrinks as you zoom
+  server»), Iran's cinemas come from the open map instead — on the map, without sessions, a search for «سانس …»; a
+  failed Cinematicket call isn't tried again for 10 minutes (the map's cinemas answer at once meanwhile); like every place it shrinks as you zoom
   out and names itself only where there's room), 🏷️ **Deals (Takhfifan)** — stores within 2.5 km with a discount or
   cashback on [takhfifan.com](https://takhfifan.com), each a price tag on the map ("−15%" red, "5%↺" cashback green,
   a dot where crowded); its card is laid out like a Snappfood one — a photo strip, logo, rating, open now, then tabs:

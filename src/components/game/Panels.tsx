@@ -573,7 +573,7 @@ function RidesTab() {
 type Friend = { friendshipId: string; id: string; username: string; avatar: string; level: number; online: boolean; lastSeenAt: string | null };
 type Msg = { id: string; room: string; body: string; createdAt: string; author: { id: string; username: string; avatar: string } };
 
-function Chat({ room }: { room: string }) {
+export function Chat({ room }: { room: string }) {
   const { me, toast } = useGame();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");

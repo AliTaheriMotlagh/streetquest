@@ -71,6 +71,9 @@ import { StoreChip, StoreSheet, type StoreTarget } from "./StoreCard";
 import { DrivePlaces, type PlaceRow } from "./DrivePlaces";
 import { ProductSearch } from "../game/ProductSearch";
 import { Travel } from "../game/Travel";
+import { Sea, type SeaKind } from "./sea3d";
+import { SeaScreen, type SeaApi } from "./SeaScreen";
+import { DriveChat } from "./DriveChat";
 import { Planes3D } from "./planes3d";
 import type { Plane } from "@/lib/flights";
 import { benchOn } from "../perf/benchRunner";
@@ -382,6 +385,9 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   // Talking to someone on the street (their id) and the store I walked into.
   const [talkWith, setTalkWith] = useState<number | null>(null);
   const [shopAt, setShopAt] = useState<StoreTarget | null>(null);
+  /** Out at sea off Kish (SeaScreen over sea3d.ts), or the 3D mini chat open. */
+  const [seaKind, setSeaKind] = useState<SeaKind | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   /** Walking at a store's door takes you in (lib/walkIn.ts): the loop calls this; `walkInState.left` blocks a bounce. */
   const walkInRef = useRef<((id: string) => void) | null>(null);
   const walkInState = useRef<WalkInState>({ left: null });
@@ -418,7 +424,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   menuOpen.current = !!menu;
   /** Something is over the city (graphics/engine.ts cover): 1 = a menu or sheet, 2 = the store screen (nothing of the city shows → not drawn). */
   const coverRef = useRef(0);
-  coverRef.current = shopAt ? 2 : menu || storeSheet || productsAt || tripPlan ? 1 : 0;
+  coverRef.current = shopAt || seaKind ? 2 : menu || storeSheet || productsAt || tripPlan ? 1 : 0;
   const menuTab = useRef<MenuTab | null>(null);
   menuTab.current = menu;
   // The pad's Start button (components/drive/gamepad.ts) opens and closes the menu.
@@ -480,6 +486,9 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     /** Walk into a store's room (interior3d.ts): drawn instead of the city until `closeRoom`; `onLeave` when I walk out of its door. */
     openRoom: (spec: Omit<InteriorSpec, "lite">, onLeave: () => void) => Interior | null;
     closeRoom: () => void;
+    /** A Kish sea scene (sea3d.ts: parasail or dive), drawn instead of the city until `closeSea`. */
+    openSea: (kind: SeaKind, onEnd: (v: ReturnType<Sea["view"]>) => void) => Sea | null;
+    closeSea: () => void;
   } | null>(null);
   // Survives a graphics-style switch (which rebuilds the scene).
   const persist = useRef<{ frame: ReturnType<typeof makeFrame>; body: Body; placed: "" | "village" | "real"; placedAt: { x: number; z: number }; cam: CamMode; warpRound: number } | null>(null);
@@ -1940,6 +1949,28 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         renderer.toneMappingExposure = roomExposure;
         gfx.cut();
       },
+      openSea: (kind, onEnd) => {
+        if (sea) sea.dispose();
+        else seaExposure = renderer.toneMappingExposure;
+        try {
+          sea = new Sea(kind, lite);
+        } catch {
+          sea = null;
+          return null;
+        }
+        sea.onEnd = onEnd;
+        seaLast = 0;
+        renderer.toneMappingExposure = 1;
+        gfx.cut();
+        return sea;
+      },
+      closeSea: () => {
+        if (!sea) return;
+        sea.dispose();
+        sea = null;
+        renderer.toneMappingExposure = seaExposure;
+        gfx.cut();
+      },
       shoplift: () => street.shoplift(st.x, st.z),
       shopkeeper: (text) => {
         camera.getWorldDirection(camFwd);
@@ -2193,6 +2224,8 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     let pc: Pace = { fps: 0, draw: true, measure: true };
     /** The store I'm inside (ShopScreen opened it): drawn instead of the city, which stands still meanwhile. */
     let room: Interior | null = null, roomLast = 0, roomExposure = 1;
+    /** A Kish sea scene (parasail, dive): like the room, drawn instead of the city. */
+    let sea: Sea | null = null, seaLast = 0, seaExposure = 1;
     const poke = () => (lastActive = performance.now());
     const onSaver = () => (saver = saverPick());
     const POKES = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
@@ -2215,7 +2248,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
           busy: combat.inMatch || !!chute || def().flies,
           covered: cover > 0,
           // The pause menu fills a phone or a portrait tablet (app/hud.css: a side column from 900 px).
-          hidden: (cover === 2 && !room) || (menuOpen.current && el.clientWidth < 900),
+          hidden: (cover === 2 && !room && !sea) || (menuOpen.current && el.clientWidth < 900),
         });
         if (!paced) pc = { fps: 0, draw: pc.draw, measure: true };
         if (!pacer.ready(now, pc.fps)) return;
@@ -2230,6 +2263,17 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         gfx.frame(now, pc.fps, pc.measure);
         fps = gfx.fps;
         gfx.render(room.scene, room.camera);
+        return;
+      }
+      // -- out at sea: only the sea scene moves and is drawn
+      if (sea) {
+        const dt = Math.min(0.05, (now - (seaLast || now)) / 1000);
+        seaLast = now;
+        last = now;
+        sea.update(dt, el.clientWidth / Math.max(1, el.clientHeight));
+        gfx.frame(now, pc.fps, pc.measure);
+        fps = gfx.fps;
+        gfx.render(sea.scene, sea.camera);
         return;
       }
       // -- loading screen: count what's drawn round the car a few times a second until it may start
@@ -3094,6 +3138,8 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       storefronts.dispose();
       room?.dispose();
       room = null;
+      sea?.dispose();
+      sea = null;
       scene.remove(chuteM.group);
       chuteM.dispose();
       skyFx.dispose();
@@ -3151,6 +3197,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   }, []);
   // The store's room in 3D (interior3d.ts), for ShopScreen: drawn instead of the city while I'm inside.
   const roomApi = useMemo(() => ({ open: (spec: Omit<InteriorSpec, "lite">, onLeave: () => void) => api3d.current?.openRoom(spec, onLeave) ?? null, close: () => api3d.current?.closeRoom() }), []);
+  const seaApi = useMemo<SeaApi>(() => ({ open: (kind, onEnd) => api3d.current?.openSea(kind, onEnd) ?? null, close: () => api3d.current?.closeSea() }), []);
   // Walk into the store at hand / talk to whoever's beside me (B and Y on a keyboard).
   const enterShop = () => {
     const st = hud?.store;
@@ -3269,7 +3316,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
   const cam = hud?.cam ?? "chase";
 
   return (
-    <div className={`drive ${canDrive && touch ? "has-pad" : ""} ${onFoot ? "on-foot" : ""} ${fight?.inMatch ? "in-match" : ""} ${touchPrefs.left ? "lefty" : ""} ${shopAt ? "in-shop" : ""}`} role="application" aria-label={t("3D city")}>
+    <div className={`drive ${canDrive && touch ? "has-pad" : ""} ${onFoot ? "on-foot" : ""} ${fight?.inMatch ? "in-match" : ""} ${touchPrefs.left ? "lefty" : ""} ${shopAt ? "in-shop" : ""} ${seaKind ? "in-sea" : ""}`} role="application" aria-label={t("3D city")}>
       <div className="drive-canvas" ref={mount} />
       <div className="drive-wp" ref={wpRoot} aria-hidden />
 
@@ -3481,6 +3528,11 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
                 <Icon name="walk" size={22} />
               </Button>
             ))}
+            {me && (
+              <Button className={`drive-round ${chatOpen ? "on" : ""}`} onClick={() => setChatOpen((o) => !o)} aria-label={t("Chat with friends")} data-tip={t("Chat with friends")} aria-expanded={chatOpen}>
+                <Icon name="chat" size={22} />
+              </Button>
+            )}
             <Button className={`drive-round ${menu ? "on" : ""}`} onClick={() => setMenu(menu ? null : "jobs")} aria-label={t("Menu")} data-tip={t("Menu")} aria-expanded={!!menu}>
               <Icon name="menu" size={22} />
               {(hud?.jobs.length ?? 0) > 0 && <span className="badge">{fmtNum(hud?.jobs.length ?? 0)}</span>}
@@ -3532,6 +3584,24 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
                   <span className="small muted">{t("Swing, zip and glide through gold rings over the rooftops, against the clock")}</span>
                 </span>
               </button>
+            )}
+            {!fight?.inMatch && (
+              <>
+                <button className="drive-job sky-start" onClick={() => (setMenu(null), setSeaKind("parasail"))}>
+                  <span className="ic">🪁</span>
+                  <span className="grow">
+                    <b>{t("Parasail off Kish")}</b>
+                    <span className="small muted">{t("Towed by a speedboat over the sea: fly through the gold rings")}</span>
+                  </span>
+                </button>
+                <button className="drive-job sky-start" onClick={() => (setMenu(null), setSeaKind("dive"))}>
+                  <span className="ic">🤿</span>
+                  <span className="grow">
+                    <b>{t("Dive the reef")}</b>
+                    <span className="small muted">{t("Coral, fish and pearls on the sand — watch your air")}</span>
+                  </span>
+                </button>
+              </>
             )}
             {hud.jobs.length === 0 && <p className="small muted">{t("No jobs around here yet — drive on, or check back in a few minutes.")}</p>}
             {hud.jobs.map((j) => (
@@ -3642,6 +3712,12 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
           <ShopScreen s={shopAt} onClose={() => ((walkInState.current.left = shopAt.id), setShopAt(null))} say={(text) => api3d.current?.shopkeeper(text)} room={roomApi} onSteal={() => api3d.current?.shoplift()} />
         </Guard>
       )}
+      {seaKind && (
+        <Guard where="sea" onExit={() => setSeaKind(null)}>
+          <SeaScreen kind={seaKind} sea={seaApi} onClose={() => setSeaKind(null)} />
+        </Guard>
+      )}
+      {chatOpen && !seaKind && !shopAt && <DriveChat onClose={() => setChatOpen(false)} />}
       {storeSheet && <StoreSheet s={storeSheet} onClose={() => setStoreSheet(null)} onGo={() => (api3d.current?.setGoal({ lat: storeSheet.lat, lng: storeSheet.lng }), toast({ title: t("🧭 Heading to {place}", { place: storeSheet.name }) }), setStoreSheet(null))} />}
 
       {picked && (

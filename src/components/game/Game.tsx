@@ -17,6 +17,7 @@ import { NoteCard } from "./Panels";
 import { LotteryCard } from "./Lottery";
 import { sfx, isMuted, setMuted, onMuteChange } from "./sfx";
 import { InboxPanel } from "./Inbox";
+import { MeetPeople } from "./MeetPeople";
 import { Tour, TOUR_KEY } from "./Help";
 import { isQuiet } from "@/lib/quiet";
 import { stepText, TURN_ICON } from "@/lib/routeSteps";
@@ -1048,8 +1049,15 @@ export default function Game() {
       setPanel("post");
       return;
     }
+    // /play?travel=<city key>: the trip planner, going there (the public "things to do" pages link here).
+    const to = sp.get("travel");
+    if (to && me) {
+      history.replaceState(null, "", "/play");
+      setTripPlan({ to: /^[a-z0-9-]{2,40}$/.test(to) ? to : undefined });
+      return;
+    }
     const want = sp.get("panel");
-    if (want && me && ["nearby", "wallet", "play", "market", "jobs", "crew", "me", "store", "inbox", "events", "social", "biz", "post"].includes(want)) {
+    if (want && me && ["nearby", "wallet", "play", "market", "jobs", "crew", "me", "store", "inbox", "events", "social", "biz", "post", "meet"].includes(want)) {
       history.replaceState(null, "", "/play");
       if (want === "market") {
         setMarketStart("orders");
@@ -1718,6 +1726,7 @@ export default function Game() {
         {panel === "market" && <MarketPanel key={marketStart} start={marketStart} onClose={close} peek={peek} focus={marketFocus} onFocused={() => setMarketFocus(null)} />}
         {panel === "crew" && <CrewPanel onClose={close} peek={peek} chat={chat} setChat={setChat} />}
         {panel === "events" && <EventsPanel onClose={close} peek={peek} />}
+        {panel === "meet" && <MeetPeople onClose={close} peek={peek} />}
         {panel === "inbox" && <InboxPanel onClose={close} peek={peek} onRead={() => setInbox(0)} />}
         {panel === "social" && <SocialPanel onClose={close} peek={peek} profileId={profileFocus} onProfileShown={() => setProfileFocus(null)} />}
         {panel === "biz" && <BusinessPanel onClose={close} peek={peek} />}

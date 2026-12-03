@@ -102,6 +102,25 @@ test.describe("site & SEO", () => {
     expect(fa.headers()["content-type"]).toContain("image/png");
   });
 
+  test("things to do: an index of cities and a page per city with priced attractions, in the sitemap", async ({ request }) => {
+    const index = await request.get("/things-to-do?lang=en");
+    expect(index.status()).toBe(200);
+    const ih = await index.text();
+    expect(ih).toContain('href="/things-to-do/kish"');
+    expect(ih).toContain('"@type":"ItemList"');
+    const r = await request.get("/things-to-do/kish?lang=fa");
+    expect(r.status()).toBe(200);
+    const html = await r.text();
+    expect(html).toMatch(/<h1>[^<]*کیش/);
+    expect(html).toContain('"@type":"TouristDestination"');
+    expect(html).toContain('"@type":"TouristAttraction"');
+    expect(html).toContain('"priceCurrency":"IRR"');
+    expect(html).toContain('href="/play?travel=kish"');
+    expect(html).toContain('rel="canonical"');
+    expect((await request.get("/things-to-do/nowhere")).status()).toBe(404);
+    expect(await (await request.get("/sitemap.xml")).text()).toContain("/things-to-do/kish");
+  });
+
   test("security headers on pages, no-store on the API", async ({ request }) => {
     const page = await request.get("/");
     const h = page.headers();

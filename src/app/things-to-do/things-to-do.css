@@ -1,0 +1,12 @@
+/* The "things to do" pages (/things-to-do, /things-to-do/<city>): feature-page look, a list of outings. Phone first. */
+.todo-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.todo-item { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--surface-1); border: 1px solid var(--line); }
+.todo-item h3 { margin: 0 0 2px; font-size: 16px; letter-spacing: -.01em; }
+.todo-emoji { font-size: 26px; line-height: 1; flex: none; width: 34px; text-align: center; }
+.todo-meta { margin: 0; color: var(--muted); font-size: 14px; }
+.todo-book { flex: none; min-height: 40px; padding: 0 14px; font-size: 14px; }
+.todo .feat-more small { font-weight: 500; margin-inline-start: auto; }
+@media (max-width: 420px) {
+  .todo-item { flex-wrap: wrap; }
+  .todo-book { width: 100%; justify-content: center; }
+}

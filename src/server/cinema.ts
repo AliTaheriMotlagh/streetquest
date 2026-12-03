@@ -20,10 +20,15 @@ const DAY_MS = 86_400_000, SESSIONS_MS = 10 * 60_000;
 /** Pages of the cinema list read at most (100 each). */
 const MAX_PAGES = 12;
 
+/** Cinematicket didn't answer: don't wait on it again for a while (its timeouts held every cinema request ~30 s). */
+const DOWN_MS = 10 * 60_000;
+let downUntil = 0;
+
 /** Every cinema with a position (cached a day). */
 export async function allCinemas(): Promise<Cinema[]> {
   const b = base();
   if (!b) return [];
+  if (Date.now() < downUntil) return (await cachedOnly()) ?? [];
   const list = await cached<Cinema[]>("ct:cinemas", DAY_MS, async () => {
     const out: Cinema[] = [];
     let url: string | null = `${b}/cinematicket/home/cinemas/?page_size=100`;
@@ -39,8 +44,11 @@ export async function allCinemas(): Promise<Cinema[]> {
     }
     return out.length ? out : null;
   });
+  if (!list) downUntil = Date.now() + DOWN_MS;
   return list ?? [];
 }
+/** Whatever the last good list was, without asking Cinematicket. */
+const cachedOnly = () => cached<Cinema[]>("ct:cinemas", 365 * DAY_MS, async () => null).catch(() => null);
 
 /** Istanbul's cinemas, read from the open map's extract at build time (scripts/transit-osm.ts): no Overpass needed. */
 const ISTANBUL = () => import("@/data/transit/istanbul-cinemas.json").then((m) => m.default as unknown as Cinema[]);

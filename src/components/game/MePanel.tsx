@@ -46,6 +46,7 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox, chats 
     { key: "posts", icon: "megaphone", label: t("My ads & products"), go: () => onMarket("mine") },
     { key: "orders", icon: "bag", label: t("My orders"), go: () => onMarket("orders") },
     { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends + chats, go: () => onOpen("crew") },
+    { key: "meet", icon: "people", label: t("Meet new people"), note: t("❤️ both like = chat"), go: () => onOpen("meet") },
     { key: "vchat", icon: "camera", label: t("Video chat with new people"), note: t("Next for someone new"), go: openVchat },
     { key: "meet", icon: "people", label: t("Where to meet friends"), go: onMeet },
     { key: "events", icon: "calendar", label: t("Events near me"), go: () => onOpen("events") },
