@@ -308,9 +308,10 @@ const GUIDE: Record<City, string[]> = {
   isfahan: IRAN_GUIDE,
   shiraz: IRAN_GUIDE,
   tabriz: IRAN_GUIDE,
+  kish: [],
 };
 /** Each city's metro by name (the sheet's title). */
-const METRO_TITLE: Record<City, string> = { tehran: msg("Tehran Metro"), istanbul: msg("Istanbul rail"), mashhad: msg("Mashhad Metro"), isfahan: msg("Isfahan Metro"), shiraz: msg("Shiraz Metro"), tabriz: msg("Tabriz Metro") };
+const METRO_TITLE: Record<City, string> = { tehran: msg("Tehran Metro"), istanbul: msg("Istanbul rail"), mashhad: msg("Mashhad Metro"), isfahan: msg("Isfahan Metro"), shiraz: msg("Shiraz Metro"), tabriz: msg("Tabriz Metro"), kish: msg("Kish buses") };
 
 /** The Metro sheet: the lines as strips of stations, a trip planner, a short guide. */
 export function MetroSheet({ city, to, onClose, onStation }: { city: City; to?: Station; onClose: () => void; onStation?: (s: Station) => void }) {

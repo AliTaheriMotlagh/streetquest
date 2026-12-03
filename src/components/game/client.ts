@@ -53,7 +53,7 @@ export async function api<T = { message?: string }>(path: string, init?: { metho
       signal: ctl.signal,
     });
   } catch (e) {
-    // What made "Couldn't start the game" for someone: kept by country (Admin → Browser errors).
+    // What made "Couldn't open the app" for someone: kept by country (Admin → Browser errors).
     const what = path.split("?")[0];
     if (navigator.onLine !== false) logClient("net", `${ctl.signal.aborted ? "timeout" : "unreachable"} ${what}`);
     if (ctl.signal.aborted) throw new Error(t("The server is taking too long — check your connection and try again"));

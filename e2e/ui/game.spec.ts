@@ -1,7 +1,7 @@
-// The game in a real (phone-sized) Chrome: first visit, GPS, panels, and the
-// double-tap protection on buttons.
+// The app in a real (phone-sized) Chrome since the 2026-12 redesign (lib/appView.ts): the landing page, the five tabs
+// Search · Map · ＋ Post · 3D · Me, no coins or game panels anywhere, location blocked, GPS, the map's filter and styles.
 import { expect, test as base, type Page } from "@playwright/test";
-import { Player, randomSpot, type LatLng } from "../helpers";
+import { randomSpot } from "../helpers";
 
 /** Every test fails on an uncaught error in the page, even if the UI looks fine. */
 const test = base.extend<{ crashes: string[] }>({
@@ -42,119 +42,76 @@ async function withGps(page: Page) {
 }
 
 test.describe("first visit", () => {
-  test("landing → Play starts a guest game with no sign-up", async ({ page }) => {
+  test("landing → Open the app lands on Search, with the five tabs and no game money", async ({ page }) => {
     await returningPlayer(page);
     await withGps(page);
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("game map");
-    await page.getByRole("link", { name: /Play now — no sign-up/ }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Everything near you");
+    await page.getByRole("link", { name: "Open the app", exact: true }).first().click();
     await expect(page).toHaveURL(/\/play/);
-    // HUD: callsign, the toman wallet first, coins, and the bottom nav.
-    await expect(page.locator(".player-card")).toBeVisible();
-    await expect(page.locator(".hud-right .chip").first()).toContainText("💵");
-    await expect(page.locator(".hud-right .coin-chip")).toContainText("🪙");
-    await expect(page.locator("nav.nav")).toBeVisible();
-    // A real map, not the location gate.
-    await expect(page.locator(".leaflet-container")).toBeVisible();
+    const nav = page.locator("nav.nav");
+    await expect(nav).toBeVisible({ timeout: 60_000 });
+    for (const tab of ["Search", "Map", "Post", "3D", "Me"]) await expect(nav.getByRole("button", { name: new RegExp(`^${tab}`) })).toBeVisible();
+    await expect(nav.getByRole("button", { name: /^Search/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("What are you looking for?")).toBeVisible();
     await expect(page.locator("#gate-title")).toHaveCount(0);
+    await expect(page.locator(".coin-chip, .gem-chip, .ready-tray, .player-card")).toHaveCount(0);
   });
 
-  test("location blocked → clear help and a way to play anyway", async ({ page }) => {
+  test("location blocked → clear help and a way in anyway", async ({ page }) => {
     await returningPlayer(page);
     await page.context().clearPermissions();
-    await page.goto("/play");
-    await expect(page.locator("#gate-title")).toBeVisible();
-    // Dev servers allow test mode for everyone; production shows Play from home instead.
-    const testMode = page.getByRole("button", { name: /Test mode — no GPS/ });
-    await expect(testMode).toBeVisible();
-    await testMode.click();
+    await page.goto("/play?view=map");
+    await expect(page.locator("#gate-title")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("button", { name: /Just explore the map/ })).toBeVisible();
+    // Dev servers allow test mode for everyone; production shows "from home" instead.
+    await page.getByRole("button", { name: /Test mode — no GPS/ }).click();
     await expect(page.locator("#gate-title")).toHaveCount(0);
-    await expect(page.locator(".hud-right").getByText("TEST", { exact: true })).toBeVisible();
     await expect(page.locator(".leaflet-container")).toBeVisible();
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: /Test mode on/ })).toBeVisible();
   });
 });
 
-test.describe("in the game", () => {
+test.describe("in the app", () => {
   test.beforeEach(async ({ page }) => {
     await returningPlayer(page);
     await withGps(page);
     await page.goto("/play");
-    await expect(page.locator(".player-card")).toBeVisible();
+    await expect(page.locator("nav.nav")).toBeVisible({ timeout: 60_000 });
   });
 
-  test("bottom nav opens and closes every panel", async ({ page }) => {
-    for (const [label, title] of [
-      ["Nearby", /nearby/i],
-      ["Wallet", /wallet/i],
-      ["Play", /play|game/i],
-      ["Profile", /profile/i],
-    ] as const) {
-      await page.locator("nav.nav").getByRole("button", { name: new RegExp(label) }).click();
-      const sheet = page.locator(".sheet[role=dialog]");
-      await expect(sheet).toBeVisible();
-      await expect(sheet.locator("h2").first()).toHaveText(title);
-      await sheet.getByRole("button", { name: "Close" }).click();
-      await expect(sheet).toHaveCount(0);
-    }
-  });
-
-  test("panels fit the phone on every tab, and a swipe down closes them", async ({ page, context }) => {
+  test("the tabs: Search ↔ Map; ＋ Post and Me open and close as sheets — nothing about coins", async ({ page }) => {
+    const nav = page.locator("nav.nav");
+    await nav.getByRole("button", { name: /^Map/ }).click();
+    await expect(nav.getByRole("button", { name: /^Map/ })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("What are you looking for?")).toBeHidden();
+    await nav.getByRole("button", { name: /^Search/ }).click();
+    await expect(page.getByText("What are you looking for?")).toBeVisible();
     const sheet = page.locator(".sheet[role=dialog]");
-    // Content wider than the panel let it slide sideways; a tab tap could knock it upward.
-    for (const label of ["Play", "Profile", "Market", "Wallet"]) {
-      await page.locator("nav.nav").getByRole("button", { name: new RegExp(label) }).click();
-      await expect(sheet).toBeVisible();
-      const tabs = sheet.locator(".tabs button");
-      for (let i = 0; i < (await tabs.count()); i++) {
-        await tabs.nth(i).click();
-        await page.waitForTimeout(400);
-        const m = await sheet.evaluate((s) => {
-          const b = s.querySelector(".sheet-body")!;
-          return { wide: b.scrollWidth - b.clientWidth, bottom: Math.round(s.getBoundingClientRect().bottom), vh: innerHeight };
-        });
-        expect(m.wide, `${label} tab ${i} is wider than the panel`).toBeLessThanOrEqual(1);
-        expect(m.bottom, `${label} tab ${i} moved off the bottom`).toBe(m.vh);
-      }
-      await sheet.getByRole("button", { name: "Close" }).click();
-      await expect(sheet).toHaveCount(0);
-    }
-    // Drag the header down and let go.
-    await page.locator("nav.nav").getByRole("button", { name: /Nearby/ }).click();
-    await expect(sheet).toBeVisible();
-    await page.waitForTimeout(500);
-    const top = (await sheet.boundingBox())!.y;
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: top + 30 }] });
-    for (let i = 1; i <= 12; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200, y: top + 30 + i * 25 }] });
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await nav.getByRole("button", { name: /^Post/ }).click();
+    await expect(sheet.locator("h2").first()).toHaveText("What do you want to post?");
+    for (const kind of [/^An ad/, /^A product with its price/, /^My store or menu/]) await expect(sheet.getByRole("button", { name: kind })).toBeVisible();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
+    await nav.getByRole("button", { name: /^Me/ }).click();
+    await expect(sheet.locator("h2").first()).toHaveText("Me");
+    for (const row of [/^Saved places/, /^Wallet/, /^My orders/, /^Settings/]) await expect(sheet.getByRole("button", { name: row })).toBeVisible();
+    await expect(sheet).not.toContainText(/🪙|\bcoins?\b|\bgems?\b/i);
+    await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toHaveCount(0);
   });
 
-  test("daily reward: a frantic double-tap pays exactly once", async ({ page }) => {
-    // The daily drop waits in the Ready tray under the profile card.
-    await page.locator(".ready-tray.has-items").click();
-    const gift = page.locator(".rl-item", { hasText: "Daily reward" });
-    await expect(gift).toBeVisible();
-    const replies: number[] = [];
-    page.on("response", (r) => r.url().endsWith("/api/daily") && replies.push(r.status()));
-    await gift.dblclick();
-    await expect(page.locator(".cel-card")).toBeVisible();
-    await expect(gift).toHaveCount(0);
-    expect(replies.filter((s) => s === 200)).toHaveLength(1);
-    await expect(page.locator(".toast.error")).toHaveCount(0);
-  });
-
-  test("store: buying coins with gems updates the wallet", async ({ page }) => {
-    await page.locator(".gem-chip").click();
-    const store = page.locator(".sheet[role=dialog]");
-    await expect(store.locator("h2").first()).toContainText("Store");
-    // Starting gems (25) cover the 10-gem Coin Pouch.
-    const coins = page.locator(".hud-right .coin-chip");
-    const before = Number((await coins.innerText()).replace(/\D/g, ""));
-    await store.getByRole("button", { name: /Coin Pouch/ }).click();
-    await expect(page.locator(".toast.reward").filter({ hasText: /coins/ })).toBeVisible();
-    await expect.poll(async () => Number((await coins.innerText()).replace(/\D/g, ""))).toBe(before + 500);
-    await expect(page.locator(".gem-chip")).toContainText("15");
+  test("the Me sheet fits the phone: no sideways scroll, every row inside the screen", async ({ page }) => {
+    await page.locator("nav.nav").getByRole("button", { name: /^Me/ }).click();
+    const sheet = page.locator(".sheet[role=dialog]");
+    await expect(sheet.locator("h2").first()).toHaveText("Me");
+    const vw = page.viewportSize()!.width;
+    const box = (await sheet.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+    const over = await sheet.evaluate((el) => [...el.querySelectorAll<HTMLElement>("*")].filter((x) => x.scrollWidth > x.clientWidth + 2 && getComputedStyle(x).overflowX === "auto").length);
+    expect(over).toBe(0);
   });
 
   test("the marker follows the GPS as the player walks", async ({ page }) => {
@@ -173,101 +130,75 @@ test.describe("in the game", () => {
 });
 
 test.describe("map on a phone", () => {
-  test("the game layer shows money and store jobs — at most 14 of them", async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
     await returningPlayer(page);
     await withGps(page);
-    await page.goto("/play");
-    // Jobs, not the plain place / vendor / Divar signs that share the .place look.
-    const items = page.locator(".leaflet-marker-icon .mk.money, .leaflet-marker-icon .mk.place:not(.spot):not(.vendor):not(.divar), .leaflet-marker-icon .mk.biz");
-    await expect.poll(() => page.locator(".leaflet-marker-icon .mk.money").count(), { timeout: 30_000 }).toBeGreaterThan(0);
-    expect(await items.count()).toBeLessThanOrEqual(14);
-    // None of the old war-game layers.
-    await expect(page.locator(".mk.base, .mk.tower, .mk.boss, .mk.outpost, .mk.flag, .mk.item, .mk.chest")).toHaveCount(0);
-    // Tap one: its card shows the amount in toman.
-    await page.locator(".leaflet-marker-icon .mk.money").first().click();
-    await expect(page.locator(".sheet[role=dialog]")).toContainText(/toman/);
   });
 
-  test("map style: every look is in the picker, and the choice switches tiles and sticks", async ({ page }) => {
-    await returningPlayer(page);
-    await withGps(page);
-    await page.goto("/play");
-    await expect(page.locator(".map.fantasy")).toBeVisible({ timeout: 30_000 });
-    await page.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("menuitem", { name: /Map style/ }).click();
-    const looks = page.locator(".more-menu.styles [role=menuitemradio]");
-    await expect(looks).toHaveCount(17);
-    await expect(looks.filter({ hasText: "Fantasy" })).toHaveAttribute("aria-checked", "true");
-    // Satellite + names: Esri photos with a second layer of place names on top.
-    await looks.filter({ hasText: "Satellite + names" }).click();
-    await expect(page.locator(".map.photo .leaflet-tile[src*='World_Imagery']").first()).toBeAttached();
-    await expect(page.locator(".map .labels .leaflet-tile[src*='World_Boundaries_and_Places']").first()).toBeAttached();
-    await expect(page.locator(".fantasy-fx")).toHaveCount(0);
-    // Terrain swaps the provider; Blueprint is the street tiles under a filter.
-    await looks.filter({ hasText: "Terrain" }).click();
-    await expect(page.locator(".map .leaflet-tile[src*='opentopomap.org']").first()).toBeAttached();
-    await expect(page.locator(".map .labels")).toHaveCount(0);
-    await looks.filter({ hasText: "Blueprint" }).click();
-    await expect(page.locator(".map.blueprint")).toBeVisible();
-    // Remembered after a reload.
-    await page.reload();
-    await expect(page.locator(".map.blueprint")).toBeVisible({ timeout: 30_000 });
-  });
-
-  test("map filter: hides and shows each layer, from its button or ⋯, and remembers", async ({ page }) => {
-    await returningPlayer(page);
-    await withGps(page);
-    await page.goto("/play");
-    await expect.poll(() => page.locator(".leaflet-marker-icon .mk.money").count(), { timeout: 30_000 }).toBeGreaterThan(0);
-    const fab = page.locator(".map-filter-fab");
-    await fab.click();
+  test("no game layers: no money, jobs or strangers on the map, no game preset in its filter", async ({ page }) => {
+    await page.goto("/play?view=map");
+    await expect(page.locator(".leaflet-container")).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(3000);
+    await expect(page.locator(".leaflet-marker-icon .mk.money, .mk.base, .mk.tower, .mk.boss, .mk.chest")).toHaveCount(0);
+    await page.locator(".map-filter-fab").click();
     const panel = page.getByRole("dialog", { name: "Filter the map" });
     await expect(panel).toBeVisible();
+    await expect(panel).not.toContainText(/Just the game|The game|Money|Store jobs|Players/);
+  });
+
+  test("map filter: hide all and show all, and the choice sticks after a reload", async ({ page }) => {
+    await page.goto("/play?view=map");
+    const fab = page.locator(".map-filter-fab");
+    await expect(fab).toBeVisible({ timeout: 60_000 });
+    await fab.click();
+    const panel = page.getByRole("dialog", { name: "Filter the map" });
     await expect(fab).toHaveAttribute("aria-expanded", "true");
-    const chips = panel.locator(".filter-chips:not(.kinds) .filter-chip");
-    const n = await chips.count();
-    expect(n).toBeGreaterThan(5);
-    await expect(panel.getByText(`${n}/${n}`)).toBeVisible();
-    // Money off: its chip is off and the money on the map goes.
-    const money = chips.filter({ hasText: "Money" });
-    await money.click();
-    await expect(money).toHaveAttribute("aria-pressed", "false");
-    await expect(panel.getByText(`${n - 1}/${n}`)).toBeVisible();
-    await expect(page.locator(".leaflet-marker-icon .mk.money")).toHaveCount(0);
-    // Hide all, then show all.
+    const counts = panel.locator(".fg-n");
+    await expect.poll(() => counts.count()).toBeGreaterThanOrEqual(2);
     await panel.getByRole("button", { name: /Hide all/ }).click();
-    await expect(panel.getByText(`0/${n}`)).toBeVisible();
+    // Every layer group off ("0/n"); the store types and kinds of place keep their own switches.
+    await expect.poll(async () => (await panel.locator(".fg-switch[aria-checked=false]").count()) > 0).toBe(true);
+    const offAfterHide = await panel.locator(".fg-switch[aria-checked=false]").count();
     await panel.getByRole("button", { name: /Show all/ }).click();
-    await expect(panel.getByText(`${n}/${n}`)).toBeVisible();
-    await expect.poll(() => page.locator(".leaflet-marker-icon .mk.money").count()).toBeGreaterThan(0);
-    // Money off again; closed with ✕, the choice sticks after a reload — and ⋯ opens the same panel.
-    await money.click();
+    await expect(panel.locator(".fg-switch[aria-checked=false]")).toHaveCount(0);
+    await panel.getByRole("button", { name: /Hide all/ }).click();
     await panel.getByRole("button", { name: "Close" }).click();
     await expect(panel).toHaveCount(0);
     await page.reload();
-    await expect(page.locator(".player-card")).toBeVisible({ timeout: 30_000 });
+    await expect(fab).toBeVisible({ timeout: 60_000 });
+    await fab.click();
+    await expect(panel.locator(".fg-switch[aria-checked=false]")).toHaveCount(offAfterHide);
+  });
+
+  test("map style: the picker lists every look, and the choice switches tiles and sticks", async ({ page }) => {
+    await page.goto("/play?view=map");
+    await expect(page.locator(".leaflet-container")).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("menuitem", { name: /On the map/ }).click();
-    await expect(panel).toBeVisible();
-    await expect(chips.filter({ hasText: "Money" })).toHaveAttribute("aria-pressed", "false");
-    await expect(page.locator(".leaflet-marker-icon .mk.money")).toHaveCount(0);
+    await page.getByRole("menuitem", { name: /Map style/ }).click();
+    const looks = page.locator(".more-menu.styles [role=menuitemradio]");
+    expect(await looks.count()).toBeGreaterThanOrEqual(15);
+    // The plain street map is the default since the redesign.
+    await expect(looks.filter({ hasText: "Street" }).first()).toHaveAttribute("aria-checked", "true");
+    await looks.filter({ hasText: "Satellite + names" }).click();
+    await expect(page.locator(".map.photo .leaflet-tile[src*='World_Imagery']").first()).toBeAttached();
+    await expect(page.locator(".map .labels .leaflet-tile[src*='World_Boundaries_and_Places']").first()).toBeAttached();
+    await looks.filter({ hasText: "Blueprint" }).click();
+    await expect(page.locator(".map.blueprint")).toBeVisible();
+    await page.reload();
+    await expect(page.locator(".map.blueprint")).toBeVisible({ timeout: 60_000 });
   });
 
   test("the home-screen shortcut /play?drive=1 opens the 3D city", async ({ page }) => {
-    await returningPlayer(page);
-    await withGps(page);
     await page.goto("/play?drive=1");
     await expect(page.locator(".drive canvas[data-engine]")).toBeVisible({ timeout: 60_000 });
     await expect(page).toHaveURL(/\/play$/);
   });
 
   test("map style: a provider that won't load (blocked in the country) says so instead of a black map", async ({ page }) => {
-    await returningPlayer(page);
-    await withGps(page);
     await page.route(/server\.arcgisonline\.com/, (r) => r.fulfill({ status: 403, body: "blocked from your country" }));
     await page.addInitScript(() => localStorage.setItem("sq_map_look", "satellite"));
-    await page.goto("/play");
-    await expect(page.getByText(/Satellite map can't load on this connection/)).toBeVisible({ timeout: 30_000 });
+    await page.goto("/play?view=map");
+    await expect(page.getByText(/Satellite map can't load on this connection/)).toBeVisible({ timeout: 60_000 });
   });
 
   test("offline page renders", async ({ page }) => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { attachExits, buildBuses, buildNetwork, cityAt, cleanLine, cleanStation, hoursOf, minutesOf, modeOf, orderStops, type Network, type RawNode, type RawRel } from "@/lib/transit/network";
+import { attachExits, buildBuses, buildNetwork, cityAt, CITIES, cleanLine, isBusStopMember, metroCityAt, cleanStation, hoursOf, minutesOf, modeOf, orderStops, type Network, type RawNode, type RawRel } from "@/lib/transit/network";
 import { clockOf, departures, localMinutes, nearStations, planTrip, planTrips, rideStops, timeline } from "@/lib/transit/plan";
 import { fareRule, tripFare } from "@/lib/transit/fares";
 import { focusOf, metroPaths, onFocus } from "@/lib/transit/draw";
@@ -81,6 +81,24 @@ describe("transit: reading OSM", () => {
     assert.deepEqual(b.stops.find((s) => s.name === "Vanak")!.lines, ["128", "BRT 7"]);
     assert.deepEqual(b.stops.find((s) => s.name === "Tajrish")!.lines, ["101", "128", "901"]);
     assert.deepEqual([b.lines["128"].headway, b.lines["128"].mapped, b.lines["BRT 7"].headway], [10, true, 15]);
+  });
+  it("Kish: routes mapped without roles still find their stops (by the node's tags); buses but no metro", () => {
+    const kn = new Map<number, RawNode>([
+      [1, { id: 1, lat: 26.514, lon: 54.045, tags: { highway: "bus_stop" } }],
+      [2, { id: 2, lat: 26.52, lon: 54.044, tags: { public_transport: "platform", name: "Marjan" } }],
+      [3, { id: 3, lat: 26.53, lon: 54.03, tags: { highway: "traffic_signals" } }],
+    ]);
+    const r: RawRel = { id: 9, tags: { type: "route", route: "bus", ref: "1", from: "Dolphin Park", to: "Mirmahna station" }, members: [1, 2, 3].map((n) => ({ type: "node", ref: n, role: "" })) };
+    const b = buildBuses("kish", [r], kn, "x");
+    assert.equal(b.stops.length, 2);
+    assert.equal(b.lines["1"].headway, CITIES.kish.busHeadway);
+    assert.ok(isBusStopMember({ type: "node", role: "platform" }, undefined));
+    assert.ok(!isBusStopMember({ type: "node", role: "" }, { tags: { highway: "crossing" } }));
+    assert.ok(!isBusStopMember({ type: "way", role: "" }, { tags: { highway: "bus_stop" } }));
+    const kish = { lat: 26.535, lng: 54.0 };
+    assert.equal(cityAt(kish), "kish");
+    assert.equal(metroCityAt(kish), null);
+    assert.equal(metroCityAt({ lat: 35.7, lng: 51.4 }), "tehran");
   });
 });
 

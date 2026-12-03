@@ -37,7 +37,7 @@ import { AdSlot } from "../AdSlot";
 import { bool, listOf, num, oneOf, text } from "@/lib/urlState";
 import { Chip, FilterBar, FilterGroup, FilterPanel, Meta, SearchField, SortMenu } from "./Filters";
 import { ACT_KINDS, ACTIVITIES, activitiesIn, activityUrl, MOOD_KEYS, MOODS, moodOf, type ActKind, type Mood } from "@/lib/travel/activities";
-import { GUIDE_KINDS, guideCounts, guideName, guideOf, guidePlaces, hasGuide, type GuideKind } from "@/lib/travel/guide";
+import { CUISINE_LABEL, GUIDE_KINDS, guideCounts, guideName, guideOf, guidePlaces, hasGuide, type GuideKind, type GuidePlace } from "@/lib/travel/guide";
 import { PREP_GROUP_KEYS, PREP_GROUPS, prepDone, prepFor } from "@/lib/travel/prep";
 import { Directions } from "./NavigateWith";
 import type { ActPick } from "@/lib/travel/plan";
@@ -432,7 +432,7 @@ function TripGlance({ plan, legs, days, answers, legPicks, stayPicks, bill, onLe
     );
   };
   const city = (key: string, sub: string, extra?: React.ReactNode, cls = "") => (
-    <li className={`tg-city ${cls}`}>
+    <li key={`city-${cls}`} className={`tg-city ${cls}`}>
       <span className="tg-dot" aria-hidden />
       <b dir="auto">{cityName(key)}</b>
       <small>{sub}</small>
@@ -842,8 +842,20 @@ function GuideView({ city, added, onAct, onExplore, onBack, onClose }: { city: s
   const on = guide.places.find((p) => p.id === picked) ?? null;
   return (
     <Sheet title={t("{city} guide", { city: cityName(city) })} onBack={onBack} onClose={onClose} tall>
+      {guide.facts && (
+        <details className="gd-facts">
+          <summary>ℹ️ {t("About {city}", { city: cityName(city) })}</summary>
+          <ul>
+            {guide.facts.map((f) => (
+              <li key={f.text}>
+                <span aria-hidden>{f.emoji}</span> {t(f.text)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="fx-chips">
-        <Chip label={t("All")} on={kind === "all"} onClick={() => setKind("all")} />
+        <Chip label={t("Highlights")} on={kind === "all"} onClick={() => setKind("all")} />
         {guideCounts(city).map(({ kind: k, n }) => <Chip key={k} emoji={GUIDE_KINDS[k].emoji} label={t(GUIDE_KINDS[k].label)} n={n} on={kind === k} onClick={() => setKind(kind === k ? "all" : k)} />)}
       </div>
       <GuideMap guide={guide} places={places} picked={picked} onPick={setPicked} />
@@ -853,12 +865,27 @@ function GuideView({ city, added, onAct, onExplore, onBack, onClose }: { city: s
             <span aria-hidden>{GUIDE_KINDS[on.kind].emoji}</span>
             <span className="grow">
               <b dir="auto">{guideName(on, locale)}</b>
-              <small className="muted">{[t(GUIDE_KINDS[on.kind].label), on.note && t(on.note)].filter(Boolean).join(dot())}</small>
+              <small className="muted">{placeLine(on)}</small>
+              {on.hours && (
+                <small className="muted" dir="ltr">
+                  🕒 {on.hours}
+                </small>
+              )}
             </span>
             <button type="button" className="tp-x" aria-label={t("Close")} onClick={() => setPicked(null)}>✕</button>
           </div>
           <div className="row gd-card-actions">
             <Directions to={on} name={guideName(on, locale)} className="btn small cyan" />
+            {on.phone && (
+              <a className="btn small" href={`tel:${on.phone}`}>
+                📞 {t("Call")}
+              </a>
+            )}
+            {on.web && (
+              <LeaveLink className="btn small ghost" href={on.web} site={hostOf(on.web)}>
+                🌐 {t("Website ↗")}
+              </LeaveLink>
+            )}
             {onExplore && <button type="button" className="btn small" onClick={() => onExplore(on)}>🛒 {t("Stores & food around it")}</button>}
             {on.act && <button type="button" className={`btn small ${added.has(on.act) ? "green" : "ghost"}`} onClick={() => onAct(on.act!)}>{added.has(on.act) ? `✓ ${t("In the trip")}` : `＋ ${t("Add to the trip")}`}</button>}
           </div>
@@ -871,7 +898,7 @@ function GuideView({ city, added, onAct, onExplore, onBack, onClose }: { city: s
               <i style={{ background: GUIDE_KINDS[p.kind].color }} aria-hidden />
               <span className="grow">
                 <b dir="auto">{guideName(p, locale)}</b>
-                {p.note && <small className="muted">{t(p.note)}</small>}
+                {(p.note || p.stars || p.cuisine) && <small className="muted">{p.note ? t(p.note) : placeLine(p, false)}</small>}
               </span>
               {p.act && added.has(p.act) && <span aria-label={t("In the trip")}>✓</span>}
             </button>
@@ -882,6 +909,18 @@ function GuideView({ city, added, onAct, onExplore, onBack, onClose }: { city: s
     </Sheet>
   );
 }
+
+/** A guide place's kind, stars, cuisine and note in one line (without the kind when `kind` is false). */
+function placeLine(p: GuidePlace, kind = true) {
+  return [kind && t(GUIDE_KINDS[p.kind].label), p.stars && "★".repeat(p.stars), p.cuisine && t(CUISINE_LABEL[p.cuisine]), p.note && t(p.note)].filter(Boolean).join(dot());
+}
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+};
 
 // ---------------------------------------------------------------- things to do in a city
 /**

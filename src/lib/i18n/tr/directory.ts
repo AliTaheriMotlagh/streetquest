@@ -63,7 +63,6 @@ const directory: Record<string, string> = {
   "Quick picks": "Hızlı seçimler",
   "Shopping": "Alışveriş",
   "Going out": "Dışarı çıkmak",
-  "Just the game": "Sadece oyun",
   "Show all of {group}": "{group} grubunun hepsini göster",
   "{n} of {total} on": "{total} tanesinden {n} açık",
   "{n} places here — tap to zoom in": "Burada {n} yer var — yakınlaşmak için dokun",

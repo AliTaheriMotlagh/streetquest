@@ -7,15 +7,15 @@ const location: Record<string, string> = {
   "Location is blocked": "مکان‌یابی مسدود شده",
   "Can't get a GPS fix": "نمی‌تونیم GPS رو پیدا کنیم",
   "GPS is taking a while": "GPS داره کمی طول می‌کشه",
-  "You opened the game inside {app}, which usually can't share your location.": "بازی رو داخل {app} باز کردی، که معمولاً نمی‌تونه موقعیتت رو در اختیار بازی بذاره.",
+  "You opened StreetQuest inside {app}, which usually can't share your location.": "استریت‌کوئست رو داخل {app} باز کردی، که معمولاً نمی‌تونه موقعیتت رو به اشتراک بذاره.",
   "Open it in Chrome (or your usual browser).": "توی Chrome (یا مرورگر همیشگیت) بازش کن.",
-  "Phones only share GPS with https:// sites. Open the game through its https link.": "گوشی‌ها فقط موقعیت GPS رو با سایت‌های https:// به اشتراک می‌ذارن. بازی رو از لینک https خودش باز کن.",
+  "Phones only share GPS with https:// sites. Open StreetQuest through its https link.": "گوشی‌ها فقط موقعیت GPS رو با سایت‌های https:// به اشتراک می‌ذارن. استریت‌کوئست رو از لینک https خودش باز کن.",
   "{browser} can't share a location here. Try Chrome, Safari, Firefox or Samsung Internet.": "{browser} اینجا نمی‌تونه موقعیت رو بفرسته. Chrome، Safari، Firefox یا Samsung Internet رو امتحان کن.",
   "This computer couldn't work out where it is.": "این کامپیوتر نتونست بفهمه کجاست.",
-  "The game is made for walking with your phone — on a computer, Play from home works anywhere.": "بازی برای راه رفتن با گوشی ساخته شده — روی کامپیوتر، «بازی از خونه» همه‌جا کار می‌کنه.",
+  "On a computer there's no GPS — use it from home, or just explore the map.": "روی کامپیوتر GPS نیست — «از خونه» استفاده کن، یا فقط نقشه رو بگرد.",
   "Turn on Location/GPS on your phone (Wi-Fi helps too), step near a window, then Retry.": "مکان/GPS گوشی‌ت رو روشن کن (وای‌فای هم کمک می‌کنه)، کنار پنجره برو، بعد «دوباره امتحان کن» رو بزن.",
   "Still searching for satellites. Moving outdoors or near a window usually helps.": "هنوز داره دنبال ماهواره می‌گرده. بیرون رفتن یا نزدیک پنجره بودن معمولاً کمک می‌کنه.",
-  "Tap Allow when {browser} asks for your location — the streets around you become the game map.": "وقتی {browser} موقعیتت رو خواست، روی Allow بزن — خیابون‌های دورت تبدیل می‌شن به نقشهٔ بازی.",
+  "Tap Allow when {browser} asks for your location — to see what's around you.": "وقتی {browser} موقعیتت رو خواست، روی Allow بزن — تا ببینی دور و برت چی هست.",
   "Open in Safari": "باز کردن در Safari",
   "Can't find this computer": "این کامپیوتر پیدا نشد",
   "Finding you…": "در حال پیدا کردنت…",
@@ -23,7 +23,7 @@ const location: Record<string, string> = {
   "Copy link": "کپی لینک",
 
   // ---- playing without GPS
-  "🛋️ Play from home": "🛋️ بازی از خونه",
+  "🛋️ Use it from home": "🛋️ از خونه",
   "🕹️ Test mode — no GPS": "🕹️ حالت آزمایشی — بدون GPS",
 
   // ---- GPS status badges
@@ -75,7 +75,7 @@ const location: Record<string, string> = {
   "Then come back and tap Retry.": "بعد برگرد و «دوباره امتحان کن» رو بزن.",
   "Computers locate from Wi-Fi, so it's rarely street-accurate — walk with your phone, or play from home here.": "کامپیوترها با وای‌فای مکان‌یابی می‌کنن، پس دقتشون توی خیابون کمه — با گوشیت راه برو، یا همین‌جا از خونه بازی کن.",
   "Turn on precise / high-accuracy location for this browser in your device settings, then tap Retry.": "توی تنظیمات دستگاهت، موقعیت دقیق (High accuracy) رو برای این مرورگر روشن کن، بعد «دوباره امتحان کن» رو بزن.",
-  "Open the game in Safari once, then tap ᴀA in the address bar → Website Settings → Camera and Microphone → Allow.": "یه بار بازی رو توی Safari باز کن، بعد روی ᴀA توی نوار آدرس بزن ← Website Settings ← Camera and Microphone ← Allow.",
+  "Open StreetQuest in Safari once, then tap ᴀA in the address bar → Website Settings → Camera and Microphone → Allow.": "یه بار استریت‌کوئست رو توی Safari باز کن، بعد روی ᴀA توی نوار آدرس بزن ← Website Settings ← Camera and Microphone ← Allow.",
   "Tap ᴀA (or the page icon) in the address bar → Website Settings → Camera and Microphone → Allow.": "روی ᴀA (یا آیکن صفحه) توی نوار آدرس بزن ← Website Settings ← Camera and Microphone ← Allow.",
   "Still blocked? iPhone Settings → Safari → Camera and Microphone → Ask or Allow.": "هنوز مسدوده؟ Settings آیفون ← Safari ← Camera and Microphone ← Ask یا Allow.",
   "Open the iPhone Settings app → {app} → turn on Camera and Microphone.": "برنامهٔ Settings آیفون رو باز کن ← {app} ← Camera و Microphone رو روشن کن.",

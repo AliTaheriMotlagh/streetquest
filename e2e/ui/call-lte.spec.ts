@@ -61,7 +61,7 @@ async function phone(browser: Browser, device: (typeof devices)[string], fakeCam
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/play");
-  await expect(page.locator(".player-card")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("nav.nav")).toBeVisible({ timeout: 60_000 });
   const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()));
   return { page, errors, id: me.id as string, username: me.username as string };
 }
@@ -95,7 +95,8 @@ test("Android ↔ iPhone call connects through the TURN relay, both directions",
       [android, iphone],
       [iphone, android],
     ] as const) {
-      await caller.page.locator("[data-tour=nav-social]").click();
+      await caller.page.locator("[data-tour=nav-me]").click();
+      await caller.page.getByRole("button", { name: /^Friends & chat/ }).click();
       await caller.page.getByRole("button", { name: "Crew & chat" }).click();
       await caller.page.getByRole("button", { name: `Video call ${callee.username}` }).click();
       const out = caller.page.getByRole("dialog", { name: `Video call with ${callee.username}` });
@@ -120,7 +121,7 @@ test("Android ↔ iPhone call connects through the TURN relay, both directions",
       for (const p of [caller.page, callee.page]) expect(await route(p)).toMatchObject({ local: "relay" });
       await caller.page.getByRole("button", { name: "Hang up" }).click();
       await expect(inc).toHaveCount(0, { timeout: 15_000 });
-      await caller.page.locator("[data-tour=nav-social]").click(); // close the crew panel for the next round
+      await caller.page.locator(".sheet[role=dialog]").getByRole("button", { name: "Close" }).first().click(); // close the crew panel for the next round
     }
     expect([...android.errors, ...iphone.errors]).toEqual([]);
   } finally {

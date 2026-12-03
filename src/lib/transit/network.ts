@@ -47,13 +47,13 @@ export type BusLine = {
   /** Service hours (minutes after midnight; `to` past 1440 runs after midnight), when the map says. */
   hours?: { from: number; to: number };
 };
-/** Cities with a metro the game knows (built from OSM by scripts/transit-osm.ts). */
-export type City = "tehran" | "istanbul" | "mashhad" | "isfahan" | "shiraz" | "tabriz";
+/** Cities with a metro or city buses the game knows (built from OSM by scripts/transit-osm.ts); Kish has buses only. */
+export type City = "tehran" | "istanbul" | "mashhad" | "isfahan" | "shiraz" | "tabriz" | "kish";
 export type Network = { city: City; built: string; tz: string; lines: Line[]; stations: Station[] };
 export type BusNetwork = { city: City; built: string; stops: BusStop[]; lines: Record<string, BusLine> };
 
 /** Where each city is (the extract is cut to this box) and its usual service when OSM is silent. */
-export const CITIES: Record<City, { box: [number, number, number, number]; tz: string; headway: number; from: number; to: number; busHeadway: number; centre: { lat: number; lng: number } }> = {
+export const CITIES: Record<City, { box: [number, number, number, number]; tz: string; headway: number; from: number; to: number; busHeadway: number; centre: { lat: number; lng: number }; noMetro?: true }> = {
   // Tehran's metro (and Line 5 out to Karaj): about 05:30–22:30, a train every 6–8 minutes.
   tehran: { box: [35.45, 50.85, 35.9, 51.75], tz: "Asia/Tehran", headway: 7, from: 330, to: 1350, busHeadway: 15, centre: { lat: 35.6892, lng: 51.389 } },
   // Istanbul's rail: about 06:00–00:00 (weekend nights longer), every 4–10 minutes.
@@ -63,6 +63,8 @@ export const CITIES: Record<City, { box: [number, number, number, number]; tz: s
   isfahan: { box: [32.52, 51.55, 32.78, 51.78], tz: "Asia/Tehran", headway: 12, from: 360, to: 1320, busHeadway: 15, centre: { lat: 32.6539, lng: 51.666 } },
   shiraz: { box: [29.5, 52.38, 29.72, 52.65], tz: "Asia/Tehran", headway: 15, from: 360, to: 1290, busHeadway: 15, centre: { lat: 29.6036, lng: 52.5388 } },
   tabriz: { box: [37.98, 46.18, 38.15, 46.42], tz: "Asia/Tehran", headway: 15, from: 360, to: 1260, busHeadway: 15, centre: { lat: 38.0792, lng: 46.2887 } },
+  // Kish Island: no metro; two bus lines round the island (OSM routes 1 and 2), a bus every 20–30 minutes.
+  kish: { box: [26.48, 53.88, 26.59, 54.07], tz: "Asia/Tehran", headway: 0, from: 360, to: 1380, busHeadway: 25, centre: { lat: 26.535, lng: 53.975 }, noMetro: true },
 };
 
 export const cityAt = (p: { lat: number; lng: number }): City | null => {
@@ -73,12 +75,21 @@ export const cityAt = (p: { lat: number; lng: number }): City | null => {
   return null;
 };
 
+/** The city with a metro round a point (bus-only cities such as Kish left out). */
+export const metroCityAt = (p: { lat: number; lng: number }): City | null => {
+  const c = cityAt(p);
+  return c && !CITIES[c].noMetro ? c : null;
+};
+
 // ---------------------------------------------------------------- from OSM
 type Tags = Record<string, string>;
 export type RawRel = { id: number; tags: Tags; members: { type: string; ref: number; role: string }[] };
 export type RawNode = { id: number; lat: number; lon: number; tags: Tags | null };
 
 const STOP_ROLES = /^(stop|stop_entry_only|stop_exit_only|platform|platform_entry_only|platform_exit_only)$/;
+/** A bus route's member that is one of its stops: by role, or (routes mapped without roles, as on Kish) by the node's own tags. */
+export const isBusStopMember = (m: { type: string; role: string }, n: { tags: Tags | null } | undefined) =>
+  m.type === "node" && (STOP_ROLES.test(m.role) || (m.role === "" && !!n?.tags && (n.tags.highway === "bus_stop" || n.tags.public_transport === "platform" || n.tags.public_transport === "stop_position")));
 const RAIL_WORDS = /metro|مترو|marmaray|subway|raylı|rayli/i;
 
 /** Which mode a route relation is, if it's one the metro section shows (a train only when it's the city's metro, like Marmaray or Tehran's Line 5). */
@@ -324,8 +335,8 @@ export function buildBuses(city: City, rels: RawRel[], nodes: Map<number, RawNod
     if (!refs.length) continue;
     let any = false;
     for (const m of r.members) {
-      if (m.type !== "node" || !STOP_ROLES.test(m.role)) continue;
       const n = nodes.get(m.ref);
+      if (!isBusStopMember(m, n)) continue;
       const [s, w, nn, e] = c.box;
       if (!n || n.lat < s || n.lat > nn || n.lon < w || n.lon > e) continue;
       for (const ref of refs) stopFor(n).set.add(ref);
@@ -338,8 +349,8 @@ export function buildBuses(city: City, rels: RawRel[], nodes: Map<number, RawNod
     // This route's stops in order (one stop each, as merged above).
     const seq: string[] = [];
     for (const m of r.members) {
-      if (m.type !== "node" || !STOP_ROLES.test(m.role)) continue;
       const n = nodes.get(m.ref);
+      if (!isBusStopMember(m, n)) continue;
       const [s, w, nn, e] = c.box;
       if (!n || n.lat < s || n.lat > nn || n.lon < w || n.lon > e) continue;
       const id = stopFor(n).id;

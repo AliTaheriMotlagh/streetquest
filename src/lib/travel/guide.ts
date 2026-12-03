@@ -4,18 +4,53 @@
 // guide map (Travel.tsx GuideView). From there "See on the map" opens the game's map in explore mode at the
 // place, where the store layers (Snappfood, Torob, Divar) and every mapped shop and café load around it.
 // Positions and Persian names are OpenStreetMap's (© OpenStreetMap contributors, ODbL; read 2026-11-28).
+// Since 2026-12-03 a guide can also carry the city's long tail — every named hotel, restaurant, café, bank, mosque,
+// pharmacy, police station, fuel station and supermarket — built from OSM by scripts/guide-osm.ts into
+// src/data/guide/<city>.json (lib/travel/guideOsm.ts); "Highlights" shows only the hand-picked places.
 import { msg } from "../i18n";
 import { distanceM, type LatLng } from "../geo";
+import type { Cuisine, OsmGuideKind, OsmGuideRow } from "./guideOsm";
+import kishOsm from "../../data/guide/kish.json";
 
-export type GuideKind = "beach" | "sight" | "fun" | "shop" | "park" | "go" | "health";
+export type GuideKind = OsmGuideKind;
 export const GUIDE_KINDS: Record<GuideKind, { emoji: string; label: string; color: string }> = {
   beach: { emoji: "🏖️", label: msg("Beaches"), color: "#2bb3c0" },
   sight: { emoji: "🏛️", label: msg("Sights"), color: "#d9a441" },
   fun: { emoji: "🎢", label: msg("Fun"), color: "#e0568a" },
   shop: { emoji: "🛍️", label: msg("Shopping"), color: "#8a6be0" },
   park: { emoji: "🌴", label: msg("Parks"), color: "#4caf6a" },
+  stay: { emoji: "🏨", label: msg("Hotels"), color: "#3f7fbf" },
+  food: { emoji: "🍽️", label: msg("Restaurants & cafés"), color: "#e08a3c" },
+  grocery: { emoji: "🛒", label: msg("Supermarkets"), color: "#6f9e3a" },
   go: { emoji: "⛴️", label: msg("Getting there"), color: "#5f8de0" },
-  health: { emoji: "🏥", label: msg("Hospitals"), color: "#e05a4c" },
+  money: { emoji: "🏦", label: msg("Banks & exchange"), color: "#7a8696" },
+  health: { emoji: "🏥", label: msg("Hospitals & pharmacies"), color: "#e05a4c" },
+  help: { emoji: "🚓", label: msg("Police & info"), color: "#35507a" },
+  pray: { emoji: "🕌", label: msg("Mosques"), color: "#2f9c8f" },
+};
+/** The cuisines a guide names (OSM's cuisine=*). */
+export const CUISINE_LABEL: Record<Cuisine, string> = {
+  persian: msg("Persian food"),
+  iranian: msg("Persian food"),
+  local: msg("Local food"),
+  seafood: msg("Seafood"),
+  fish: msg("Seafood"),
+  kebab: msg("Kebab"),
+  pizza: msg("Pizza"),
+  burger: msg("Burgers"),
+  sandwich: msg("Sandwiches"),
+  italian: msg("Italian"),
+  arab: msg("Arabic"),
+  indian: msg("Indian"),
+  chinese: msg("Chinese"),
+  japanese: msg("Japanese"),
+  sushi: msg("Japanese"),
+  international: msg("International"),
+  coffee_shop: msg("Coffee"),
+  ice_cream: msg("Ice cream"),
+  steak_house: msg("Steak"),
+  chicken: msg("Chicken"),
+  breakfast: msg("Breakfast"),
 };
 export const GUIDE_KIND_KEYS = Object.keys(GUIDE_KINDS) as [GuideKind, ...GuideKind[]];
 
@@ -32,8 +67,18 @@ export type GuidePlace = {
   note?: string;
   /** The outing in lib/travel/activities.ts it is, to add to the trip. */
   act?: string;
+  /** From the OSM long tail (scripts/guide-osm.ts), not hand-picked: left out of "Highlights". */
+  osm?: true;
+  /** A hotel's stars, its phone (dialable), web page, opening hours (OSM syntax) and cuisine, when the map says. */
+  stars?: number;
+  phone?: string;
+  web?: string;
+  hours?: string;
+  cuisine?: Cuisine;
 };
-export type Guide = { city: string; centre: LatLng; zoom: number; /** Every place is within this far of the centre (km). */ reachKm: number; places: GuidePlace[] };
+/** One thing worth knowing about the place before going (English, translated with t()). */
+export type GuideFact = { emoji: string; text: string };
+export type Guide = { city: string; centre: LatLng; zoom: number; /** Every place is within this far of the centre (km). */ reachKm: number; places: GuidePlace[]; facts?: GuideFact[] };
 
 type Row = [slug: string, kind: GuideKind, fa: string, en: string, lat: number, lng: number, note?: string, act?: string];
 const guide = (city: string, centre: LatLng, zoom: number, rows: Row[], reachKm = 15): Guide => ({
@@ -307,15 +352,43 @@ const QESHM = guide("qeshm", { lat: 26.8, lng: 55.85 }, 10, [
   ["airport", "go", "فرودگاه بین‌المللی قشم", "Qeshm Airport", 26.75409, 55.90199],
 ], 60);
 
-export const GUIDES: Record<string, Guide> = { kish: KISH, tehran: TEHRAN, mashhad: MASHHAD, isfahan: ISFAHAN, shiraz: SHIRAZ, tabriz: TABRIZ, yazd: YAZD, qeshm: QESHM };
+/** The hand-picked places only (scripts/guide-osm.ts leaves these out of the long tail). */
+export const HAND_PICKED: Record<string, Guide> = { kish: KISH, tehran: TEHRAN, mashhad: MASHHAD, isfahan: ISFAHAN, shiraz: SHIRAZ, tabriz: TABRIZ, yazd: YAZD, qeshm: QESHM };
+
+/** Each city's OSM long tail (src/data/guide/<city>.json). */
+const OSM: Record<string, { rows: OsmGuideRow[] }> = { kish: kishOsm as { rows: OsmGuideRow[] } };
+const FACTS: Record<string, GuideFact[]> = {
+  kish: [
+    { emoji: "🏝️", text: msg("A 91 km² coral island in the Persian Gulf, about 18 km off the mainland — a free trade zone with its own rules.") },
+    { emoji: "🛂", text: msg("Foreign visitors can usually come without a visa for up to 14 days — check the current rules before you fly.") },
+    { emoji: "✈️", text: msg("Kish International Airport (KIH) has flights from most big cities, about 2 hours from Tehran; ferries cross from Charak on the mainland.") },
+    { emoji: "🌡️", text: msg("Best from November to April (about 20–28 °C). Summer is very hot and humid, often over 38 °C.") },
+    { emoji: "🚕", text: msg("No metro: taxis, rented cars, buses 1 and 2, and bikes or scooters on the path round the coast.") },
+    { emoji: "🤿", text: msg("Clear water and coral on the east shore — diving and snorkelling start at Coral Beach.") },
+    { emoji: "💵", text: msg("Foreign bank cards don't work in Iran: bring euros or dollars in cash to change at an exchange.") },
+    { emoji: "🆘", text: msg("Emergency: police 110, ambulance 115, fire 125.") },
+  ],
+};
+
+const withTail = (g: Guide): Guide => {
+  const rows = OSM[g.city]?.rows ?? [];
+  const tail: GuidePlace[] = rows.map(({ slug, ...r }) => ({ id: `${g.city}:${slug}`, city: g.city, ...r, osm: true }));
+  return { ...g, places: [...g.places, ...tail], ...(FACTS[g.city] ? { facts: FACTS[g.city] } : {}) };
+};
+export const GUIDES: Record<string, Guide> = Object.fromEntries(Object.entries(HAND_PICKED).map(([k, g]) => [k, withTail(g)]));
 
 export const guideOf = (city: string): Guide | null => GUIDES[city] ?? null;
 export const hasGuide = (city: string) => city in GUIDES;
 
-/** A guide's places of one kind (all of them for "all"), nearest to `at` first when given. */
+/** How much a long-tail place tells a visitor (stars, then hours, phone, web): the better-known ones first. */
+const told = (p: GuidePlace) => (p.osm ? (p.stars ?? 0) * 10 + (p.hours ? 3 : 0) + (p.phone ? 2 : 0) + (p.web ? 1 : 0) : 100);
+
+/** A guide's places of one kind ("all": the hand-picked highlights), nearest to `at` first when given; else the
+ *  hand-picked ones first, then the long tail by what it tells (a 5-star hotel before an unrated one). */
 export function guidePlaces(city: string, kind: GuideKind | "all" = "all", at?: LatLng | null): GuidePlace[] {
-  const list = (guideOf(city)?.places ?? []).filter((p) => kind === "all" || p.kind === kind);
-  return at ? list.map((p) => ({ p, d: distanceM(at, p) })).sort((a, b) => a.d - b.d).map((x) => x.p) : list;
+  const list = (guideOf(city)?.places ?? []).filter((p) => (kind === "all" ? !p.osm : p.kind === kind));
+  if (at) return list.map((p) => ({ p, d: distanceM(at, p) })).sort((a, b) => a.d - b.d).map((x) => x.p);
+  return list.map((p, i) => ({ p, i, w: told(p) })).sort((a, b) => b.w - a.w || a.i - b.i).map((x) => x.p);
 }
 
 /** How many places of each kind a guide has (kinds it lacks left out), in GUIDE_KINDS order. */

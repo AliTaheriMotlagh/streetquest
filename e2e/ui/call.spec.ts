@@ -37,8 +37,10 @@ async function open(browser: Browser, opts: { blockCamera?: boolean; noRoute?: b
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/play");
-  await expect(page.locator(".player-card")).toBeVisible({ timeout: 60_000 }); // dev server may still be compiling
+  await expect(page.locator("nav.nav")).toBeVisible({ timeout: 60_000 }); // dev server may still be compiling
   const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()));
+  // A fresh `next dev` compiles /api/calls on its first hit (seconds): do it here, not inside a ring timeout.
+  await page.evaluate(() => fetch("/api/calls?id=warm-up"));
   return { page, errors, id: me.id as string, username: me.username as string };
 }
 
@@ -52,7 +54,8 @@ test("crew members can video call each other", async ({ browser }) => {
   await json(b.page, "/api/friends", { action: "accept", friendshipId: fr.incoming[0].friendshipId });
 
   // A calls B from the Crew panel.
-  await a.page.locator("[data-tour=nav-social]").click();
+  await a.page.locator("[data-tour=nav-me]").click();
+  await a.page.getByRole("button", { name: /^Friends & chat/ }).click();
   await a.page.getByRole("button", { name: "Crew & chat" }).click();
   await a.page.getByRole("button", { name: `Video call ${b.username}` }).click();
   const aCall = a.page.getByRole("dialog", { name: `Video call with ${b.username}` });
@@ -85,7 +88,8 @@ test("crew members can voice call each other: sound only, no cameras", async ({ 
   const fr = await b.page.evaluate(() => fetch("/api/friends").then((r) => r.json()));
   await json(b.page, "/api/friends", { action: "accept", friendshipId: fr.incoming[0].friendshipId });
 
-  await a.page.locator("[data-tour=nav-social]").click();
+  await a.page.locator("[data-tour=nav-me]").click();
+  await a.page.getByRole("button", { name: /^Friends & chat/ }).click();
   await a.page.getByRole("button", { name: "Crew & chat" }).click();
   await a.page.getByRole("button", { name: `Voice call ${b.username}` }).click();
   const aCall = a.page.getByRole("dialog", { name: `Voice call with ${b.username}` });
@@ -124,7 +128,8 @@ test("mobile data drops requests: every lost handshake message is resent and the
   const fr = await b.page.evaluate(() => fetch("/api/friends").then((r) => r.json()));
   await json(b.page, "/api/friends", { action: "accept", friendshipId: fr.incoming[0].friendshipId });
 
-  await a.page.locator("[data-tour=nav-social]").click();
+  await a.page.locator("[data-tour=nav-me]").click();
+  await a.page.getByRole("button", { name: /^Friends & chat/ }).click();
   await a.page.getByRole("button", { name: "Crew & chat" }).click();
   await a.page.getByRole("button", { name: `Video call ${b.username}` }).click();
   const aCall = a.page.getByRole("dialog", { name: `Video call with ${b.username}` });
@@ -142,7 +147,8 @@ test("a blocked camera explains how to fix it, and the call goes on once allowed
   const fr = await b.page.evaluate(() => fetch("/api/friends").then((r) => r.json()));
   await json(b.page, "/api/friends", { action: "accept", friendshipId: fr.incoming[0].friendshipId });
 
-  await a.page.locator("[data-tour=nav-social]").click();
+  await a.page.locator("[data-tour=nav-me]").click();
+  await a.page.getByRole("button", { name: /^Friends & chat/ }).click();
   await a.page.getByRole("button", { name: "Crew & chat" }).click();
   await a.page.getByRole("button", { name: `Video call ${b.username}` }).click();
   const bCall = b.page.getByRole("dialog", { name: `Video call with ${a.username}` });
@@ -171,7 +177,8 @@ test("a call that can't connect gives up with a reason instead of hanging", asyn
   const fr = await b.page.evaluate(() => fetch("/api/friends").then((r) => r.json()));
   await json(b.page, "/api/friends", { action: "accept", friendshipId: fr.incoming[0].friendshipId });
 
-  await a.page.locator("[data-tour=nav-social]").click();
+  await a.page.locator("[data-tour=nav-me]").click();
+  await a.page.getByRole("button", { name: /^Friends & chat/ }).click();
   await a.page.getByRole("button", { name: "Crew & chat" }).click();
   await a.page.getByRole("button", { name: `Video call ${b.username}` }).click();
   const aCall = a.page.getByRole("dialog", { name: `Video call with ${b.username}` });
@@ -189,7 +196,8 @@ test("answering from the notification opens the game straight into the call", as
   const fr = await b.page.evaluate(() => fetch("/api/friends").then((r) => r.json()));
   await json(b.page, "/api/friends", { action: "accept", friendshipId: fr.incoming[0].friendshipId });
 
-  await a.page.locator("[data-tour=nav-social]").click();
+  await a.page.locator("[data-tour=nav-me]").click();
+  await a.page.getByRole("button", { name: /^Friends & chat/ }).click();
   await a.page.getByRole("button", { name: "Crew & chat" }).click();
   await a.page.getByRole("button", { name: `Video call ${b.username}` }).click();
   // The notification's Answer button opens /play?call=<id>&answer=1.

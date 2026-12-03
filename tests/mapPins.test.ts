@@ -41,9 +41,9 @@ describe("pins", () => {
 
 describe("filter presets", () => {
   const ALL = ["money", "jobs", "players", "biz", "food", "cafe", "sweets", "market", "places", "torob", "cinema", "deals", "divar", "traffic", "siktir", "dir-bilbooard", "dir-irangaah", "dir-okala", "dir-netbarg", "dir-sheypoor"];
-  it("everything / just the game", () => {
+  it("everything; no game preset since the redesign", () => {
     assert.deepEqual(applyPreset("all", ALL), { layers: ALL, hiddenTypes: [], hiddenKinds: [] });
-    assert.deepEqual(applyPreset("game", ALL).layers, ["money", "jobs", "players", "biz"]);
+    assert.ok(!PRESETS.some((p) => (p.id as string) === "game"));
   });
   it("a topic keeps the game on, turns on its layers and narrows the stores", () => {
     const health = applyPreset("health", ALL);

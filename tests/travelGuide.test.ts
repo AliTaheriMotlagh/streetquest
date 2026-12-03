@@ -60,7 +60,31 @@ describe("destination guide", () => {
     assert.equal(near[0].id, "kish:greek-ship");
     const counts = guideCounts("kish");
     assert.equal(counts.reduce((n, c) => n + c.n, 0), guideOf("kish")!.places.length);
+    // "all" is the hand-picked highlights; a kind lists the OSM long tail too.
+    assert.ok(guidePlaces("kish").every((p) => !p.osm));
+    const stays = guidePlaces("kish", "stay");
+    assert.ok(stays.every((p) => p.osm && p.kind === "stay"));
+    // Starred hotels first, the most stars on top.
+    assert.ok(stays[0].stars! >= 5 && stays.findIndex((p) => !p.stars) > stays.findLastIndex((p) => p.stars));
     assert.deepEqual(guidePlaces("nowhere"), []);
+  });
+  it("Kish's long tail from OSM: hotels, food, banks, mosques, pharmacies, police, supermarkets — none repeating a highlight", () => {
+    const g = guideOf("kish")!;
+    const tail = g.places.filter((p) => p.osm);
+    assert.ok(tail.length >= 200, String(tail.length));
+    for (const k of ["stay", "food", "money", "pray", "health", "help", "grocery", "go"] as const) assert.ok(tail.filter((p) => p.kind === k).length >= 3, `few ${k}`);
+    assert.ok(tail.filter((p) => p.kind === "stay").length >= 40 && tail.filter((p) => p.kind === "food").length >= 60);
+    assert.ok(tail.some((p) => p.stars) && tail.some((p) => p.phone) && tail.some((p) => p.hours));
+    for (const p of tail) {
+      assert.ok(p.id.startsWith("kish:osm-"), p.id);
+      assert.ok(!(p.stars && p.kind !== "stay") && !(p.cuisine && p.kind !== "food"), p.id);
+      if (p.phone) assert.match(p.phone, /^\+?\d{7,}$/);
+      if (p.web) assert.match(p.web, /^https?:\/\//);
+    }
+    // The hand-picked Greek ship isn't listed twice.
+    assert.equal(g.places.filter((p) => p.fa.includes("کشتی یونانی")).length, 1);
+    assert.ok(g.facts && g.facts.length >= 6);
+    assert.ok(!guideOf("tehran")!.places.some((p) => p.osm));
   });
   it("Kish is a quick jump on the map and a 3D city pack holding the whole guide", () => {
     assert.ok(EXPLORE_PLACES.some((x) => x.id === "kish"));

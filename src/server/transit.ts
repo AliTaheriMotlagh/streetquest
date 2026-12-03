@@ -26,6 +26,7 @@ const DATA: Record<City, () => Promise<BusNetwork>> = {
   isfahan: () => import("@/data/transit/isfahan-bus.json").then((m) => m.default as unknown as BusNetwork),
   shiraz: () => import("@/data/transit/shiraz-bus.json").then((m) => m.default as unknown as BusNetwork),
   tabriz: () => import("@/data/transit/tabriz-bus.json").then((m) => m.default as unknown as BusNetwork),
+  kish: () => import("@/data/transit/kish-bus.json").then((m) => m.default as unknown as BusNetwork),
 };
 const nets = new Map<City, Promise<BusNetwork>>();
 const busNet = (c: City) => {

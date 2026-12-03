@@ -5,7 +5,7 @@ const game: Record<string, string> = {
   "Turn test mode off": "خاموش کردن حالت آزمایشی",
   TEST: "آزمایشی",
   "Claim reward!": "جایزه‌ات رو بگیر!",
-  "Couldn't start the game": "بازی باز نشد",
+  "Couldn't open the app": "برنامه باز نشد",
   Retry: "دوباره امتحان کن",
   "LOADING…": "در حال بارگذاری…",
 

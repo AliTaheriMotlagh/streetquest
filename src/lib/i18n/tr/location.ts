@@ -7,15 +7,15 @@ const location: Record<string, string> = {
   "Location is blocked": "Konum engellendi",
   "Can't get a GPS fix": "GPS konumu alınamıyor",
   "GPS is taking a while": "GPS biraz zaman alıyor",
-  "You opened the game inside {app}, which usually can't share your location.": "Oyunu {app} içinde açtın; bu uygulama genelde konumunu paylaşamaz.",
+  "You opened StreetQuest inside {app}, which usually can't share your location.": "StreetQuest'i {app} içinde açtın; bu uygulama genelde konumunu paylaşamaz.",
   "Open it in Chrome (or your usual browser).": "Chrome'da (ya da her zaman kullandığın tarayıcıda) aç.",
-  "Phones only share GPS with https:// sites. Open the game through its https link.": "Telefonlar GPS konumunu yalnızca https:// siteleriyle paylaşır. Oyunu https bağlantısından aç.",
+  "Phones only share GPS with https:// sites. Open StreetQuest through its https link.": "Telefonlar GPS konumunu yalnızca https:// siteleriyle paylaşır. StreetQuest'i https bağlantısından aç.",
   "{browser} can't share a location here. Try Chrome, Safari, Firefox or Samsung Internet.": "{browser} burada konum paylaşamıyor. Chrome, Safari, Firefox veya Samsung Internet'i dene.",
   "This computer couldn't work out where it is.": "Bu bilgisayar nerede olduğunu bulamadı.",
-  "The game is made for walking with your phone — on a computer, Play from home works anywhere.": "Oyun telefonunla yürümek için yapıldı — bilgisayarda «Evden oyna» her yerde çalışır.",
+  "On a computer there's no GPS — use it from home, or just explore the map.": "Bilgisayarda GPS yok — evden kullan ya da sadece haritayı gez.",
   "Turn on Location/GPS on your phone (Wi-Fi helps too), step near a window, then Retry.": "Telefonunda Konum/GPS'i aç (Wi-Fi de yardımcı olur), bir pencerenin yanına geç, sonra «Tekrar dene»ye bas.",
   "Still searching for satellites. Moving outdoors or near a window usually helps.": "Hâlâ uydu arıyor. Açık havaya çıkmak ya da pencere kenarına geçmek genelde yardımcı olur.",
-  "Tap Allow when {browser} asks for your location — the streets around you become the game map.": "{browser} konumunu istediğinde Allow'a dokun — etrafındaki sokaklar oyunun haritası olur.",
+  "Tap Allow when {browser} asks for your location — to see what's around you.": "{browser} konumunu istediğinde Allow'a dokun — etrafında ne olduğunu görmek için.",
   "Open in Safari": "Safari'de aç",
   "Can't find this computer": "Bu bilgisayar bulunamadı",
   "Finding you…": "Seni buluyoruz…",
@@ -23,7 +23,7 @@ const location: Record<string, string> = {
   "Copy link": "Bağlantıyı kopyala",
 
   // ---- playing without GPS
-  "🛋️ Play from home": "🛋️ Evden oyna",
+  "🛋️ Use it from home": "🛋️ Evden kullan",
   "🕹️ Test mode — no GPS": "🕹️ Test modu — GPS yok",
 
   // ---- GPS status badges
@@ -75,7 +75,7 @@ const location: Record<string, string> = {
   "Then come back and tap Retry.": "Sonra geri dön ve «Tekrar dene»ye dokun.",
   "Computers locate from Wi-Fi, so it's rarely street-accurate — walk with your phone, or play from home here.": "Bilgisayarlar Wi-Fi'den konum bulur, bu yüzden sokak düzeyinde nadiren doğrudur — telefonunla yürü ya da burada evden oyna.",
   "Turn on precise / high-accuracy location for this browser in your device settings, then tap Retry.": "Cihaz ayarlarında bu tarayıcı için hassas / yüksek doğruluklu konumu aç, sonra «Tekrar dene»ye dokun.",
-  "Open the game in Safari once, then tap ᴀA in the address bar → Website Settings → Camera and Microphone → Allow.": "Oyunu bir kez Safari'de aç, sonra adres çubuğundaki ᴀA'ya dokun → Website Settings → Camera and Microphone → Allow.",
+  "Open StreetQuest in Safari once, then tap ᴀA in the address bar → Website Settings → Camera and Microphone → Allow.": "StreetQuest'i bir kez Safari'de aç, sonra adres çubuğundaki ᴀA'ya dokun → Website Settings → Camera and Microphone → Allow.",
   "Tap ᴀA (or the page icon) in the address bar → Website Settings → Camera and Microphone → Allow.": "Adres çubuğundaki ᴀA'ya (ya da sayfa simgesine) dokun → Website Settings → Camera and Microphone → Allow.",
   "Still blocked? iPhone Settings → Safari → Camera and Microphone → Ask or Allow.": "Hâlâ engelli mi? iPhone Settings → Safari → Camera and Microphone → Ask ya da Allow.",
   "Open the iPhone Settings app → {app} → turn on Camera and Microphone.": "iPhone'daki Settings uygulamasını aç → {app} → Camera ve Microphone'u aç.",

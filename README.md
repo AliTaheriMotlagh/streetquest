@@ -246,7 +246,8 @@ mood scales XP; loot funds research; territory funds the army.
   "Metro map" / "Trip to here") shows each line as a strip of stations with its interchanges, plans a trip from where
   you are (walk, ride, change, walk — RAPTOR rounds, waits of half a headway, 4 min to change), and has
   a short guide (cards, women's carriages in Tehran, Marmaray…). Lines and stops come from OpenStreetMap's route
-  relations: `npm run transit:build -- tehran <iran.osm.pbf>` (same for `mashhad`, `isfahan`, `shiraz`, `tabriz`) /
+  relations: `npm run transit:build -- tehran <iran.osm.pbf>` (same for `mashhad`, `isfahan`, `shiraz`, `tabriz`, and
+  `kish` — buses only; routes mapped without stop roles count members tagged as bus stops, `isBusStopMember`) /
   `-- istanbul <turkey.osm.pbf>` (Geofabrik extracts)
   writes `src/data/transit/*.json`; times are each line's `interval` / `opening_hours` in OSM, else the city's usual,
   and labelled as estimates. In the 3D city, Istanbul's nearest real buses drive where the real ones are
@@ -1082,6 +1083,14 @@ mood scales XP; loot funds research; territory funds the army.
   hospitals, on a map and in a list by kind, at their OpenStreetMap spots. A place has directions (the phone's map
   apps), «Add to the trip» where it's an outing, and «Stores & food around it», which opens the game map in explore
   mode there — Snappfood, Torob, Divar and every mapped shop load around it. Add a city: one `guide(...)` in guide.ts.
+  «Highlights» lists the hand-picked places; each kind's chip adds the city's **long tail from OpenStreetMap**
+  (`lib/travel/guideOsm.ts`, `npm run guide:osm -- kish` → `src/data/guide/kish.json`, shipped with the app): every
+  named hotel (with stars), restaurant and café (with its cuisine), supermarket, bank and exchange, pharmacy and clinic,
+  police station and tourist info, mosque, fuel station, taxi rank, bike and car hire, dive centre — 355 more on Kish
+  (2026-12-03), none repeating a highlight (same name within 400 m, or same kind within 40 m). A place's card shows its
+  opening hours, «📞 Call» and «🌐 Website» when the map has them. **About <city>** (Kish): size and free zone, visa,
+  flights and ferries, the best months, getting around, diving, cash (foreign cards don't work), emergency numbers.
+  Re-run `guide:osm` after `city:pack` (it reads the same cached extract) to refresh; add a city's JSON to `OSM` in guide.ts.
   **Before you go** (`lib/travel/prep.ts`, under *To book*): a checklist built from the plan — papers, money, packing,
   what to do before leaving and there — with items for a flight, your own car, the sea, the south's hot months
   (May–October), diving (no flying within 24 h) and the destination (Kish: free-zone entry, separate beaches,
@@ -1324,8 +1333,10 @@ mood scales XP; loot funds research; territory funds the army.
   you too and reaches 5 km; Divar's small towns (no neighbourhoods) show the nearest three together, even when Divar
   puts a town's centre kilometres off; a city whose centre Divar puts far out (Mashhad's 30 km north) is found by its
   neighbourhoods (`divarCityIn`, lib/localData.ts).
-- **Kish Island** — a city pack for the whole island (`npm run city:pack -- kish`) and a quick jump in explore mode
-  (by the Pardis malls); the trip planner has its guide and checklist (above).
+- **Kish Island** — a city pack for the whole island (`npm run city:pack -- kish`: 458 named places, 82 bus stops,
+  847 trees in 111 cells, built locally 2026-12-03), a quick jump in explore mode (by the Pardis malls), the island's
+  buses 1 and 2 (57 stops, `npm run transit:build -- kish <iran.osm.pbf>`; Kish has no metro, so no Metro sheet) and
+  3 cinemas; the trip planner has its guide (412 places), facts and checklist (above).
 - **Navigation** — 🧭 *Route* on any place card more than 150 m away draws a driving route (OSRM on OpenStreetMap,
   no key — `OSRM_CAR_URL` for your own server) to it: a blue line, the minutes and distance left and the next turn
   with its arrow and how far to it, worded on the phone in the player's language (`lib/routeSteps.ts`); it re-routes
