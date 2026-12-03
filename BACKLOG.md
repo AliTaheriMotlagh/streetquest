@@ -3,7 +3,8 @@
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
 (then delete it next time), add what's new. Last gathered: 2026-12-03, night (see the check-everything pass).
 
-## Check-everything pass (2026-12-03, night) — code, unit + e2e tests, fa/tr, README; see the Redesign list below
+## Check-everything pass (2026-12-03, night) — commit dc67bc4, deployed to prod (run 47050166315 green; checked live:
+## Escape/Back on results, the new place card); unit + e2e tests, fa/tr, README; see the Redesign list below
 Screen sweep at 360×740 fa (light + dark) of Search, results, place card, Map, ＋ Post, Me and every Me row, Wallet,
 Settings, the Search tiles, Travel + Kish guide, and the 3D city. Fixed what it found:
 - Escape = Back everywhere (`backStack.ts`; dialogs that handle Escape call preventDefault); a results page is on the
@@ -19,8 +20,8 @@ Settings, the Search tiles, Travel + Kish guide, and the 3D city. Fixed what it 
   delete it in Admin → Announcements locally if it bothers).
 - [ ] **«Ads» tile opens the Market (player shops), not ads.** Wanted: one list of ads near you — people's own ads
       (Product.kind "ad") + Divar posts around — like the other Search sections.
-- [ ] Not run this session: the full e2e suite (UI game.spec has 2 new tests: results page Back/Escape/Search tab;
-      Friends & chat + Escape; shops.spec checks coin products are hidden).
+- e2e run 2026-12-03 night: game.spec 13/13 (2 new), shops.spec 6/6, call.spec 5/6 in the run + the 6th green alone
+      (flaky under load). [ ] Not run: the rest of the suite (carlab, sound, the other API specs).
 - [ ] ~250 Persian strings still say بازی/بازیکن — mostly admin, the 3D game layer, help for old panels; the ones on
       the new shell's screens were changed. Go through `rg ': ".*(بازی|بازیکن)' src/lib/i18n/fa` when touching a screen.
 - [ ] Headless Chrome never answers a 2nd getCurrentPosition while a watch runs → the map shows «GPS lost» after 30 s
