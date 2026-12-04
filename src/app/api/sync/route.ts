@@ -7,6 +7,7 @@ import { route } from "@/server/http";
 import { RING_MS } from "@/server/calls";
 import { settingsVersion } from "@/server/settings";
 import { canSkipSync } from "@/lib/pulse";
+import { remindSoon } from "@/server/tickets";
 
 /** When this server instance last checked each player's timers (keys stop repeats across instances). */
 
@@ -17,6 +18,8 @@ export const GET = route(async (req) => {
   const sp = new URL(req.url).searchParams;
   const since = new Date(Number(sp.get("since")) || Date.now() - 60_000);
   // Presence stays fresh even when the player is standing still with GPS idle.
+  // My tickets' reminders, when no cron runs them (at most every few minutes; a sent one pulses the next poll).
+  remindSoon(u.id, now.getTime());
   const seen = !u.lastSeenAt || now.getTime() - u.lastSeenAt.getTime() > 30_000 ? prisma.user.update({ where: { id: u.id }, data: { lastSeenAt: now } }) : null;
 
   // Nothing stamped for this player since the last full answer (lib/pulse.ts): skip the reads.

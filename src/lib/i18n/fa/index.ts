@@ -49,6 +49,7 @@ import trips from "./trips";
 import guide from "./guide";
 import simple from "./simple";
 import meet from "./meet";
+import tickets from "./tickets";
 import reviews from "./reviews";
 import outings from "./outings";
 import mall from "./mall";
@@ -91,6 +92,7 @@ const fa: Messages = {
   ...guide,
   ...simple,
   ...meet,
+  ...tickets,
   ...reviews,
   ...outings,
   ...mall,

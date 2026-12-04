@@ -17,7 +17,7 @@ export type Notice = {
 };
 
 /** Panels a notification can open; "me:<tab>" opens a Hero tab. */
-export type NoticeLink = "wallet" | "play" | "jobs" | "market" | "social" | "events" | "biz" | "store" | "me" | "me:quests" | "me:hero" | "meet";
+export type NoticeLink = "wallet" | "play" | "jobs" | "market" | "social" | "events" | "biz" | "store" | "me" | "me:quests" | "me:hero" | "meet" | "tickets";
 const LINK_BY_KIND: Partial<Record<NonNullable<Notice["kind"]>, NoticeLink>> = { delivery: "jobs", social: "social", event: "events" };
 
 /** A player counts as online if their client pinged within this window. */
@@ -53,5 +53,6 @@ export async function notify(userId: string, n: Notice | (() => Notice)) {
   await prisma.notification.create({ data: { userId, kind: notice.kind ?? "info", tag: notice.tag, title: notice.title, body: notice.body, link } }).catch(() => {});
   await pulse(userId);
   // Also reach the phone when the game isn't open (fire-and-forget).
-  pushSoon(userId, { title: notice.title, body: notice.body, kind: notice.kind });
+  // A ticket reminder opens My tickets (Game reads ?panel=); the rest open the game.
+  pushSoon(userId, { title: notice.title, body: notice.body, kind: notice.kind, ...(link === "tickets" ? { url: "/play?panel=tickets" } : {}) });
 }

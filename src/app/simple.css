@@ -557,3 +557,34 @@ a { color: var(--sky); }
 .sp-rv-list p { margin: 0 0 4px; line-height: 1.65; }
 .sp-rv-reply { padding-inline-start: 10px; border-inline-start: 3px solid var(--brand); color: var(--muted); }
 .sp-reviews .lp-btn { justify-self: start; }
+
+/* ---------------------------------------------------------------- My tickets (Tickets.tsx) */
+.tk { display: grid; gap: 12px; }
+.tk-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: var(--surface-1); border: 1px solid var(--line); }
+.tk-note > span { flex: 1 1 200px; }
+.tk-empty { text-align: center; padding: 18px 8px; }
+.tk-head { margin: 6px 0 0; font: 700 13px/1.2 var(--body); color: var(--muted); }
+.tk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tk-list.past { opacity: .6; }
+.tk-item { border: 1px solid var(--line); border-radius: 16px; background: var(--surface-1); overflow: hidden; }
+.tk-item.soon { border-color: var(--brand); }
+.tk-main { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 12px; background: none; border: 0; color: inherit; text-align: start; font: inherit; cursor: pointer; }
+.tk-main .grow { display: grid; gap: 3px; min-width: 0; }
+.tk-main b { overflow-wrap: anywhere; }
+.tk-main small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.tk-emoji { font-size: 26px; line-height: 1; flex: none; }
+.tk-until { flex: none; font: 700 12px/1.2 var(--body); color: var(--muted); white-space: nowrap; }
+.tk-until.soon, .tk-next { color: var(--brand); }
+.tk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 12px; }
+.tk-del { margin-inline-start: auto; color: var(--danger, #d33); }
+.tk-field { display: grid; gap: 5px; min-width: 0; }
+.tk-field > span { font: 700 12px/1 var(--body); color: var(--muted); }
+.tk-field .input, .tk-field select { width: 100%; min-width: 0; }
+.tk-two { display: flex; gap: 10px; align-items: end; }
+.tk-two .grow { flex: 1; }
+.tk-two input[type="time"] { width: 104px; }
+.tk-warn { color: var(--danger, #d33); }
+/* A booking code is read out at a counter: Latin digits, not the Persian font's (Vazirmatn FD). */
+.tk-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; }
+button.film-time { cursor: pointer; color: inherit; font: inherit; font-size: 11px; }
+button.film-time:active { transform: scale(.97); }

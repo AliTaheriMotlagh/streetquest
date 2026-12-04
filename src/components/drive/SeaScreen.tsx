@@ -17,7 +17,7 @@ import { activityUrl } from "@/lib/travel/activities";
 import { sfx } from "../game/sfx";
 import { Icon } from "./icons";
 import { GAME_LABEL, readBest } from "./OutingPicker";
-import { Stick } from "./Stick";
+import { Stick, useOutingToasts } from "./Stick";
 import type { OutingPick, Sea, SeaView } from "./sea3d";
 
 export type SeaApi = { open: (pick: OutingPick, onEnd: (v: SeaView) => void) => Sea | null; close: () => void };
@@ -209,6 +209,7 @@ export function SeaScreen({ play, sea, onClose, onOther }: { play: Playable; sea
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const v = view;
   const playing = phase === "play";
+  useOutingToasts(playing);
   const shutter = () => {
     ref.current?.act();
     setFlashWhite((n) => n + 1);

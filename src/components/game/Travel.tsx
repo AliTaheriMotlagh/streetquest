@@ -45,6 +45,7 @@ import type { ActPick } from "@/lib/travel/plan";
 import { KISHTAFRIHAT_URL } from "@/lib/travel/kishTakhfif";
 import { bookableCity, bookableCitySite, bookableCityUrl, experienceSite, experienceUrl, matchExperience, type Experience } from "@/lib/travel/experiences";
 import { LeaveLink } from "./LeaveGuard";
+import { openTicket } from "./Tickets";
 import { Gallery } from "./Gallery";
 import { createPortal } from "react-dom";
 import { pushBack } from "./backStack";
@@ -1034,6 +1035,8 @@ function ActsView({ city, travellers, picked, onChange, onExplore, onBack, onClo
     return (ex ?? []).filter((e) => !used.has(e.id));
   }, [ex, matchOf]);
   const extraShown = extra.filter((e) => fits(e.title, e.category, e.host, e.place));
+  /** A bookable outing's next session as the ticket's time, when the site gives a clock time. */
+  const timeOf = (e?: Experience | null) => (e?.next && /T\d\d:\d\d/.test(e.next) && Date.parse(e.next) > Date.now() ? Date.parse(/[+-]\d\d:\d\d$|Z$/.test(e.next) ? e.next : `${e.next.slice(0, 19)}+03:30`) : undefined);
   const nextOf = (e: Experience) => (e.next ? t("next: {day}", { day: fmtDate(e.next, { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Tehran" }) }) : null);
   const flipEx = (e: Experience) => {
     const id = `jx:${e.id}`;
@@ -1085,6 +1088,7 @@ function ActsView({ city, travellers, picked, onChange, onExplore, onBack, onClo
                     <span>{t("People")}</span>
                     <Stepper value={p.people} min={1} max={MAX_TRAVELLERS} onChange={(n) => edit(a.id, { people: n })} label={t("People")} />
                   </div>
+                  <button type="button" className="link-btn small" onClick={() => openTicket({ kind: "outing", title: m?.title || t(a.title), at: timeOf(m), place: m?.place || cityName(city), link: m ? experienceUrl(m) : null, people: p.people, source: `act:${city}:${a.id}` })}>⏰ {t("Booked? Remind me")}</button>
                   {m ? (
                     <LeaveLink className="btn small" href={experienceUrl(m)} site={t(experienceSite(m))}>{t("Book it ↗")}</LeaveLink>
                   ) : slug ? (
@@ -1127,6 +1131,7 @@ function ActsView({ city, travellers, picked, onChange, onExplore, onBack, onClo
                         <span>{t("People")}</span>
                         <Stepper value={p.people} min={1} max={MAX_TRAVELLERS} onChange={(n) => edit(p.id, { people: n })} label={t("People")} />
                       </div>
+                      <button type="button" className="link-btn small" onClick={() => openTicket({ kind: "outing", title: e.title, at: timeOf(e), place: e.place || cityName(city), link: experienceUrl(e), people: p.people, source: `jx:${e.id}` })}>⏰ {t("Booked? Remind me")}</button>
                       <LeaveLink className="btn small" href={experienceUrl(e)} site={t(experienceSite(e))}>{t("Book it ↗")}</LeaveLink>
                     </div>
                   )}
@@ -1401,6 +1406,23 @@ function TripRow({ trip: x, travellers, chosen, onChoose }: { trip: Trip; travel
       <div className="tv-offers">
         <button type="button" className={`btn small tp-choose-btn${chosen ? " green" : ""}`} onClick={onChoose}>
           {chosen ? t("Chosen ✓") : travellers > 1 ? t("Choose · {n}", { n: toman(x.price * travellers) }) : t("Choose")}
+        </button>
+        <button
+          type="button"
+          className="link-btn small"
+          onClick={() =>
+            openTicket({
+              kind: x.mode,
+              title: [`${cityName(x.from)} ${arrow()} ${cityName(x.to)}`, x.company, x.number].filter(Boolean).join(" "),
+              at: iranTime(x.depart),
+              place: x.fromPlace ?? cityName(x.from),
+              link: x.offers[0]?.url ?? null,
+              people: travellers,
+              source: x.id,
+            })
+          }
+        >
+          ⏰ {t("Booked? Remind me")}
         </button>
         {x.offers.map((o, i) => (
           <a key={o.source} className={`tv-offer ${i === 0 ? "best" : ""}`} href={o.url} target="_blank" rel="noreferrer noopener" style={{ ["--site" as string]: TRAVEL_SITES[o.source].color }}>

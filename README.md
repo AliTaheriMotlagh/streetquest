@@ -58,6 +58,21 @@ a simple search app. Decisions: BACKLOG.md "Redesign decisions"; mockup linked t
   **Matches** lists them; unmatch ends the friendship. Block / report uses the video chat's `VchatBlock` (hidden
   both ways everywhere; three reports in a day lock someone out of both for 24 h, `[meet-report]` in the log).
   Models `MeetProfile`, `MeetLike`. Link: `/play?panel=meet`.
+- **My tickets — reminders before what you booked** (`Tickets.tsx`, `/api/tickets`, `server/tickets.ts`, rules
+  `lib/tickets.ts`; model `Ticket`): tickets are bought on the sites that sell them, so the app keeps the time.
+  «⏰ Booked? Remind me» next to an outing's «Book it» (Travel → things to do), on every flight / train / bus row, and
+  a tap on a film's session time in a cinema card open the form already filled in (what, when, where, the booking
+  link, people); Me → My tickets lists them, adds one by hand (outing, cinema, event, flight, train, bus, check-in,
+  other), edits and removes. Each kind has its reminders (flight: 1 day + 3 h before; cinema: 3 h + 30 min; others
+  1 day + 1 h) and the player picks any of 1 day / 3 h / 1 h / 30 / 10 min. A reminder is a notification (inbox,
+  toast, and a push to the phone when the app is closed — it opens My tickets): «✈️ Tomorrow at 08:30: Tehran → Kish»,
+  «be at the airport by 06:30», the place and the booking code. Sent once each (claimed in one conditional update), by
+  `/api/cron/tickets` every 5 minutes (`docker/cron.mjs`) and, as a backstop without a cron, on the player's own sync
+  poll at most every 4 minutes; reminders whose time had already gone when the ticket was saved are skipped, and two
+  due together (a cron outage) send one. «Add to calendar» downloads an .ics with the same alarms (for an iPhone
+  without the Home Screen app, which gets no pushes). Days are picked in the player's calendar (Solar Hijri in
+  Persian), times in Tehran (or Istanbul); booking codes stay in Latin digits. Tickets that ended two days ago are
+  deleted by the daily cleanup. Link: `/play?panel=tickets`.
 - **Me** (`MePanel.tsx`): my store and wallet, my ads & products, my orders, friends & chat (the friends list;
   🏠 on top opens the social feed; leaderboards and levels only with the game layer), where to meet
   (Vasatyab), events, jobs, notifications, verify my real store, saved places, settings (language, theme,
@@ -1673,7 +1688,7 @@ players in Iran reach it without a VPN.
 |---|---|
 | `app` | the Next.js standalone server (`Dockerfile`); syncs the schema at start (`docker/start.sh`) |
 | `rt` | Street Arena realtime (`realtime/`, bundled), at `wss://<domain>/rt` |
-| `cron` | the daily `/api/cron/cleanup` at 04:00 UTC and the hourly travel warm-up `/api/cron/warm` (`docker/cron.mjs`) |
+| `cron` | the daily `/api/cron/cleanup` at 04:00 UTC, the hourly travel warm-up `/api/cron/warm` and ticket reminders `/api/cron/tickets` every 5 minutes (`docker/cron.mjs`) |
 | `db` + `backup` | Postgres 16; a gzipped dump every night in `~/streetquest/backups` on the server, the last 7 kept |
 | `caddy` | HTTPS with a free Let's Encrypt certificate, files uploaded from Admin (`/uploads/*`), ports 80/443 |
 | `turn` | coturn, the relay video calls and video chat need between phones on mobile data: 3478 UDP+TCP and UDP 49160–49260 |

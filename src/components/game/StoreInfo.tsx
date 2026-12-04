@@ -10,6 +10,7 @@
 // now), a short cover, the actions in one row, then tabs that stick to the top of the
 // sheet while scrolling (Menu / Reviews / Info, or Catalog / Info) with compact rows.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { openTicket } from "./Tickets";
 import { TrailerButton } from "./Trailer";
 import { menuSearch, storeKind, usuallyAt } from "@/lib/storeKinds";
 import { createPortal } from "react-dom";
@@ -1171,7 +1172,7 @@ export function CinemaCard({ c, onClose }: { c: Cinema; onClose: () => void }) {
   }, [c.id, tries]);
   const today = tehranDay(), tomorrow = tehranDay(new Date(Date.now() + 86_400_000));
   const sub = [t("Cinema"), Number.isFinite(dist) ? formatDistance(dist) : "", c.rates ? `⭐ ${fmtNum(c.rate)}` : ""].filter(Boolean).join(dot());
-  const dayTab = (day: string) => () => <FilmList films={state.data?.films ?? []} day={day} />;
+  const dayTab = (day: string) => () => <FilmList films={state.data?.films ?? []} day={day} cinema={c} />;
   return (
     <Sheet title={`🎬 ${c.name}`} onClose={onClose} tall>
       <StoreHead logo={c.photo} emoji="🎬" name={c.name} sub={sub} at={c} />
@@ -1206,11 +1207,15 @@ export function CinemaCard({ c, onClose }: { c: Cinema; onClose: () => void }) {
 }
 
 /** The films showing on a day (Tehran's), each with its sessions. */
-function FilmList({ films, day }: { films: Film[]; day: string }) {
+function FilmList({ films, day, cinema }: { films: Film[]; day: string; cinema: Cinema }) {
   const on = films.map((f) => ({ ...f, showings: f.showings.filter((s) => tehranDay(new Date(s.at)) === day) })).filter((f) => f.showings.length);
   if (!on.length) return <p className="small muted">{t("No sessions on this day")}</p>;
+  // Tapping a time: bought it on Cinematicket? → My tickets, reminded before the film (Tickets.tsx).
+  const remind = (f: Film, s: Film["showings"][number]) =>
+    openTicket({ kind: "cinema", title: f.name, at: Date.parse(s.at), place: [cinema.name, s.hall].filter(Boolean).join(dot()), lat: cinema.lat, lng: cinema.lng, link: cinemaUrl(cinema.id), source: `cinema:${cinema.id}:${f.id}:${s.at}` });
   return (
     <div className="film-list">
+      <p className="tiny muted">⏰ {t("Bought a ticket? Tap its time to be reminded before the film.")}</p>
       {on.map((f) => (
         <div key={f.id} className="film">
           <Pic src={f.poster} className="film-poster" />
@@ -1219,11 +1224,11 @@ function FilmList({ films, day }: { films: Film[]; day: string }) {
             <TrailerButton film={f.id} name={f.name} />
             <div className="film-times">
               {f.showings.map((s, i) => (
-                <span key={i} className={`film-time ${s.vip ? "vip" : ""}`} title={s.hall}>
+                <button type="button" key={i} className={`film-time ${s.vip ? "vip" : ""}`} title={s.hall} onClick={() => remind(f, s)} aria-label={t("Remind me of {film} at {time}", { film: f.name, time: showTime(s.at) })}>
                   <b>{showTime(s.at)}</b>
                   <span>{s.hall}</span>
                   {s.toman > 0 && <span>{t("{n} toman", { n: fmtNum(s.toman) })}</span>}
-                </span>
+                </button>
               ))}
             </div>
           </div>

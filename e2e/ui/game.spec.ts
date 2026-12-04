@@ -133,6 +133,23 @@ test.describe("in the app", () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test("Me → My tickets: add one by hand, it's listed with its reminder, the tab bar steps aside", async ({ page }) => {
+    await page.locator("nav.nav").getByRole("button", { name: /^Me/ }).click();
+    await page.locator(".sheet[role=dialog]").getByRole("button", { name: /^My tickets/ }).click();
+    const sheet = page.locator(".sheet[role=dialog]").last();
+    await expect(sheet.locator("h2").first()).toHaveText("My tickets");
+    await expect(page.locator("nav.nav")).toBeHidden();
+    await sheet.getByRole("button", { name: /Add a ticket/ }).click();
+    await sheet.getByPlaceholder("e.g. Parasailing in Kish").fill("Parasailing");
+    await sheet.getByRole("button", { name: "Save and remind me" }).click();
+    // The dev server speaks HTTP/1.1 (6 connections a host) and the map's tile proxy holds them ~5 s each: the save
+    // can queue behind a screenful of tiles. (Prod is HTTP/2.)
+    await expect(sheet.locator(".tk-item")).toHaveCount(1, { timeout: 60_000 });
+    await expect(sheet.locator(".tk-item")).toContainText("Parasailing");
+    await expect(sheet.locator(".tk-next")).toContainText("Reminder in");
+    await expect(sheet.getByRole("link", { name: /Add to calendar/ })).toHaveAttribute("href", /\/api\/tickets\?ics=/);
+  });
+
   test("the Me sheet fits the phone: no sideways scroll, every row inside the screen", async ({ page }) => {
     await page.locator("nav.nav").getByRole("button", { name: /^Me/ }).click();
     const sheet = page.locator(".sheet[role=dialog]");

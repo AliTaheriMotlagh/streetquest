@@ -326,3 +326,10 @@ p.talk-voice { cursor: default; border-color: rgba(255, 255, 255, .12); backgrou
 .drive-chat-on { width: 8px; height: 8px; border-radius: 50%; background: #4caf50; }
 .drive-chat > :last-child { min-height: 0; overflow: auto; }
 @media (max-width: 480px) { .drive-chat { inset-inline: 8px; width: auto; bottom: calc(150px + var(--safe-b, 0px)); max-height: 50vh; } }
+
+/* An outing or the mall being played (useOutingToasts in drive/Stick.tsx): toasts small, under the outing's header,
+   and pass-through — never over the stick or the hold buttons, never taking a thumb's touch. */
+/* !important: the List view moves toasts to the bottom (list.css, a stronger selector) — right where the stick is. */
+html.in-outing .toasts { top: calc(58px + var(--safe-t, 0px)) !important; bottom: auto !important; padding-inline: 18%; }
+html.in-outing .toast { pointer-events: none; max-width: 300px; padding-block: 5px 6px; font-size: 12.5px; opacity: .92; }
+html.in-outing .toast:nth-child(n + 2) { display: none; }

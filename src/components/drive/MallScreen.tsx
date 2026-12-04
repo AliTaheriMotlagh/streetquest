@@ -14,7 +14,7 @@ import { fmtNum, getLocale, t } from "@/lib/i18n";
 import { HAFTSIN, HUNT, huntBestKey, huntCount, huntStars, type Front, type HuntState, type MallShop } from "@/lib/mall";
 import { sfx } from "../game/sfx";
 import { Icon } from "./icons";
-import { Stick } from "./Stick";
+import { Stick, useOutingToasts } from "./Stick";
 import type { Mall, MallInput, MallSpec, MallView } from "./mall3d";
 
 export type MallApi = { open: (spec: Omit<MallSpec, "lite">) => Mall | null; close: () => void };
@@ -34,6 +34,7 @@ export function MallScreen({ spec, mall, hidden, onClose, onEnter }: { spec: Omi
   const [phase, setPhase] = useState<"intro" | "walk" | "hunt" | "end">("intro");
   const [view, setView] = useState<MallView | null>(null);
   const [dir, setDir] = useState(false);
+  useOutingToasts(!hidden && (phase === "walk" || phase === "hunt"));
   const [pop, setPop] = useState<{ i: number; n: number } | null>(null);
   const [result, setResult] = useState<{ h: HuntState; stars: number; best: boolean; prev: number | null } | null>(null);
   const ref = useRef<Mall | null>(null);

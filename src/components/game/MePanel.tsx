@@ -18,6 +18,7 @@ import { useSaved } from "./saved";
 import { Directions } from "./NavigateWith";
 import { distanceM, formatDistance } from "@/lib/geo";
 import { Sheet, useGame, type PanelId } from "./ui";
+import { openTicket } from "./Tickets";
 
 const AVATARS = ["🙂", "😎", "🧑", "👩", "👨", "🧕", "👵", "👴", "🦊", "🐱", "🐼", "🌟"];
 
@@ -45,10 +46,11 @@ export function MePanel({ onClose, peek, onOpen, onMarket, onMeet, inbox, chats 
     { key: "saved", icon: "bookmark", label: t("Saved places"), badge: 0, note: saved.list.length ? fmtNum(saved.list.length) : undefined, go: () => setSub("saved") },
     { key: "posts", icon: "megaphone", label: t("My ads & products"), go: () => onMarket("mine") },
     { key: "orders", icon: "bag", label: t("My orders"), go: () => onMarket("orders") },
+    { key: "tickets", icon: "clock", label: t("My tickets"), note: t("reminders before they start"), go: () => openTicket() },
     { key: "friends", icon: "chat", label: t("Friends & chat"), badge: me.pendingFriends + chats, go: () => onOpen("crew") },
     { key: "meet", icon: "people", label: t("Meet new people"), note: t("❤️ both like = chat"), go: () => onOpen("meet") },
     { key: "vchat", icon: "camera", label: t("Video chat with new people"), note: t("Next for someone new"), go: openVchat },
-    { key: "meet", icon: "people", label: t("Where to meet friends"), go: onMeet },
+    { key: "midpoint", icon: "people", label: t("Where to meet friends"), go: onMeet },
     { key: "events", icon: "calendar", label: t("Events near me"), go: () => onOpen("events") },
     { key: "jobs", icon: "box", label: t("Jobs: deliveries & rides"), note: t("earn toman"), go: () => onOpen("jobs") },
     { key: "inbox", icon: "bell", label: t("Notifications"), badge: inbox, go: () => onOpen("inbox") },

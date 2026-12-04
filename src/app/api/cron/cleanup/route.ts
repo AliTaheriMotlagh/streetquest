@@ -6,6 +6,7 @@ import { route, HttpError } from "@/server/http";
 import { expireRides } from "@/server/rides";
 import { drawDue } from "@/server/lottery";
 import { shopHousekeeping } from "@/server/shops";
+import { dropOldTickets } from "@/server/tickets";
 import { t } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -42,5 +43,7 @@ export const GET = route(async (req) => {
   const ridesExpired = await expireRides();
   // Shop orders nobody handed over in time are refunded; owners hear their shop is closing.
   const shops = await shopHousekeeping();
-  return { refunded, ridesExpired, shops, deleted: { notifications: notifications.count, lobbies: lobbies.count, pings: pings.count, waves: waves.count, matches: matches.count, strikes: strikes.count, locks: locks.count, calls: calls.count, arenaRooms: arenaRooms.count } };
+  // Tickets that ended two days ago (My tickets lists them greyed until then).
+  const tickets = await dropOldTickets();
+  return { refunded, ridesExpired, shops, deleted: { tickets: tickets.count, notifications: notifications.count, lobbies: lobbies.count, pings: pings.count, waves: waves.count, matches: matches.count, strikes: strikes.count, locks: locks.count, calls: calls.count, arenaRooms: arenaRooms.count } };
 });

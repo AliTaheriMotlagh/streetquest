@@ -141,6 +141,7 @@ model User {
   callsIn         Call[]             @relation("callee")
   vchatQueue      VchatQueue?
   meetProfile     MeetProfile?
+  tickets         Ticket[]
   shop            Shop?
   shopOrders      ShopOrder[]        @relation("shopBuyer")
   empire          Empire?
@@ -1078,6 +1079,33 @@ model VchatQueue {
   user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([seenAt])
+}
+
+// ---------------------------------------------------------------- my tickets (/api/tickets, lib/tickets.ts)
+// Something booked on another site (an outing, a film, a flight…) kept with its start time so the game reminds the
+// player before it: `remind` minutes before, each sent once (`sent`, set atomically by server/tickets.ts).
+model Ticket {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String   @default("other")
+  title     String
+  at        DateTime
+  tz        String   @default("Asia/Tehran")
+  place     String?
+  lat       Float?
+  lng       Float?
+  link      String?
+  code      String?
+  people    Int      @default(1)
+  note      String?
+  remind    Int[]
+  sent      Int[]    @default([])
+  source    String?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@index([at])
 }
 
 // ---------------------------------------------------------------- meet new people (/api/meet, lib/meet.ts)

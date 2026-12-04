@@ -32,6 +32,7 @@ import { MePanel } from "./MePanel";
 import { PostSheet } from "./PostSheet";
 import { SHOP_WARN_MS } from "@/lib/shops";
 import { Ctx, MoveIcon, Sheet, useGame, type GameCtx, type PanelId, type Toast } from "./ui";
+import { openTicket, TicketHost } from "./Tickets";
 import { getLocation, useLocation, useWakeLock } from "./useLocation";
 import { GpsChip, LocationGate, markModeAsked, ModePrompt, useModePrompt } from "./LocationUi";
 import { guardPageZoom } from "./zoomGuard";
@@ -285,6 +286,8 @@ export default function Game() {
     return () => removeEventListener("sq-travel", on);
   }, []);
   const [servicesOpen, setServicesOpen] = useState(false);
+  /** My tickets is open (Tickets.tsx TicketHost): the tab bar steps aside like for a panel. */
+  const [ticketsOpen, setTicketsOpen] = useState(false);
   // Explore mode: the map moves freely, and the store layers and places load around its
   // middle instead of around the player (lib/explore.ts). `explore` is that middle.
   const [explore, setExplore] = useState<LatLng | null>(null);
@@ -1061,6 +1064,11 @@ export default function Game() {
       return;
     }
     const want = sp.get("panel");
+    if (want === "tickets" && me) {
+      history.replaceState(null, "", "/play");
+      openTicket();
+      return;
+    }
     if (want && me && ["nearby", "wallet", "play", "market", "jobs", "crew", "me", "store", "inbox", "events", "social", "biz", "post", "meet"].includes(want)) {
       history.replaceState(null, "", "/play");
       if (want === "market") {
@@ -1328,7 +1336,8 @@ export default function Game() {
         openLink: (link) => {
           setSelected(null);
           // The old game's links (quests, play, the gem store, money nearby) land on Me; an order's on the orders.
-          if (link.startsWith("me:") || link === "play" || link === "store" || link === "nearby") setPanel("me");
+          if (link === "tickets") openTicket();
+          else if (link.startsWith("me:") || link === "play" || link === "store" || link === "nearby") setPanel("me");
           else if (link === "market") {
             setMarketFocus(null);
             setMarketStart("orders");
@@ -1739,7 +1748,7 @@ export default function Game() {
         {panel === "me" && <MePanel onClose={close} peek={peek} onOpen={openPanel} onMarket={openMarket} onMeet={() => (setView("map"), setVasaOpen(true))} inbox={inbox} chats={unread} />}
 
         {/* The five tabs (lib/appView.ts). Phones hide the bar under an open panel; tablets/desktop keep it beside (CSS). */}
-        <nav className={`nav nav-tabs ${panel || selected || tripPlan || metroOpen ? "with-sheet" : ""}`} aria-label={t("Main menu")}>
+        <nav className={`nav nav-tabs ${panel || selected || tripPlan || metroOpen || ticketsOpen ? "with-sheet" : ""}`} aria-label={t("Main menu")}>
           {APP_TABS.map((tab) => {
             const on = activeTab(view, { post: panel === "post", me: panel === "me", drive: !!driveOn }) === tab.key;
             const badge = tab.key === "me" ? (me.shop?.pending ?? 0) + inbox + me.pendingFriends + unread : 0;
@@ -1790,6 +1799,7 @@ export default function Game() {
         )}
 
         {/* Above the 3D city too: a request is answered wherever the player is. */}
+        <TicketHost onOpen={setTicketsOpen} />
         {metroOpen && look && metroCityAt(look) && <MetroSheet city={metroCityAt(look)!} onClose={() => setMetroOpen(false)} />}
         <AskCards asks={asks} onDone={askDone} toast={toast} onJoined={() => !driveOn && setDriveOn({ goal: null })} onFriends={() => (window.dispatchEvent(new Event(ASKS_CHANGED)), loadWorld(true))} />
 

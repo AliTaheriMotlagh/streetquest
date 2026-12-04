@@ -1,7 +1,34 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-12-04 (iPhone outing fixes, desktop Outings menu, product search; hotel 3D + 360 planned).
+(then delete it next time), add what's new. Last gathered: 2026-12-05 (My tickets + reminders; outing toasts; Me fixes).
+
+## My tickets — reminders before what you booked (2026-12-05) — code, unit + e2e (API + UI) tests, fa/tr, README; not committed
+User asked: «a reminder for the time of the tickets bought for outings, and notify the user based on the ticket time».
+- Tickets are bought on the sites (LeaveLink «Book it»), so the app keeps the time: model `Ticket`, `lib/tickets.ts`
+  (rules, .ics), `server/tickets.ts`, `/api/tickets`, `/api/cron/tickets` (docker/cron.mjs every 5 min) + a backstop on
+  the player's own sync poll (≤ every 4 min, `after()`), `Tickets.tsx` (TicketHost in Game, above the 3D city too).
+- «⏰ Booked? Remind me» on outings + bookable experiences (Travel → things to do), every flight/train/bus row; a cinema
+  session time is now a button (prefilled film, hall, cinema position, Cinematicket link); Me → My tickets.
+- Reminder = notify() (inbox, toast, push when away; push opens `/play?panel=tickets`), «be at the airport by …»,
+  place, booking code; each sent once (conditional `sent` push). «Add to calendar» .ics with VALARMs for iPhones
+  without the Home Screen app. Old tickets dropped by the daily cleanup.
+- Checked: unit 8 tests, e2e `tickets.spec.ts` 2/2 on :3100 (a real reminder lands in the inbox once), 360×740 fa
+  light + dark shots (tab bar now steps aside for this sheet; booking codes in Latin digits — the FD font draws all
+  digits Persian).
+- UI e2e `e2e/ui/game.spec.ts` run on :3100: 14/14 (new test: Me → My tickets → add → listed). It found a real bug:
+  list and form were two Sheets, swapping them ran one's phone-Back cleanup into the other and closed My tickets on
+  save — now one Sheet whose title/Back change (like Me). Dev-only: on HTTP/1.1 the save can queue behind the tile
+  proxy's ~5 s tiles (6 connections a host) — the test waits 60 s; the backlog's «UI specs click the old Game tab» is
+  stale (the spec was already moved to the new shell). Earlier failures in that run were from editing files mid-run.
+- Also fixed: Me had two rows keyed "meet" (React key clash); toasts during an outing/mall game moved under its header
+  and made pass-through (`html.in-outing`, `useOutingToasts`) — the List view's bottom toasts sat on the stick.
+To do:
+- [ ] **Prod DB**: `Ticket` table — CI's `prisma db push` on deploy adds it (additive). Check `/api/tickets` on prod after.
+- [ ] Not seen: a push reminder on a real phone with the app closed; the .ics on iPhone Safari (should offer «Add to
+      Calendar»); the Travel trip row's «Remind me» button layout with real trips loaded (needs live sources).
+- [ ] Stays (check-in date from the trip plan) and Travel's own trip plan legs could add tickets automatically once
+      the player marks them booked; Takhfifan/Netbarg vouchers have an expiry date that could remind too.
 
 ## iPhone outing fixes, desktop Outings menu, product search (2026-12-04, later) — code, unit tests, fa/tr; deployed
 Fixed (user tested on a real iPhone and on desktop):
@@ -34,7 +61,7 @@ Open (asked by the user, not built yet):
   (≈10–30 min a room). Options: (a) reuse the product3d runner (scripts/product3d) on a rented GPU, pay per job;
   (b) cheap now: a video becomes a street-view-like walk-through (frames as steps), no GPU; (c) skip.
 - [ ] Outings that feel different from each other: distinct vehicle/rider models (Sketchfab CC-BY via assets:find),
-  per-outing goals and set pieces, not only rings/flags; toasts shouldn't cover the stick during an outing.
+  per-outing goals and set pieces, not only rings/flags. (Toasts over the stick: fixed 2026-12-05.)
 
 ## 3D mall, every city's outings in 3D, trip budget, swipe-away notifications (2026-12-04) — code, unit tests, fa/tr, README
 - **Outings tab** (3D view → 🎡): 21 of the planner's real outings play as 3D games in 6 kinds — parasail/paraglide, dive,
@@ -303,7 +330,7 @@ Build (2026-12-03, merged to main and deployed to prod 2026-12-03; npm test clea
 - [~] 5. Landing + feature pages + SEO + link previews rewritten (og:fa renders public/og/fa.png). **Not done:** speed pass (measure first screen on a mid phone), manifest screenshots done 2026-12-03 late night.
 Unverified / to do next:
 - Prod DB: `ShopOrder.currency`, `Delivery.currency`, `Ride.currency` added on the Arvan box 2026-12-03 (db push, additive, default "coins").
-- e2e API specs fixed and green: jobs, shops, drive, site, ads, seller, sync. **Not run:** the full e2e suite and the UI specs (`e2e/` that click the old Game tab / Play panel) — local Docker Postgres had an I/O error (disk nearly full); restart Docker Desktop and free space, then run them.
+- e2e API specs fixed and green: jobs, shops, drive, site, ads, seller, sync. UI `game.spec.ts` 14/14 on 2026-12-05. **Not run:** the full e2e suite, `e2e/ui/{call,call-lte,sound,carlab}.spec.ts` — local Docker Postgres had an I/O error (disk nearly full); restart Docker Desktop and free space, then run them.
 - Prod has no announcements (checked 2026-12-03); the seed's "Launch week" one is replaced by a "Post a free ad" one.
 - [x] Light pins for the plain map: seen at 360×740 fa 2026-12-03 late night.
 - 3D view opened headless 2026-12-03 night: a reported crime adds no star (cityGames off); the HUD card no longer shows
@@ -385,8 +412,9 @@ Unverified / to do next:
    cinematicket/Jabama event sessions + QR tickets, travel tickets, bookings.
 3. Ads: placements done (shop pages, product search, outings — `adPositions`). Left: the networks' real script URLs
    from the user's publisher panels (YEKTANET_SCRIPT / TAPSELL_SCRIPT / ADSENSE_SLOT).
-4. Panels: Seller center done 2026-11-26; buyer orders, advertiser and the moderation queue already existed. Left: a
-   buyer "my tickets" view that shows a ticket's QR (needs source-parity tickets, item 2).
+4. Panels: Seller center done 2026-11-26; buyer orders, advertiser and the moderation queue already existed. «My
+   tickets» exists since 2026-12-05 (times + reminders, typed in or prefilled); left: a ticket's QR / PDF from the
+   site (needs source-parity tickets, item 2) — a photo of the ticket attached to it would be the cheap step.
 5. Trust & safety: limits on new listings / ads done 2026-11-26 (reports had their own); audit log exists.
 
 ## Game / 3D city (open)
