@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Puts the Supermarket marketplace (github.com/AliTaheriMotlagh/supermarket, src/market: the shops, cart, orders and
+# the customers' online receipts) on the same server as StreetQuest, in ~/market beside ~/streetquest
+# (README → "Supermarket marketplace"). Builds the image here, copies it over SSH like scripts/server-deploy.sh and
+# runs docker/market/install.sh there. Skips the work when that revision is already live (FORCE=1 to redo it).
+#
+#   MARKET_SRC=../supermarket bash scripts/market-deploy.sh
+#
+# Uses the same SERVER_SSH (+ SERVER_SSH_KEY_FILE or SERVER_SSH_PASSWORD) as the game, from the environment or .env.
+#   MARKET_SRC                  a checkout of the supermarket repository (required)
+#   MARKET_DOMAIN               the marketplace's address (default market.remixt.app)
+#   MARKET_ADMIN_PASSWORD       the operator's password for /admin (else kept from the server; on the very first
+#                               deploy MARKET_ADMIN_PASSWORD_DEFAULT, which CI fills with the game's ADMIN_KEY)
+#   MARKET_ENV                  more lines for the marketplace's .env (MARKET_NAME, KAVENEGAR_API_KEY, …)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+env_of() { [ -f "${2:-.env}" ] && grep -E "^$1=" "${2:-.env}" | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
+SERVER_SSH=${SERVER_SSH:-$(env_of SERVER_SSH)}
+export SERVER_SSH_PASSWORD=${SERVER_SSH_PASSWORD:-$(env_of SERVER_SSH_PASSWORD)}
+export RELAY_SSH_PASSWORD=$SERVER_SSH_PASSWORD   # scripts/lib/ssh-pass.exp types this one
+KEY=${SERVER_SSH_KEY_FILE:-$(env_of SERVER_SSH_KEY_FILE)}; KEY=${KEY/#\~/$HOME}
+: "${SERVER_SSH:?Set SERVER_SSH=root@<server-ip> in .env}"
+: "${MARKET_SRC:?Set MARKET_SRC to a checkout of github.com/AliTaheriMotlagh/supermarket}"
+[ -f "$MARKET_SRC/src/market/main.ts" ] || { echo "$MARKET_SRC has no src/market/main.ts"; exit 1; }
+HOST=${SERVER_SSH#*@}
+DOMAIN=${MARKET_DOMAIN:-market.remixt.app}
+DIR=market
+
+OPTS=(-o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
+if [ -n "$KEY" ]; then chmod 600 "$KEY"; OPTS+=(-i "$KEY" -o IdentitiesOnly=yes); fi
+run() { if [ -n "$SERVER_SSH_PASSWORD" ]; then expect scripts/lib/ssh-pass.exp "$@"; else "$@"; fi; }
+
+# The revision: the marketplace's commit + these deploy files + the domain.
+SRC_SHA=$(git -C "$MARKET_SRC" rev-parse HEAD)
+REV="$SRC_SHA $(cat docker/market/Dockerfile docker/market/compose.yml docker/market/install.sh | git hash-object --stdin | cut -c1-12) $DOMAIN"
+live=$(run ssh "${OPTS[@]}" "$SERVER_SSH" "cat $DIR/REVISION 2>/dev/null || true" | tr -d '\r' | tail -1)
+if [ "$live" = "$REV" ] && [ -z "${FORCE:-}" ]; then
+  echo "✔ The marketplace at ${SRC_SHA:0:12} is already live at https://$DOMAIN — nothing to do."
+  exit 0
+fi
+
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+
+# Docker Hub answers 403 from Iran (and sometimes elsewhere): the same official image from a mirror.
+NODE_IMAGE=node:24-bookworm-slim
+for src in "$NODE_IMAGE" "public.ecr.aws/docker/library/$NODE_IMAGE" "docker.arvancloud.ir/$NODE_IMAGE"; do
+  docker buildx imagetools inspect "$src" >/dev/null 2>&1 && { NODE_IMAGE=$src; break; }
+done
+echo "▸ Building the marketplace ${SRC_SHA:0:12} for linux/amd64"
+docker buildx build --platform linux/amd64 --load -t supermarket-market:latest \
+  --build-arg NODE_IMAGE="$NODE_IMAGE" --build-arg BUILD_SHA="${SRC_SHA:0:12}" \
+  -f docker/market/Dockerfile "$MARKET_SRC"
+images=(supermarket-market:latest)
+# Postgres is already there for the game; sent only if it isn't.
+img=postgres:16-alpine
+if ! run ssh "${OPTS[@]}" "$SERVER_SSH" "docker image inspect $img >/dev/null 2>&1"; then
+  for src in "$img" "public.ecr.aws/docker/library/$img" "docker.arvancloud.ir/$img"; do
+    docker pull -q --platform linux/amd64 "$src" >/dev/null 2>&1 && docker tag "$src" "$img" && { images+=("$img"); break; }
+  done
+  [[ " ${images[*]} " == *" $img "* ]] || { echo "Couldn't download $img from any mirror."; exit 1; }
+fi
+echo "▸ Packing ${images[*]}"
+docker save "${images[@]}" | gzip -1 > "$out/images.tar.gz"
+cp docker/market/compose.yml docker/market/install.sh "$out/"
+printf '%s\n' "$REV" > "$out/REVISION.new"
+(umask 077
+  {
+    echo "MARKET_DOMAIN=$DOMAIN"
+    echo "MARKET_URL=https://$DOMAIN"
+    [ -z "${MARKET_ADMIN_PASSWORD:-}" ] || echo "MARKET_ADMIN_PASSWORD=$MARKET_ADMIN_PASSWORD"
+    [ -z "${MARKET_ADMIN_PASSWORD_DEFAULT:-}" ] || echo "MARKET_ADMIN_PASSWORD_DEFAULT=$MARKET_ADMIN_PASSWORD_DEFAULT"
+    [ -z "${MARKET_ENV:-}" ] || printf '%s\n' "$MARKET_ENV"
+  } > "$out/.env.deploy")
+
+echo "▸ Copying to $HOST ($(du -h "$out/images.tar.gz" | cut -f1))"
+run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR && chmod 700 $DIR"
+run scp "${OPTS[@]}" -q "$out/images.tar.gz" "$out/compose.yml" "$out/install.sh" "$out/.env.deploy" "$out/REVISION.new" "$SERVER_SSH:$DIR/"
+run ssh "${OPTS[@]}" "$SERVER_SSH" "cd $DIR && bash install.sh; code=\$?; rm -f .env.deploy; [ \$code = 0 ] && mv REVISION.new REVISION; [ \$code = 3 ] && exit 0; exit \$code"

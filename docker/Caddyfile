@@ -11,6 +11,10 @@
 	}
 }
 
+# Other sites on this server (each its own Docker stack on the shared "edge" network) drop a site file here, e.g. the
+# Supermarket marketplace (~/market, docker/market/install.sh writes sites/market.caddy). None there is fine.
+import /etc/caddy/sites/*.caddy
+
 {$SITE_DOMAIN} {
 	import tls-{$CADDY_TLS:auto}
 	encode zstd gzip

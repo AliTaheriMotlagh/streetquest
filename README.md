@@ -1726,6 +1726,31 @@ Moving the data from Neon: `pg_dump "<neon direct url>" | gzip > neon.sql.gz`, c
 `gunzip -c neon.sql.gz | docker compose exec -T db psql -U streetquest streetquest` in `~/streetquest`. Logs:
 `docker compose logs -f app`. Without Cloudflare the country comes from the server (`SITE_COUNTRY`, default `IR`).
 
+### Supermarket marketplace on the same server
+
+The online part of [Supermarket](https://github.com/AliTaheriMotlagh/supermarket) (its marketplace server,
+`src/market`: shops, cart, orders, payment returns and the customers' online receipts at `/r/…`) runs on this
+server as its own Docker stack in `~/market` (`docker/market/`), with its own Postgres and nightly backups in
+`~/market/backups` (last 14). The game's Caddy serves it: Caddy is also on the shared `edge` network and imports
+`~/streetquest/sites/*.caddy`, where the marketplace's deploy writes `market.caddy`. A site file Caddy refuses is
+taken back at once, so the game's site is never affected.
+
+- **Automatic:** `.github/workflows/deploy-market.yml` checks out supermarket's `main`, builds it here
+  (`docker/market/Dockerfile`), copies it over SSH and starts it (`scripts/market-deploy.sh`,
+  `docker/market/install.sh`). It runs when these files change, after every game deploy, every hour (only works
+  when supermarket's `main` has a new commit) and by hand (any branch or commit, or forced). It uses the game's
+  deploy secrets.
+- **Address:** `https://market.remixt.app` (repository variable `MARKET_DOMAIN` for another one). `scripts/market-dns.sh`
+  adds its A record (DNS only) with the same Cloudflare token; it only adds, and stops if the name already points
+  elsewhere. The certificate comes through Cloudflare DNS like the game's.
+- **Settings:** `~/market/.env` on the server, made on the first deploy and kept (the database password lives
+  there). The operator's `/admin` password is the game's `ADMIN_KEY` on the first deploy, unless the secret
+  `MARKET_ADMIN_PASSWORD` is set (it then replaces it on every deploy). The secret `MARKET_ENV` adds lines:
+  `MARKET_NAME`, and `KAVENEGAR_API_KEY` + `KAVENEGAR_TEMPLATE` for customers' SMS login codes (without them the
+  codes only appear in `docker compose logs market`).
+- **By hand:** `MARKET_SRC=../supermarket bash scripts/market-deploy.sh` (same `.env` as `server:deploy`; `FORCE=1`
+  redeploys the same revision). Logs: `cd ~/market && docker compose logs -f market`.
+
 ### Players in Iran without a VPN: the front door
 Iranian mobile and home lines throttle or cut Cloudflare's addresses on and off — then the game only opens with a VPN.
 `front/front.mjs` (no dependencies, any Node 18+) puts the whole site at an address inside Iran,

@@ -1,0 +1,94 @@
+# The Supermarket marketplace (github.com/AliTaheriMotlagh/supermarket, src/market) on the game's server, in ~/market
+# beside ~/streetquest, served by the game's Caddy at https://<MARKET_DOMAIN> (README → "Supermarket marketplace").
+# Uses the game's own deploy secrets (SERVER_SSH, SERVER_SSH_KEY or SERVER_SSH_PASSWORD, SERVER_ENV, the Cloudflare
+# token). Optional: variable MARKET_DOMAIN (default market.remixt.app), secrets MARKET_ADMIN_PASSWORD (else the game's
+# ADMIN_KEY on the first deploy, then whatever the server keeps) and MARKET_ENV (more lines for its .env:
+# MARKET_NAME, KAVENEGAR_API_KEY, KAVENEGAR_TEMPLATE, …).
+#
+# Runs when its files change, after every game deploy (which may have just given Caddy the site folder), every hour
+# (picks up new commits on supermarket's main; does nothing when that revision is live) and by hand.
+name: Deploy the Supermarket marketplace
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docker/market/**
+      - scripts/market-deploy.sh
+      - scripts/market-dns.sh
+      - .github/workflows/deploy-market.yml
+  workflow_run:
+    workflows: ["Deploy to the server"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "supermarket branch, tag or commit to deploy"
+        default: main
+      force:
+        description: "deploy even if this revision is already live"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-market
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SERVER_SSH: ${{ secrets.SERVER_SSH }}
+      SERVER_SSH_PASSWORD: ${{ secrets.SERVER_SSH_PASSWORD }}
+      SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+      SERVER_ENV: ${{ secrets.SERVER_ENV }}
+      CF_DNS_API_TOKEN: ${{ secrets.CF_DNS_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      MARKET_DOMAIN: ${{ vars.MARKET_DOMAIN || 'market.remixt.app' }}
+      MARKET_ADMIN_PASSWORD: ${{ secrets.MARKET_ADMIN_PASSWORD }}
+      MARKET_ENV: ${{ secrets.MARKET_ENV }}
+      FORCE: ${{ inputs.force && '1' || '' }}
+    steps:
+      - name: Skip when the secrets aren't set
+        if: env.SERVER_SSH == ''
+        run: echo "::warning::SERVER_SSH secret not set — the marketplace was not deployed."
+
+      - uses: actions/checkout@v4
+        if: env.SERVER_SSH != ''
+
+      - name: Check out the marketplace (supermarket)
+        if: env.SERVER_SSH != ''
+        uses: actions/checkout@v4
+        with:
+          repository: AliTaheriMotlagh/supermarket
+          ref: ${{ inputs.ref || 'main' }}
+          path: .market-src
+          persist-credentials: false
+
+      - name: SSH and settings
+        if: env.SERVER_SSH != ''
+        run: |
+          umask 077
+          if [ -n "$SERVER_SSH_KEY" ]; then mkdir -p ~/.ssh && printf '%s\n' "$SERVER_SSH_KEY" > ~/.ssh/server_key && echo "SERVER_SSH_KEY_FILE=$HOME/.ssh/server_key" >> "$GITHUB_ENV"; fi
+          if [ -n "$SERVER_SSH_PASSWORD" ]; then sudo apt-get install -y -qq expect >/dev/null; fi
+          # The game's admin key is the marketplace's first admin password unless MARKET_ADMIN_PASSWORD is set.
+          k=$(printf '%s\n' "$SERVER_ENV" | grep -E '^ADMIN_KEY=' | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true)
+          if [ -n "$k" ]; then echo "::add-mask::$k"; { echo "MARKET_ADMIN_PASSWORD_DEFAULT<<__EOF__"; echo "$k"; echo "__EOF__"; } >> "$GITHUB_ENV"; fi
+
+      - name: Point the domain at the server (adds a record only)
+        if: env.SERVER_SSH != '' && env.CF_DNS_API_TOKEN != ''
+        run: bash scripts/market-dns.sh
+
+      - uses: docker/setup-buildx-action@v3
+        if: env.SERVER_SSH != ''
+
+      - name: Build, copy and start
+        if: env.SERVER_SSH != ''
+        run: MARKET_SRC=.market-src bash scripts/market-deploy.sh

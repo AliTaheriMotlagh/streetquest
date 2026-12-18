@@ -44,6 +44,10 @@ rm -f images.tar.gz
 mkdir -p backups
 chmod 600 .env
 
+# The network and site folder Caddy shares with the other stacks on this box (compose "caddy", the Caddyfile's import).
+docker network inspect edge >/dev/null 2>&1 || docker network create edge >/dev/null 2>&1 || docker network inspect edge >/dev/null
+mkdir -p sites
+
 echo "▸ Starting"
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null

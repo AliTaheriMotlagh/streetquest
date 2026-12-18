@@ -108,9 +108,18 @@ services:
       CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Site files of the other stacks on this box (the Supermarket marketplace), imported by the Caddyfile.
+      - ./sites:/etc/caddy/sites:ro
       - uploads:/srv/uploads:ro
       - caddy:/data
+    # "edge" is shared with those stacks so Caddy can reach them (install.sh creates it).
+    networks: [default, edge]
     logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+networks:
+  edge:
+    name: edge
+    external: true
 
 volumes:
   pgdata:

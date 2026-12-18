@@ -1,0 +1,70 @@
+# The Supermarket marketplace on the same server as StreetQuest (scripts/market-deploy.sh, README → "Supermarket
+# marketplace"). Its own stack and its own Postgres, so the game and the marketplace never share data. StreetQuest's
+# Caddy serves it: Caddy joins the shared "edge" network and reads the site file this deploy writes into
+# ~/streetquest/sites/. Settings are in .env next to this file (kept on the server between deploys).
+#
+#   docker compose up -d        docker compose logs -f market        docker compose ps
+name: market
+
+x-log: &log
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  market:
+    <<: *log
+    image: supermarket-market:latest
+    env_file: .env
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      MARKET_DATABASE_URL: postgresql://market:${POSTGRES_PASSWORD}@db:5432/market
+      MARKET_PORT: "3400"
+      MARKET_HOST: 0.0.0.0
+      # Behind Caddy, which sets X-Real-IP to the visitor's address (login rate limits need it).
+      MARKET_TRUST_PROXY: "true"
+      NODE_OPTIONS: --max-old-space-size=${MARKET_MEMORY_MB:-384}
+    networks:
+      default: {}
+      edge: { aliases: [supermarket-market] }
+
+  db:
+    <<: *log
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: market
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: market
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U market -d market"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # A gzipped dump every night (03:30 UTC) into ./backups on the host, the last 14 kept.
+  backup:
+    <<: *log
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [./backups:/backups]
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          sleep $$(( (86400 + 3*3600 + 1800 - $$(date -u +%s) % 86400) % 86400 + 1 ))
+          pg_dump -h db -U market market | gzip > /backups/market-$$(date -u +%F).sql.gz && echo "[backup] done"
+          ls -1t /backups/*.sql.gz | tail -n +15 | xargs -r rm --
+        done
+
+networks:
+  edge:
+    name: edge
+    external: true
+
+volumes:
+  pgdata:

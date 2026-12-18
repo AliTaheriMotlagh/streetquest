@@ -12,6 +12,12 @@ name: Deploy to the server
 on:
   push:
     branches: [main]
+    # The Supermarket marketplace has its own deploy (deploy-market.yml); its files alone don't redeploy the game.
+    paths-ignore:
+      - docker/market/**
+      - scripts/market-deploy.sh
+      - scripts/market-dns.sh
+      - .github/workflows/deploy-market.yml
   workflow_dispatch:
 
 concurrency:
