@@ -104,7 +104,13 @@ fi
 echo -n "▸ HTTPS"
 for i in $(seq 1 40); do
   if curl -fsS -m 10 -o /dev/null --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/healthz"; then
-    echo " — OK"; echo "✔ Live at https://$DOMAIN"; exit 0
+    echo " — OK"; echo "✔ Live at https://$DOMAIN"
+    # How the world sees it (shown as notes on the GitHub run): what public DNS answers for the name, and the real
+    # address without --resolve, through the server's public IP.
+    dns=$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR == 1 {print $1}' || true)
+    code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "https://$DOMAIN/" 2>/dev/null || true)
+    echo "::notice::$DOMAIN → ${dns:-no DNS answer} (this server: $(val TURN_EXTERNAL_IP ../streetquest/.env)); https://$DOMAIN/ by its public address answered ${code:-nothing}"
+    exit 0
   fi
   echo -n "."; sleep 6
 done
