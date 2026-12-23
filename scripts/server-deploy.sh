@@ -94,13 +94,14 @@ run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR && chmod 700 $DIR"
 run scp "${OPTS[@]}" -q "$out/images.tar.gz" "$out/compose.yml" "$out/Caddyfile" "$out/install.sh" "$out/.env" "$SERVER_SSH:$DIR/"
 run ssh "${OPTS[@]}" "$SERVER_SSH" "cd $DIR && bash install.sh"
 # Checked on the server itself, through Caddy and its real certificate: from abroad (GitHub) Iran drops the traffic.
+# The page must be the game's: another site on the box answering 200 at this address is a failure too.
 echo -n "▸ HTTPS"
 for i in $(seq 1 40); do
-  if run ssh "${OPTS[@]}" "$SERVER_SSH" "curl -fsS -m 10 -o /dev/null --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/"; then
+  if run ssh "${OPTS[@]}" "$SERVER_SSH" "curl -fsS -m 10 --resolve $DOMAIN:443:127.0.0.1 https://$DOMAIN/play | grep -c '<title>[^<]*StreetQuest' >/dev/null"; then
     echo " — OK"; echo "✔ Live at https://$DOMAIN"; exit 0
   fi
   echo -n "."; sleep 6
 done
 echo; run ssh "${OPTS[@]}" "$SERVER_SSH" "cd $DIR && docker compose logs --tail 15 caddy" || true
-echo "✘ No valid HTTPS at https://$DOMAIN yet (Iran blocks Let's Encrypt from abroad: set CADDY_TLS=cloudflare + CF_DNS_API_TOKEN, README → \"One server\")."
+echo "✘ The game doesn't answer over HTTPS at https://$DOMAIN yet (wrong site there? check the Caddyfile's upstream names; Iran blocks Let's Encrypt from abroad: set CADDY_TLS=cloudflare + CF_DNS_API_TOKEN, README → \"One server\")."
 exit 1

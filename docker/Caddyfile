@@ -21,7 +21,7 @@ import /etc/caddy/sites/*.caddy
 
 	# Street Arena realtime server (WebSocket): wss://<domain>/rt
 	handle_path /rt* {
-		reverse_proxy rt:8787
+		reverse_proxy streetquest-rt:8787
 	}
 
 	# 3D models uploaded from Admin → Objects / product3d land in the shared volume after the build,
@@ -32,8 +32,10 @@ import /etc/caddy/sites/*.caddy
 		file_server
 	}
 
+	# The full name, never plain "app": Caddy is also on the shared "edge" network, where another stack's "app" answers
+	# to that name too (2026-12-23: Remixt was served here instead of the game).
 	handle {
-		reverse_proxy app:3000 {
+		reverse_proxy streetquest-app:3000 {
 			# A player could send this themselves; only Cloudflare may set it (src/lib/clientIp.ts).
 			header_up -Cf-Connecting-Ip
 			# Behind no CDN the server's own country stands in (Iran on Arvan), as with the front door.

@@ -3,6 +3,12 @@
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
 (then delete it next time), add what's new. Last gathered: 2026-12-23 (AAA look of the 3D city).
 
+## Wrong site at streetquest.remixt.app (since 2026-12-23 ~05:53 UTC) — fix in code, not deployed
+Remixt's container is also called `app` on the shared `edge` network, so our Caddy sent players to Remixt (every game
+URL 404). Caddy now uses `streetquest-app` / `streetquest-rt`; the deploy reloads Caddy and checks the page is the game's.
+- [ ] Deploy (push to main), then check https://streetquest.remixt.app/play and `/api/me`.
+- [ ] GitHub Pages was asked for: it can't run the game (128 API routes, Postgres, sockets) — user to decide on a landing page.
+
 ## AAA look of the 3D city (2026-12-23) — code, unit tests, fa/tr, README; deployed 2026-12-23
 User asked: «3D game like AAA games / GTA 6, the best and most realistic quality on web, mobile and desktop».
 - Done: computed sky (sun through air and dust) that also lights, fogs and reflects; a light field (sky openness, far

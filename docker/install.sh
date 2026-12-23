@@ -55,7 +55,13 @@ docker image prune -f >/dev/null
 echo -n "▸ Waiting for the app"
 for i in $(seq 1 60); do
   if docker compose exec -T app node -e "fetch('http://localhost:3000/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null; then
-    echo " — up"; docker compose ps --format 'table {{.Service}}\t{{.Status}}'; exit 0
+    echo " — up"; docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+    # The Caddyfile is mounted, so a changed one isn't read until Caddy is told (a just-started Caddy needs a moment).
+    for _ in 1 2 3 4 5; do
+      docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile && exit 0
+      sleep 3
+    done
+    echo "✘ Caddy refused the new Caddyfile"; exit 1
   fi
   echo -n "."; sleep 3
 done

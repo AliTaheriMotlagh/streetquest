@@ -18,6 +18,9 @@ services:
     depends_on: [db]
     # tiles: the 2D map's tiles kept on disk (lib/tileProxy.ts), so a street anyone looked at loads from here.
     volumes: [uploads:/app/public/uploads, tiles:/app/cache/tiles]
+    # Caddy's name for it: "app" alone can be another stack's on the shared "edge" network.
+    networks:
+      default: { aliases: [streetquest-app] }
     environment:
       TILE_CACHE_DIR: /app/cache/tiles
       DATABASE_URL: postgresql://streetquest:${POSTGRES_PASSWORD}@db:5432/streetquest
@@ -32,6 +35,8 @@ services:
   rt:
     <<: *app
     command: ["node", "rt/server.mjs"]
+    networks:
+      default: { aliases: [streetquest-rt] }
     environment:
       PORT: "8787"
       APP_URL: http://app:3000
