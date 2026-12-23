@@ -28,7 +28,7 @@ fi
 # Every other key the deploy sends replaces the one here. The database password never changes after the first run,
 # and the default admin password only fills a missing one.
 while IFS= read -r line; do
-  case "$line" in ''|'#'*|POSTGRES_PASSWORD=*|MARKET_ADMIN_PASSWORD_DEFAULT=*) continue ;; esac
+  case "$line" in ''|'#'*|POSTGRES_PASSWORD=*|HUB_KEY_SECRET=*|MARKET_ADMIN_PASSWORD_DEFAULT=*) continue ;; esac
   key=${line%%=*}
   [[ $key =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
   grep -vE "^$key=" .env > .env.tmp || true
@@ -38,6 +38,9 @@ done < .env.deploy
 grep -q '^MARKET_ADMIN_PASSWORD=.' .env || echo "MARKET_ADMIN_PASSWORD=$(rand 12)" >> .env
 # The seller site's /admin password: the marketplace operator's, until HUB_ADMIN_PASSWORD is sent.
 grep -q '^HUB_ADMIN_PASSWORD=.' .env || echo "HUB_ADMIN_PASSWORD=$(val MARKET_ADMIN_PASSWORD .env)" >> .env
+# Seals the key that signs the app's licences in the seller site's database. Made once and never changed: with
+# another value the site cannot open its key (supermarket's docs/hub.md, restoring the key).
+grep -q '^HUB_KEY_SECRET=.' .env || echo "HUB_KEY_SECRET=$(rand 32)" >> .env
 chmod 600 .env
 DOMAIN=$(val MARKET_DOMAIN .env)
 : "${DOMAIN:?MARKET_DOMAIN is not set}"
