@@ -1750,6 +1750,14 @@ taken back at once, so the game's site is never affected.
   codes only appear in `docker compose logs market`).
 - **By hand:** `MARKET_SRC=../supermarket bash scripts/market-deploy.sh` (same `.env` as `server:deploy`; `FORCE=1`
   redeploys the same revision). Logs: `cd ~/market && docker compose logs -f market`.
+- **The seller's site** (supermarket's `src/hub`: buyers download the app with their phone number and an SMS code,
+  the seller gives credit at `/admin`) runs in the same stack as the service `hub`, from the same image, with its
+  own database `hub` on the same Postgres (made on the first deploy, dumped every night beside the marketplace's).
+  Address: `https://supermarket.remixt.app` (variable `HUB_DOMAIN`; empty turns it off), added to Cloudflare and to
+  Caddy the same careful way, in the same `market.caddy`. Its installers are supermarket's latest release: the deploy
+  reads its `release.json` and copies the installers it names to `~/market/releases` only when the server has
+  another version. `/admin` password: the secret `HUB_ADMIN_PASSWORD`, else the marketplace operator's. Its SMS
+  codes use the same `KAVENEGAR_*` from `MARKET_ENV`. Logs: `docker compose logs -f hub`.
 
 ### Players in Iran without a VPN: the front door
 Iranian mobile and home lines throttle or cut Cloudflare's addresses on and off — then the game only opens with a VPN.

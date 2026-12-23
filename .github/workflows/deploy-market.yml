@@ -4,6 +4,9 @@
 # token). Optional: variable MARKET_DOMAIN (default market.remixt.app), secrets MARKET_ADMIN_PASSWORD (else the game's
 # ADMIN_KEY on the first deploy, then whatever the server keeps) and MARKET_ENV (more lines for its .env:
 # MARKET_NAME, KAVENEGAR_API_KEY, KAVENEGAR_TEMPLATE, …).
+# The seller's site (supermarket's src/hub) runs beside it at https://<HUB_DOMAIN> (variable, default
+# supermarket.remixt.app; empty for none), with the installers of supermarket's latest release. Its /admin password
+# is the secret HUB_ADMIN_PASSWORD, else the marketplace's. It shares MARKET_ENV's Kavenegar key for its SMS codes.
 #
 # Runs when its files change, after every game deploy (which may have just given Caddy the site folder), every hour
 # (picks up new commits on supermarket's main; does nothing when that revision is live) and by hand.
@@ -54,6 +57,8 @@ jobs:
       MARKET_DOMAIN: ${{ vars.MARKET_DOMAIN || 'market.remixt.app' }}
       MARKET_ADMIN_PASSWORD: ${{ secrets.MARKET_ADMIN_PASSWORD }}
       MARKET_ENV: ${{ secrets.MARKET_ENV }}
+      HUB_DOMAIN: ${{ vars.HUB_DOMAIN || 'supermarket.remixt.app' }}
+      HUB_ADMIN_PASSWORD: ${{ secrets.HUB_ADMIN_PASSWORD }}
       FORCE: ${{ inputs.force && '1' || '' }}
     steps:
       - name: Skip when the secrets aren't set
@@ -86,9 +91,29 @@ jobs:
         if: env.SERVER_SSH != '' && env.CF_DNS_API_TOKEN != ''
         run: bash scripts/market-dns.sh
 
+      - name: Point the seller site's domain at the server (adds a record only)
+        if: env.SERVER_SSH != '' && env.CF_DNS_API_TOKEN != '' && env.HUB_DOMAIN != ''
+        run: MARKET_DOMAIN="$HUB_DOMAIN" bash scripts/market-dns.sh
+
+      # The installers the seller site hands out: supermarket's latest release. Only its release.json here; the
+      # installers it names are downloaded by the deploy only when the server has another version.
+      - name: The latest release's list of installers
+        if: env.SERVER_SSH != '' && env.HUB_DOMAIN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .hub-releases
+          if gh release download --repo AliTaheriMotlagh/supermarket --pattern release.json --dir .hub-releases; then
+            echo "HUB_RELEASES=$PWD/.hub-releases" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No release.json in supermarket's latest release: the seller site has nothing to download yet."
+          fi
+
       - uses: docker/setup-buildx-action@v3
         if: env.SERVER_SSH != ''
 
       - name: Build, copy and start
         if: env.SERVER_SSH != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: MARKET_SRC=.market-src bash scripts/market-deploy.sh

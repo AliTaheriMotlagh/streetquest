@@ -36,20 +36,33 @@ while IFS= read -r line; do
   mv .env.tmp .env
 done < .env.deploy
 grep -q '^MARKET_ADMIN_PASSWORD=.' .env || echo "MARKET_ADMIN_PASSWORD=$(rand 12)" >> .env
+# The seller site's /admin password: the marketplace operator's, until HUB_ADMIN_PASSWORD is sent.
+grep -q '^HUB_ADMIN_PASSWORD=.' .env || echo "HUB_ADMIN_PASSWORD=$(val MARKET_ADMIN_PASSWORD .env)" >> .env
 chmod 600 .env
 DOMAIN=$(val MARKET_DOMAIN .env)
 : "${DOMAIN:?MARKET_DOMAIN is not set}"
+HUB_DOMAIN=$(val HUB_DOMAIN .env)
 umask 022
 
 # ── Stack ───────────────────────────────────────────────────────────────────────────────────────────────────────
 docker network inspect edge >/dev/null 2>&1 || docker network create edge >/dev/null 2>&1 || docker network inspect edge >/dev/null
-mkdir -p backups
+mkdir -p backups releases
+# New installers for the seller site (release.json and its files), when the deploy brought a newer version.
+if [ -d releases.new ] && [ -f releases.new/release.json ]; then
+  echo "▸ Installers for the seller site: $(grep -o '"version": *"[^"]*"' releases.new/release.json | head -1)"
+  find releases -mindepth 1 -maxdepth 1 -type f -delete
+  mv releases.new/* releases/ && rmdir releases.new
+fi
 if [ -f images.tar.gz ]; then
   echo "▸ Loading the image"
   gunzip -c images.tar.gz | docker load -q
   rm -f images.tar.gz
 fi
 echo "▸ Starting"
+# The seller site's database ("hub") beside the marketplace's, made once.
+docker compose up -d --wait db
+docker compose exec -T db psql -U market -d market -tAc "SELECT 1 FROM pg_database WHERE datname = 'hub'" | grep -q 1 \
+  || docker compose exec -T db createdb -U market hub
 docker compose up -d --remove-orphans
 docker image prune -f >/dev/null
 
@@ -62,6 +75,15 @@ for i in $(seq 1 60); do
   echo -n "."; sleep 3
 done
 [ -n "$ok" ] || { echo; docker compose logs --tail 60 market; exit 1; }
+echo -n "▸ Waiting for the seller site"
+ok=
+for i in $(seq 1 60); do
+  if docker compose exec -T hub node -e "fetch('http://127.0.0.1:3500/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null; then
+    ok=1; echo " — up"; break
+  fi
+  echo -n "."; sleep 3
+done
+[ -n "$ok" ] || { echo; docker compose logs --tail 60 hub; exit 1; }
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
 
 # ── HTTPS through StreetQuest's Caddy ───────────────────────────────────────────────────────────────────────────
@@ -73,7 +95,8 @@ fi
 site="$SQ/sites/market.caddy"
 mkdir -p "$SQ/sites"
 new=$(mktemp)
-cat > "$new" <<EOF
+{
+cat <<EOF
 # The Supermarket marketplace (written by ~/market/install.sh on every marketplace deploy; edits are overwritten).
 $DOMAIN {
 	import tls-{\$CADDY_TLS:auto}
@@ -85,6 +108,19 @@ $DOMAIN {
 	}
 }
 EOF
+[ -z "$HUB_DOMAIN" ] || cat <<EOF
+
+# The seller's site: buyers' downloads by phone number, the seller's /admin (supermarket's src/hub).
+$HUB_DOMAIN {
+	import tls-{\$CADDY_TLS:auto}
+	encode zstd gzip
+	reverse_proxy supermarket-hub:3500 {
+		header_up X-Real-IP {remote_host}
+		header_up -Cf-Connecting-Ip
+	}
+}
+EOF
+} > "$new"
 if [ -f "$site" ] && cmp -s "$new" "$site"; then
   rm -f "$new"; echo "▸ Caddy already serves $DOMAIN"
 else
@@ -110,6 +146,16 @@ for i in $(seq 1 40); do
     dns=$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk 'NR == 1 {print $1}' || true)
     code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "https://$DOMAIN/" 2>/dev/null || true)
     echo "::notice::$DOMAIN → ${dns:-no DNS answer} (this server: $(val TURN_EXTERNAL_IP ../streetquest/.env)); https://$DOMAIN/ by its public address answered ${code:-nothing}"
+    if [ -n "$HUB_DOMAIN" ]; then
+      echo -n "▸ HTTPS for the seller site"
+      for j in $(seq 1 40); do
+        if curl -fsS -m 10 -o /dev/null --resolve "$HUB_DOMAIN:443:127.0.0.1" "https://$HUB_DOMAIN/healthz"; then
+          echo " — OK"; echo "✔ Live at https://$HUB_DOMAIN"; exit 0
+        fi
+        echo -n "."; sleep 6
+      done
+      echo; echo "✘ No valid HTTPS at https://$HUB_DOMAIN yet."; exit 1
+    fi
     exit 0
   fi
   echo -n "."; sleep 6
