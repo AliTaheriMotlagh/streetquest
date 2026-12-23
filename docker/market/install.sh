@@ -47,6 +47,11 @@ DOMAIN=$(val MARKET_DOMAIN .env)
 HUB_DOMAIN=$(val HUB_DOMAIN .env)
 umask 022
 
+# The other apps on this server (every container that is not this stack's): compared at the end, so a deploy that
+# disturbed one says so.
+others() { docker ps --no-trunc --format '{{.Label "com.docker.compose.project"}} {{.ID}} {{.Names}}' | grep -v '^market ' | sort || true; }
+before=$(others)
+
 # ── Stack ───────────────────────────────────────────────────────────────────────────────────────────────────────
 docker network inspect edge >/dev/null 2>&1 || docker network create edge >/dev/null 2>&1 || docker network inspect edge >/dev/null
 mkdir -p backups releases
@@ -54,8 +59,9 @@ mkdir -p backups releases
 if [ -d releases.new ] && [ -f releases.new/release.json ]; then
   echo "▸ Installers for the seller site: $(grep -o '"version": *"[^"]*"' releases.new/release.json | head -1)"
   find releases -mindepth 1 -maxdepth 1 -type f -delete
-  mv releases.new/* releases/ && rmdir releases.new
+  mv releases.new/* releases/ && rm -rf releases.new # with what a dropped copy left half-written
 fi
+old_image=$(docker image inspect -f '{{.Id}}' supermarket-market:latest 2>/dev/null || true)
 if [ -f images.tar.gz ]; then
   echo "▸ Loading the image"
   gunzip -c images.tar.gz | docker load -q
@@ -67,7 +73,10 @@ docker compose up -d --wait db
 docker compose exec -T db psql -U market -d market -tAc "SELECT 1 FROM pg_database WHERE datname = 'hub'" | grep -q 1 \
   || docker compose exec -T db createdb -U market hub
 docker compose up -d --remove-orphans
-docker image prune -f >/dev/null
+# Only this stack's own replaced image: the other apps' images are theirs.
+if [ -n "$old_image" ] && [ "$old_image" != "$(docker image inspect -f '{{.Id}}' supermarket-market:latest)" ]; then
+  docker image rm "$old_image" >/dev/null 2>&1 || true
+fi
 
 echo -n "▸ Waiting for the marketplace"
 ok=
@@ -88,6 +97,9 @@ for i in $(seq 1 60); do
 done
 [ -n "$ok" ] || { echo; docker compose logs --tail 60 hub; exit 1; }
 docker compose ps --format 'table {{.Service}}\t{{.Status}}'
+gone=$(comm -23 <(printf '%s\n' "$before") <(others) | awk 'NF {print $NF}' | paste -sd' ' -)
+if [ -n "$gone" ]; then echo "::warning::No longer running as before this deploy: $gone"
+else echo "▸ The other apps' $(printf '%s\n' "$before" | grep -c .) containers run as before"; fi
 
 # ── HTTPS through StreetQuest's Caddy ───────────────────────────────────────────────────────────────────────────
 SQ=../streetquest
