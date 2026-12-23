@@ -72,8 +72,11 @@ jobs:
         if: env.SERVER_SSH != ''
         uses: actions/checkout@v4
         with:
-          repository: AliTaheriMotlagh/supermarket
+          # The code repository's name, while it moves: public AliTaheriMotlagh/supermarket until the variable
+          # SUPERMARKET_SOURCE names the private one, read with a deploy key that can only read it.
+          repository: ${{ vars.SUPERMARKET_SOURCE || 'AliTaheriMotlagh/supermarket' }}
           ref: ${{ inputs.ref || 'main' }}
+          ssh-key: ${{ secrets.SUPERMARKET_SOURCE_KEY }}
           path: .market-src
           persist-credentials: false
 
