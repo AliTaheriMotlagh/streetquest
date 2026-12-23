@@ -105,6 +105,10 @@ printf '%s\n' "$REV" > "$out/REVISION.new"
 
 echo "▸ Copying to $HOST ($(du -h "$out/images.tar.gz" | cut -f1))"
 run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR && chmod 700 $DIR"
+# A full disk would stop the other apps there too: stop here instead.
+free=$(run ssh "${OPTS[@]}" "$SERVER_SSH" "df -Pm $DIR | awk 'NR == 2 {print \$4}'" | tr -d '\r' | tail -1)
+[ "${free:-0}" -ge 3000 ] || { echo "✘ Only ${free:-?} MB free on the server; nothing was changed."; exit 1; }
+echo "  ${free} MB free there"
 send "$DIR" "$out/images.tar.gz" "$out/compose.yml" "$out/install.sh" "$out/.env.deploy" "$out/REVISION.new"
 # The installers, only when the server has another version (or none).
 if [ -n "$RELEASE" ]; then
