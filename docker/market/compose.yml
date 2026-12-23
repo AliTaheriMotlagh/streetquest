@@ -28,6 +28,34 @@ services:
       default: {}
       edge: { aliases: [supermarket-market] }
 
+  # The seller's site (src/hub): buyers download the app with their phone number and an SMS code, the seller
+  # gives credit at /admin. Same image, its own database ("hub") on the same Postgres, its own address
+  # (HUB_DOMAIN). The installers it hands out are in ./releases (release.json and the files it names).
+  hub:
+    <<: *log
+    image: supermarket-market:latest
+    command: ["node", "src/hub/main.ts"]
+    env_file: .env
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      HUB_DATABASE_URL: postgresql://market:${POSTGRES_PASSWORD}@db:5432/hub
+      HUB_PORT: "3500"
+      HUB_HOST: 0.0.0.0
+      HUB_RELEASES_DIR: /releases
+      HUB_TRUST_PROXY: "true"
+      NODE_OPTIONS: --max-old-space-size=${HUB_MEMORY_MB:-256}
+    volumes: [./releases:/releases:ro]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3500/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+    networks:
+      default: {}
+      edge: { aliases: [supermarket-hub] }
+
   db:
     <<: *log
     image: postgres:16-alpine
@@ -43,7 +71,8 @@ services:
       timeout: 5s
       retries: 30
 
-  # A gzipped dump every night (03:30 UTC) into ./backups on the host, the last 14 kept.
+  # A gzipped dump of each database every night (03:30 UTC) into ./backups on the host, the last 14 of each kept.
+  # The seller site's holds buyers' phone numbers: personal data, kept only here.
   backup:
     <<: *log
     image: postgres:16-alpine
@@ -57,8 +86,10 @@ services:
       - |
         while true; do
           sleep $$(( (86400 + 3*3600 + 1800 - $$(date -u +%s) % 86400) % 86400 + 1 ))
-          pg_dump -h db -U market market | gzip > /backups/market-$$(date -u +%F).sql.gz && echo "[backup] done"
-          ls -1t /backups/*.sql.gz | tail -n +15 | xargs -r rm --
+          for d in market hub; do
+            pg_dump -h db -U market "$$d" | gzip > "/backups/$$d-$$(date -u +%F).sql.gz" && echo "[backup] $$d done"
+            ls -1t /backups/$$d-*.sql.gz | tail -n +15 | xargs -r rm --
+          done
         done
 
 networks:

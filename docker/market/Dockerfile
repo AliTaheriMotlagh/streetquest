@@ -18,6 +18,9 @@ RUN v=$(node -p "require('./package-lock.json').packages['node_modules/@fontsour
  && test -f "$dir/files/vazirmatn-arabic-wght-normal.woff2"
 COPY src/packages ./src/packages
 COPY src/market ./src/market
+# The seller's site (src/hub: credit by phone number and the download gate) runs from the same image, as its own
+# service in compose.yml; it uses the marketplace's SMS sender.
+COPY src/hub ./src/hub
 ARG BUILD_SHA=dev
 ENV BUILD_SHA=${BUILD_SHA}
 USER node

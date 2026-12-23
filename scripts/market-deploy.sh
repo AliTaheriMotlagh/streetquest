@@ -12,6 +12,10 @@
 #   MARKET_ADMIN_PASSWORD       the operator's password for /admin (else kept from the server; on the very first
 #                               deploy MARKET_ADMIN_PASSWORD_DEFAULT, which CI fills with the game's ADMIN_KEY)
 #   MARKET_ENV                  more lines for the marketplace's .env (MARKET_NAME, KAVENEGAR_API_KEY, …)
+#   HUB_DOMAIN                  the seller site's address (default supermarket.remixt.app; empty for none)
+#   HUB_RELEASES                a folder with supermarket's release.json; its installers are downloaded (gh) and
+#                               copied only when the server has another version
+#   HUB_ADMIN_PASSWORD          the seller's /admin password (else the marketplace operator's)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 env_of() { [ -f "${2:-.env}" ] && grep -E "^$1=" "${2:-.env}" | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true; }
@@ -24,6 +28,9 @@ KEY=${SERVER_SSH_KEY_FILE:-$(env_of SERVER_SSH_KEY_FILE)}; KEY=${KEY/#\~/$HOME}
 [ -f "$MARKET_SRC/src/market/main.ts" ] || { echo "$MARKET_SRC has no src/market/main.ts"; exit 1; }
 HOST=${SERVER_SSH#*@}
 DOMAIN=${MARKET_DOMAIN:-market.remixt.app}
+# The seller site's address (empty: no seller site) and a folder with release.json and the installers it names.
+HUB_DOMAIN=${HUB_DOMAIN-supermarket.remixt.app}
+HUB_RELEASES=${HUB_RELEASES:-}
 DIR=market
 
 OPTS=(-o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
@@ -32,7 +39,8 @@ run() { if [ -n "$SERVER_SSH_PASSWORD" ]; then expect scripts/lib/ssh-pass.exp "
 
 # The revision: the marketplace's commit + these deploy files + the domain.
 SRC_SHA=$(git -C "$MARKET_SRC" rev-parse HEAD)
-REV="$SRC_SHA $(cat docker/market/Dockerfile docker/market/compose.yml docker/market/install.sh | git hash-object --stdin | cut -c1-12) $DOMAIN"
+RELEASE=; [ -n "$HUB_RELEASES" ] && [ -f "$HUB_RELEASES/release.json" ] && RELEASE=$(jq -r .version "$HUB_RELEASES/release.json")
+REV="$SRC_SHA $(cat docker/market/Dockerfile docker/market/compose.yml docker/market/install.sh | git hash-object --stdin | cut -c1-12) $DOMAIN $HUB_DOMAIN ${RELEASE:-no-release}"
 live=$(run ssh "${OPTS[@]}" "$SERVER_SSH" "cat $DIR/REVISION 2>/dev/null || true" | tr -d '\r' | tail -1)
 if [ "$live" = "$REV" ] && [ -z "${FORCE:-}" ]; then
   echo "✔ The marketplace at ${SRC_SHA:0:12} is already live at https://$DOMAIN — nothing to do."
@@ -68,6 +76,8 @@ printf '%s\n' "$REV" > "$out/REVISION.new"
   {
     echo "MARKET_DOMAIN=$DOMAIN"
     echo "MARKET_URL=https://$DOMAIN"
+    [ -z "$HUB_DOMAIN" ] || { echo "HUB_DOMAIN=$HUB_DOMAIN"; echo "HUB_URL=https://$HUB_DOMAIN"; }
+    [ -z "${HUB_ADMIN_PASSWORD:-}" ] || echo "HUB_ADMIN_PASSWORD=$HUB_ADMIN_PASSWORD"
     [ -z "${MARKET_ADMIN_PASSWORD:-}" ] || echo "MARKET_ADMIN_PASSWORD=$MARKET_ADMIN_PASSWORD"
     [ -z "${MARKET_ADMIN_PASSWORD_DEFAULT:-}" ] || echo "MARKET_ADMIN_PASSWORD_DEFAULT=$MARKET_ADMIN_PASSWORD_DEFAULT"
     [ -z "${MARKET_ENV:-}" ] || printf '%s\n' "$MARKET_ENV"
@@ -76,4 +86,16 @@ printf '%s\n' "$REV" > "$out/REVISION.new"
 echo "▸ Copying to $HOST ($(du -h "$out/images.tar.gz" | cut -f1))"
 run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR && chmod 700 $DIR"
 run scp "${OPTS[@]}" -q "$out/images.tar.gz" "$out/compose.yml" "$out/install.sh" "$out/.env.deploy" "$out/REVISION.new" "$SERVER_SSH:$DIR/"
+# The installers, only when the server has another version (or none).
+if [ -n "$RELEASE" ]; then
+  have=$(run ssh "${OPTS[@]}" "$SERVER_SSH" "grep -o '\"version\": *\"[^\"]*\"' $DIR/releases/release.json 2>/dev/null | head -1 | cut -d\\\" -f4" | tr -d '\r' | tail -1)
+  if [ "$have" != "$RELEASE" ]; then
+    for f in $(jq -r '.files[].name' "$HUB_RELEASES/release.json"); do
+      [ -f "$HUB_RELEASES/$f" ] || gh release download --repo AliTaheriMotlagh/supermarket "v$RELEASE" --pattern "$f" --dir "$HUB_RELEASES"
+    done
+    echo "▸ Copying the $RELEASE installers ($(du -sh "$HUB_RELEASES" | cut -f1))"
+    run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR/releases.new"
+    run scp "${OPTS[@]}" -q "$HUB_RELEASES"/* "$SERVER_SSH:$DIR/releases.new/"
+  fi
+fi
 run ssh "${OPTS[@]}" "$SERVER_SSH" "cd $DIR && bash install.sh; code=\$?; rm -f .env.deploy; [ \$code = 0 ] && mv REVISION.new REVISION; [ \$code = 3 ] && exit 0; exit \$code"
