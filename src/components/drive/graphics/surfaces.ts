@@ -1,5 +1,5 @@
 // Procedural surface detail for the realistic city, generated once on the device (no
-// downloads): tileable asphalt (aggregate, cracks, sealed patches), pavement slabs, and a
+// downloads): tileable asphalt (aggregate, cracks), pavement slabs, and a
 // soft multi-octave noise for large-scale variation, puddles and clouds. Each surface packs
 // a tangent-space normal (RG), roughness (B) and an albedo multiplier (A, 0.5 = ×1) into one
 // RGBA8 texture. The generators are pure arrays (tests check them); `toTexture` wraps them.
@@ -90,7 +90,7 @@ function stroke(S: number, x0: number, y0: number, x1: number, y1: number, w: nu
   }
 }
 
-/** Asphalt, one tile = 4 m: aggregate, a few cracks, a sealed patch or two. */
+/** Asphalt, one tile = 4 m: aggregate, a few cracks. */
 export function asphaltData(S = 512, seed = 7) {
   const r = prng(seed);
   const h = fbm(S, 64, 3, seed);
@@ -112,18 +112,6 @@ export function asphaltData(S = 512, seed = 7) {
         h[i] += lift * (1 - d / (rad + 0.5));
         rough[i] = Math.min(rough[i], 0.62 + r() * 0.1);
         alb[i] = Math.max(alb[i], 1.05 + r() * 0.25);
-      }
-  }
-  // Sealed patches: smoother, darker rectangles of newer tarmac.
-  for (let k = 0; k < 2; k++) {
-    const x0 = Math.floor(r() * S), y0 = Math.floor(r() * S), w = 40 + r() * 90, hh = 30 + r() * 70;
-    for (let y = 0; y < hh; y++)
-      for (let x = 0; x < w; x++) {
-        const i = ((y0 + y) % S) * S + ((x0 + x) % S);
-        const edge = Math.min(x, y, w - x, hh - y) < 2;
-        alb[i] *= edge ? 0.7 : 0.78;
-        rough[i] = edge ? 0.9 : 0.74;
-        if (edge) h[i] -= 0.15;
       }
   }
   // Cracks: wandering lines, sunk and dark.
@@ -191,6 +179,10 @@ export function toTexture(data: Uint8Array, S: number, anisotropy: number) {
   t.needsUpdate = true;
   return t;
 }
+
+let cloudy: THREE.DataTexture | null = null;
+/** The soft noise on its own: the sky's clouds and their shadows need it on every tier, even with no other surface detail. Kept for the page's life (256 KB). */
+export const skyNoise = () => (cloudy ??= toTexture(noiseData(), 256, 1));
 
 let shared: { asphalt: THREE.DataTexture; paving: THREE.DataTexture; noise: THREE.DataTexture; users: number } | null = null;
 /** The surfaces, built on first use and shared by every material until the last one lets go. */

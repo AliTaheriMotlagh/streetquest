@@ -37,6 +37,8 @@ export class ShaderGate {
   private asked: { obj: THREE.Object3D; done: () => void }[] = [];
   /** Meshes held back so far (for the tests and the stats overlay). */
   held = 0;
+  /** Called with each material the first time it is about to be drawn, before its shader is built (graphics/cityLight.ts teaches it the city's light). */
+  prepare: ((m: THREE.Material) => void) | null = null;
 
   constructor(private renderer: THREE.WebGLRenderer) {}
 
@@ -64,6 +66,7 @@ export class ShaderGate {
     scene.traverse((o) => {
       if (this.seen.has(o)) return;
       this.seen.add(o);
+      if (this.prepare && drawable(o)) materialsOf(o).forEach(this.prepare);
       if (drawable(o) && materialsOf(o).some((m) => !this.program(m))) fresh.push(o);
     });
     if (fresh.length) this.start(fresh, scene, camera, true);
@@ -71,6 +74,7 @@ export class ShaderGate {
   }
 
   private start(objs: THREE.Object3D[], scene: THREE.Scene, camera: THREE.Camera, hide: boolean, done?: () => void) {
+    if (this.prepare && !hide) for (const a of objs) a.traverse((o) => drawable(o) && materialsOf(o).forEach(this.prepare!));
     // compile() walks `scene` for materials and `targetScene` for the lights: a stand-in that
     // walks just these objects gets them all built in one go, lit by the real scene.
     const group = {

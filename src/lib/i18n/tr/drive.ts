@@ -391,7 +391,7 @@ const drive: Record<string, string> = {
   "film look": "sinema havası",
   "haze": "pus",
   "glow": "parlama",
-  "clouds": "bulutlar",
+  "drifting clouds": "süzülen bulutlar",
   "glossy paint": "parlak boya",
   "busy streets": "kalabalık sokaklar",
   "street furniture": "sokak donatıları",

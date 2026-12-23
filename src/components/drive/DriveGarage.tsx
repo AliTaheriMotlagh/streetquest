@@ -41,7 +41,7 @@ const QUALITY: { key: QualityPick; label: string }[] = [
 const FX_LABEL: Record<Fx | Cut, string> = {
   crowds: msg("busy streets"), streetKit: msg("street furniture"), trailers: msg("cinema trailers"), voices: msg("natural voices"), signs: msg("some shop signs"),
   shadows: msg("shadows"), reflections: msg("reflections"), ao: msg("contact shadows"), film: msg("film look"), haze: msg("haze"), bloom: msg("glow"),
-  clouds: msg("clouds"), paint: msg("glossy paint"), lights: msg("night lights"), surfaces: msg("road and wall detail"), wind: msg("swaying trees"), smoothEdges: msg("smooth edges"),
+  clouds: msg("drifting clouds"), paint: msg("glossy paint"), lights: msg("night lights"), surfaces: msg("road and wall detail"), wind: msg("swaying trees"), smoothEdges: msg("smooth edges"),
 };
 const TIER_LABEL: Record<Tier, string> = { ultra: msg("Ultra"), high: msg("High"), medium: msg("Medium"), low: msg("Low") };
 

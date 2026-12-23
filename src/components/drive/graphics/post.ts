@@ -24,6 +24,7 @@
 //  - on the light pipeline (medium: no MSAA, bloom from ¼ size) FXAA on the finished frame.
 // About ten cheap full-screen passes, most at ¼ size or less.
 import * as THREE from "three";
+import { METER_H, METER_LO, METER_SPAN, METER_W, meterLight, type EyeLook } from "@/lib/eye";
 import { TONE_GLSL } from "./shaders";
 
 /** Look of the final image; the environment updates it with the time of day and weather, the drive with speed and camera. */
@@ -73,12 +74,14 @@ export type Grade = {
   /** A 3D colour lookup table over the finished picture (engine.setLut), and how much of it. */
   lut: THREE.Data3DTexture | null;
   lutMix: number;
+  /** Automatic exposure (lib/eye.ts), or null: the exposure stays as it is set. */
+  eye: EyeLook | null;
 };
 export const defaultGrade = (): Grade => ({
   bloom: 0.08, threshold: 1.2, ao: 0.7, saturation: 1.06, contrast: 1.05, tint: new THREE.Color(1, 1, 1), lift: 0.0, vignette: 0.24, sharpen: 0.15,
   motionBlur: 0, sharpNear: 12, rays: 0, flare: 0, sunDir: new THREE.Vector3(0.3, 0.8, 0.5).normalize(), sunColor: new THREE.Color(1, 0.95, 0.85),
   aberration: 0, grain: 0, split: 0, shadowTint: new THREE.Color(0.86, 1.0, 1.06), highTint: new THREE.Color(1.07, 1.0, 0.9), lut: null, lutMix: 1,
-  hazeDensity: 0.0006, hazeScatter: 0, heat: 0, hazeColor: new THREE.Color(0.6, 0.65, 0.7),
+  hazeDensity: 0.0006, hazeScatter: 0, heat: 0, hazeColor: new THREE.Color(0.6, 0.65, 0.7), eye: null,
 });
 
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
@@ -439,6 +442,20 @@ void main() {
   gl_FragColor = vec4(lB < lMin || lB > lMax ? a : b, 1.0);
 }`;
 
+// The eye's meter (lib/eye.ts): the picture in 16 × 9 spots, each the average of the logarithm of
+// sixteen places in it, written as two bytes so any phone can read it back.
+const METER_FRAG = /* glsl */ `
+uniform sampler2D tSrc; varying vec2 vUv;
+void main() {
+  float s = 0.0;
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+    vec3 c = texture2D(tSrc, vUv + ((vec2(float(x), float(y)) + 0.5) * 0.25 - 0.5) / vec2(${METER_W.toFixed(1)}, ${METER_H.toFixed(1)})).rgb;
+    s += log2(clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 60.0));
+  }
+  float v = clamp((s / 16.0 - ${METER_LO.toFixed(1)}) / ${METER_SPAN.toFixed(1)}, 0.0, 0.9999) * 255.0;
+  gl_FragColor = vec4(floor(v) / 255.0, fract(v), 0.0, 1.0);
+}`;
+
 const pass = (frag: string, uniforms: Record<string, THREE.IUniform>, defines: Record<string, string | number> = {}) =>
   new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
 
@@ -474,6 +491,13 @@ export class PostPipeline {
   private rayBlurMat = pass(RAY_BLUR_FRAG, { tSrc: { value: null }, uSun: { value: new THREE.Vector2() }, uReach: { value: 0.5 } }, { SAMPLES: 14 });
   private hazeMat = pass(HAZE_FRAG, { tScene: { value: null }, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uFogColor: { value: new THREE.Color() }, uSunDir: { value: new THREE.Vector3() }, uSunColor: { value: new THREE.Color() }, uDensity: { value: 0 }, uScatter: { value: 0 }, uHeat: { value: 0 }, uTime: { value: 0 }, uCamY: { value: 0 }, tAO: { value: null }, uAO: { value: 0 } });
   private foggy: THREE.WebGLRenderTarget | null = null;
+  private meterMat = pass(METER_FRAG, { tSrc: { value: null } });
+  private meterAt: THREE.WebGLRenderTarget | null = null;
+  private meterPx = new Uint8Array(METER_W * METER_H * 4);
+  private metering = false;
+  private sinceMeter = 0;
+  /** Called every few frames with how bright the picture is, for the eye (lib/eye.ts). Null: nobody asks, nothing is measured. */
+  onMeter: ((light: number) => void) | null = null;
   private ssrMat = pass(SSR_FRAG, { tScene: { value: null }, tDepth: { value: null }, uProj: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uTexel: { value: new THREE.Vector2() } }, { STEPS: 22 });
   private ssrMixMat = pass(SSR_MIX_FRAG, { tScene: { value: null }, tRefl: { value: null }, uTexel: { value: new THREE.Vector2() } });
   private fxaaMat = pass(FXAA_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
@@ -596,6 +620,27 @@ export class PostPipeline {
   /** The camera jumped (a new view, a respawn): the next frame has no "where it was" to blur from. */
   cut() {
     this.fresh = true;
+    this.sinceMeter = 99;
+  }
+
+  /** Measure the picture; the answer comes a few frames later, so the CPU never waits for the GPU. */
+  private meter(src: THREE.Texture) {
+    if (!this.onMeter || this.metering || ++this.sinceMeter < 6) return;
+    this.sinceMeter = 0;
+    this.metering = true;
+    this.meterAt ??= this.target(METER_W, METER_H, THREE.UnsignedByteType);
+    this.meterMat.uniforms.tSrc.value = src;
+    this.draw(this.meterMat, this.meterAt);
+    this.renderer.readRenderTargetPixelsAsync(this.meterAt, 0, 0, METER_W, METER_H, this.meterPx).then(
+      () => {
+        this.metering = false;
+        this.onMeter?.(meterLight(this.meterPx));
+      },
+      () => (this.onMeter = null), // a browser that can't: the exposure stays as set
+    );
+    // three.js leaves its buffer bound while it waits: anyone else reading pixels meanwhile would fail.
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, g: Grade, gate?: { check(s: THREE.Scene, c: THREE.Camera): void }) {
@@ -723,6 +768,8 @@ export class PostPipeline {
       }
     }
 
+    this.meter(sceneTex);
+
     if (o.bloom && this.down.length) {
       const d = this.down, up = this.up;
       this.preMat.uniforms.tSrc.value = sceneTex;
@@ -793,8 +840,10 @@ export class PostPipeline {
   dispose() {
     this.hdr.depthTexture?.dispose();
     this.hdr.dispose();
+    this.onMeter = null;
+    this.meterAt?.dispose();
     for (const t of this.aux) t?.dispose();
-    for (const m of [this.final, this.aoMat, this.blurMat, this.preMat, this.downMat, this.upMat, this.motionMat, this.rayMaskMat, this.rayBlurMat, this.fxaaMat, this.ssrMat, this.ssrMixMat, this.hazeMat]) m.dispose();
+    for (const m of [this.meterMat, this.final, this.aoMat, this.blurMat, this.preMat, this.downMat, this.upMat, this.motionMat, this.rayMaskMat, this.rayBlurMat, this.fxaaMat, this.ssrMat, this.ssrMixMat, this.hazeMat]) m.dispose();
     this.quad.geometry.dispose();
   }
 }

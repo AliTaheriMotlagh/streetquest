@@ -37,7 +37,7 @@ export type Profile = {
   ao: boolean;
   shadows: boolean;
   shadowMap: number;
-  /** Half-size of the sun's shadow box (m). */
+  /** Half-size of the sun's shadow box (m). Past it the realistic city's light field has the shade (graphics/cityLight.ts). */
   shadowRange: number;
   /** Street furniture and trees within this distance (m). */
   detailM: number;
@@ -45,7 +45,7 @@ export type Profile = {
   fogFar: number;
   /** Normal/roughness maps on asphalt, pavements and façades; reflective windows. */
   surfaces: boolean;
-  /** The cloud layer in the realistic sky. */
+  /** The realistic sky's clouds drift and change shape. Off: the ones there stay as they are and cost nothing. */
   clouds: boolean;
   /** Clear-coated car paint (MeshPhysicalMaterial). */
   clearcoat: boolean;
@@ -59,10 +59,31 @@ export type Profile = {
 };
 
 export const PROFILES: Record<Tier, Profile> = {
-  low: { tier: "low", maxDpr: 1, minDpr: 0.6, post: false, msaa: 0, bloom: false, ao: false, shadows: false, shadowMap: 1024, shadowRange: 60, detailM: 190, fogFar: 650, surfaces: false, clouds: false, clearcoat: false, lampPools: false, wind: false, anisotropy: 1, rainDrops: 700, bloomDiv: 4, fxaa: false, cinematic: false, ssr: 0, nightLights: 0, headlightShadow: false, haze: false },
-  medium: { tier: "medium", maxDpr: 1.5, minDpr: 0.7, post: true, msaa: 0, bloom: true, ao: false, shadows: true, shadowMap: 1024, shadowRange: 70, detailM: 260, fogFar: 900, surfaces: true, clouds: false, clearcoat: false, lampPools: true, wind: true, anisotropy: 4, rainDrops: 1600, bloomDiv: 4, fxaa: true, cinematic: false, ssr: 0, nightLights: 0, headlightShadow: false, haze: false },
-  high: { tier: "high", maxDpr: 1.75, minDpr: 0.8, post: true, msaa: 4, bloom: true, ao: false, shadows: true, shadowMap: 2048, shadowRange: 90, detailM: 320, fogFar: 1100, surfaces: true, clouds: true, clearcoat: true, lampPools: true, wind: true, anisotropy: 8, rainDrops: 3200, bloomDiv: 2, fxaa: false, cinematic: true, ssr: 1, nightLights: 4, headlightShadow: false, haze: true },
-  ultra: { tier: "ultra", maxDpr: 2, minDpr: 0.9, post: true, msaa: 4, bloom: true, ao: true, shadows: true, shadowMap: 4096, shadowRange: 120, detailM: 400, fogFar: 1300, surfaces: true, clouds: true, clearcoat: true, lampPools: true, wind: true, anisotropy: 16, rainDrops: 5200, bloomDiv: 2, fxaa: false, cinematic: true, ssr: 2, nightLights: 8, headlightShadow: true, haze: true },
+  low: { tier: "low", maxDpr: 1, minDpr: 0.6, post: false, msaa: 0, bloom: false, ao: false, shadows: false, shadowMap: 1024, shadowRange: 45, detailM: 190, fogFar: 650, surfaces: false, clouds: false, clearcoat: false, lampPools: false, wind: false, anisotropy: 1, rainDrops: 700, bloomDiv: 4, fxaa: false, cinematic: false, ssr: 0, nightLights: 0, headlightShadow: false, haze: false },
+  medium: { tier: "medium", maxDpr: 1.5, minDpr: 0.7, post: true, msaa: 0, bloom: true, ao: false, shadows: true, shadowMap: 1024, shadowRange: 45, detailM: 260, fogFar: 900, surfaces: true, clouds: true, clearcoat: false, lampPools: true, wind: true, anisotropy: 4, rainDrops: 1600, bloomDiv: 4, fxaa: true, cinematic: false, ssr: 0, nightLights: 0, headlightShadow: false, haze: false },
+  high: { tier: "high", maxDpr: 1.75, minDpr: 0.8, post: true, msaa: 4, bloom: true, ao: false, shadows: true, shadowMap: 2048, shadowRange: 60, detailM: 320, fogFar: 1100, surfaces: true, clouds: true, clearcoat: true, lampPools: true, wind: true, anisotropy: 8, rainDrops: 3200, bloomDiv: 2, fxaa: false, cinematic: true, ssr: 1, nightLights: 4, headlightShadow: false, haze: true },
+  ultra: { tier: "ultra", maxDpr: 2, minDpr: 0.9, post: true, msaa: 4, bloom: true, ao: true, shadows: true, shadowMap: 4096, shadowRange: 80, detailM: 400, fogFar: 1300, surfaces: true, clouds: true, clearcoat: true, lampPools: true, wind: true, anisotropy: 16, rainDrops: 5200, bloomDiv: 2, fxaa: false, cinematic: true, ssr: 2, nightLights: 8, headlightShadow: true, haze: true },
+};
+
+/** What a tier spends on clouds: the map's size, steps along each ray and towards the sun, over how many frames a map is painted, and how many passes the first one gets (graphics/skyDome.ts). */
+export type CloudSpec = { w: number; h: number; steps: number; light: number; frames: number; passes: number };
+/** What a tier spends on the light field: the map's side in texels and in metres, directions looked in for the sky's openness, strips that pass is cut into, one a frame (graphics/cityLight.ts). */
+export type FieldSpec = { px: number; m: number; dirs: number; strips: number };
+/** The realistic city's sky and light, per tier. Every tier has all of it — a phone gets smaller maps, drawn over more frames. */
+export const SKY_SPECS: Record<Tier, { clouds: CloudSpec; stars: number; field: FieldSpec }> = {
+  low: { clouds: { w: 512, h: 160, steps: 22, light: 3, frames: 64, passes: 2 }, stars: 700, field: { px: 384, m: 576, dirs: 8, strips: 8 } },
+  medium: { clouds: { w: 768, h: 224, steps: 28, light: 4, frames: 56, passes: 3 }, stars: 1200, field: { px: 512, m: 640, dirs: 8, strips: 6 } },
+  high: { clouds: { w: 1280, h: 352, steps: 40, light: 5, frames: 64, passes: 4 }, stars: 2200, field: { px: 768, m: 800, dirs: 10, strips: 8 } },
+  ultra: { clouds: { w: 2048, h: 512, steps: 52, light: 6, frames: 72, passes: 5 }, stars: 3000, field: { px: 1024, m: 1024, dirs: 12, strips: 8 } },
+};
+
+/** What a tier spends on trees: every leaf and twig drawn up to `near` metres, trunk and limbs under bigger sprays up to `mid`, turning cards past that; the leaf texture's side (graphics/trees.ts). */
+export type TreeSpec = { near: number; mid: number; leafPx: 256 | 512 };
+export const TREE_SPECS: Record<Tier, TreeSpec> = {
+  low: { near: 0, mid: 30, leafPx: 256 },
+  medium: { near: 15, mid: 60, leafPx: 256 },
+  high: { near: 28, mid: 90, leafPx: 512 },
+  ultra: { near: 42, mid: 125, leafPx: 512 },
 };
 
 /** What the GPU and browser report (graphics/caps.ts reads it). */

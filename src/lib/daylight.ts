@@ -80,6 +80,13 @@ export function sunVector(elevation: number, azimuth: number, out: number[] = [0
   return out;
 }
 
+/** Above this height (m) the mountains keep their snow at this time of year: down to the foothills in January, on the highest peaks alone in August. (Middle latitudes, like the Alborz; the seasons turn over south of the equator.) */
+export function snowLine(date: Date, lat: number): number {
+  const day = (Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86_400_000;
+  const winter = 0.5 + 0.5 * Math.cos(((day - 38 + (lat < 0 ? 182.6 : 0)) / 365.25) * 2 * Math.PI); // deepest early in February
+  return Math.max(0, 4300 - 2300 * winter - Math.max(0, Math.abs(lat) - 36) * 75);
+}
+
 const hex = (c: string) => {
   const n = parseInt(c.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];

@@ -11,9 +11,11 @@ import { defaultGrade, PostPipeline, type Grade } from "./post";
 import { Adaptive, effective, MAX_LEVEL, withCaps, type Profile, type QualityPick, type Tier } from "./quality";
 import { acesInverse, DISPLAY } from "./shaders";
 import { sharpenFor } from "@/lib/view";
+import { Eye } from "@/lib/eye";
 import { resolveLook, resolveProfile, type Look } from "@/lib/gfxConfig";
 import { S } from "@/lib/settings";
 import { ShaderGate } from "./warmup";
+import { CityLight } from "./cityLight";
 
 export type GfxStats = { tier: Tier; pick: QualityPick; level: number; dpr: number; fps: number; frameMs: number; calls: number; triangles: number; textures: number; geometries: number; targetsMB: number; lost: boolean };
 
@@ -37,6 +39,9 @@ export class GraphicsEngine {
   readonly gate: ShaderGate;
   private adaptive: Adaptive;
   private post: PostPipeline | null = null;
+  /** Getting used to the light (grade.eye; lib/eye.ts): multiplies the exposure that was set. */
+  readonly eye = new Eye();
+  private eyeAt = 0;
   private listeners = new Set<(p: Profile) => void>();
   private lastFrame = 0;
   private frames = 0;
@@ -58,7 +63,14 @@ export class GraphicsEngine {
     this.lost = false;
     this.post?.dispose();
     this.post = this.profile.post ? new PostPipeline(this.renderer, this.postOpts()) : null;
+    for (const f of this.restorers) f();
   };
+  private restorers = new Set<() => void>();
+  /** The GPU came back after losing everything drawn into textures: draw yours again. */
+  onRestore(fn: () => void) {
+    this.restorers.add(fn);
+    return () => void this.restorers.delete(fn);
+  }
 
   /** The cartoon city keeps its flat colours: always drawn straight to the screen, never through the HDR pipeline. */
   private direct: boolean;
@@ -81,7 +93,7 @@ export class GraphicsEngine {
     r.setSize(el.clientWidth, el.clientHeight);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = this.look.exposure;
+    r.toneMappingExposure = 1;
     r.shadowMap.enabled = p.shadows;
     r.shadowMap.type = p.tier === "medium" ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     r.info.autoReset = false;
@@ -95,7 +107,8 @@ export class GraphicsEngine {
 
   private make(level: number) {
     const p = withCaps(effective(this.tier, level, resolveProfile(this.tier, S.gfx)), readCaps());
-    if (this.direct) (p.post = false), (p.bloom = false), (p.ao = false), (p.fxaa = false), (p.cinematic = false), (p.ssr = 0), (p.haze = false);
+    // …and has no light field to carry the shade on past the shadow map, so its map reaches further.
+    if (this.direct) (p.post = false), (p.bloom = false), (p.ao = false), (p.fxaa = false), (p.cinematic = false), (p.ssr = 0), (p.haze = false), (p.shadowRange *= 1.5);
     return p;
   }
 
@@ -123,6 +136,7 @@ export class GraphicsEngine {
   /** The camera jumped (a new view, a respawn): no motion blur across the cut. */
   cut() {
     this.post?.cut();
+    this.eye.cut();
   }
   /** What the resolution and effects were when a screen covered the city (null = nothing covers it). */
   private coverSave: { dpr: number; level: number } | null = null;
@@ -197,13 +211,17 @@ export class GraphicsEngine {
     const c = this.v3.set(cx, 0, cz);
     const a = Math.round(c.dot(right) / texel) * texel, b = Math.round(c.dot(up) / texel) * texel, d = c.dot(dir);
     c.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(dir, d);
-    const dist = 260;
+    // Far enough back along the light that the tallest thing whose shadow can reach here is still in front of it: a low sun looks a long way over the roofs.
+    const flat = Math.hypot(dir.x, dir.z), dist = Math.min(900, Math.max(260, (110 / Math.max(0.05, dir.y / Math.max(1e-3, flat))) + R));
+    const step = Math.ceil(dist / 60) * 60, far = step + R * 2 + 60;
     sun.target.position.copy(c);
-    sun.position.copy(c).addScaledVector(dir, dist);
+    sun.position.copy(c).addScaledVector(dir, step);
     const cam = sun.shadow.camera;
-    if (cam.right !== R || cam.far !== dist + 260) {
-      Object.assign(cam, { left: -R, right: R, top: R, bottom: -R, near: 1, far: dist + 260 });
+    if (cam.right !== R || cam.far !== far) {
+      Object.assign(cam, { left: -R, right: R, top: R, bottom: -R, near: 1, far });
       cam.updateProjectionMatrix();
+      // The bias is a share of the depth range: the same few centimetres whatever the range.
+      sun.shadow.bias = -0.14 / far;
     }
   }
   private v1 = new THREE.Vector3();
@@ -219,11 +237,10 @@ export class GraphicsEngine {
       sun.shadow.map?.dispose();
       (sun.shadow as { map: THREE.WebGLRenderTarget | null }).map = null;
     }
-    // About seven shadow texels of normal offset (the old fixed 0.6 m at 2048 over ±80 m), so
-    // big flat roofs at a low sun don't acne, without lifting shadows off their contacts.
+    // About five shadow texels of normal offset, so big flat roofs at a low sun don't acne,
+    // without lifting shadows off their contacts.
     const texel = (2 * p.shadowRange) / p.shadowMap;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = Math.min(1, Math.max(0.4, texel * 7.5));
+    sun.shadow.normalBias = Math.min(1, Math.max(0.12, texel * 5));
   }
 
   /** The admin's multipliers on the look, for this frame only: scaled before the post pass, put back after (callers set the grade their own way each frame). */
@@ -274,8 +291,22 @@ export class GraphicsEngine {
     if (this.lost) return;
     this.renderer.info.reset();
     DISPLAY.post.value = this.post ? 1 : 0;
+    // The eye adapts in the city only; a room, the mall and the cartoon city keep the exposure they set.
+    const asked = this.renderer.toneMappingExposure, set = asked * this.look.exposure, look = this.post && scene.userData.city ? this.grade.eye : null, now = performance.now();
+    this.renderer.toneMappingExposure = set;
+    if (look) {
+      // (The admin's exposure is a wish, not light: the eye doesn't undo it.)
+      this.post!.onMeter ??= (light) => this.grade.eye && this.eye.see(light, this.seenAt, this.grade.eye);
+      this.seenAt = asked;
+      this.renderer.toneMappingExposure = set * this.eye.step(Math.min(0.1, (now - this.eyeAt) / 1000));
+    } else {
+      if (this.post) this.post.onMeter = null;
+      this.eye.rest();
+    }
+    this.eyeAt = now;
     DISPLAY.exposure.value = this.renderer.toneMappingExposure;
     DISPLAY.mirror.value = this.post && this.profile.ssr ? 1 : 0;
+    CityLight.drawing(!!scene.userData.city, this.renderer.toneMappingExposure);
     if (this.post) {
       this.scaleGrade(true);
       this.post.render(scene, camera, this.grade, this.gate);
@@ -285,7 +316,9 @@ export class GraphicsEngine {
       this.gate.check(scene, camera);
       this.renderer.render(scene, camera);
     }
+    this.renderer.toneMappingExposure = asked;
   }
+  private seenAt = 1;
 
   resize(w: number, h: number) {
     this.renderer.setSize(w, h);

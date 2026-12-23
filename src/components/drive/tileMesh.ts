@@ -10,6 +10,7 @@
 // corner street-name signs, every shop and house number.
 import type { LooseKind, LooseRef } from "@/lib/street/props";
 import { packAlong } from "@/lib/signPack";
+import { treeKindAt, type TreePlace } from "@/lib/treeShape";
 import * as THREE from "three";
 import { countryAt } from "@/lib/region";
 import { hashStr, rng, type LatLng } from "@/lib/geo";
@@ -47,7 +48,7 @@ export function boundingSphere(pos: ArrayLike<number>): [number, number, number,
   return [cx, cy, cz, Math.sqrt(r2)];
 }
 export type PropKind = "tree" | "lamp" | "signal" | "bus" | "bench" | "bin" | "hydrant" | "fountain" | "charity" | "kiosk" | "dumpster" | "bags" | KitKind;
-export type Instances = { kind: PropKind; mats: Float32Array; cols: Float32Array | null };
+export type Instances = { kind: PropKind; mats: Float32Array; cols: Float32Array | null; /** The realistic city's trees: what kind each is (lib/treeShape.ts treeKindAt). */ kinds?: Uint8Array };
 /** A solid outline (mh..h m up). `ref`: what moves with it (a street car), for whoever bumps into it. */
 export type Footprint = { pts: Float32Array; minX: number; maxX: number; minZ: number; maxZ: number; h: number; mh: number; ref?: object };
 /**
@@ -115,7 +116,7 @@ type Palette = {
 export const PALETTES: Record<Style, Palette> = {
   real: {
     walls: {
-      house: ["#e6dfd2", "#d9cbb3", "#cdbca4", "#b0674e", "#9a5b46", "#efe9de", "#d2c9bb", "#c4b29a"],
+      house: ["#e6dfd2", "#d9cbb3", "#cdbca4", "#b5835f", "#a87a5c", "#efe9de", "#d2c9bb", "#c4b29a"],
       apartments: ["#d9d3c7", "#c9c0b3", "#bca78e", "#a76b54", "#e3ddd0", "#c3c6c9", "#b8b2a6"],
       shop: ["#e5dbca", "#d4c4a8", "#c9ced3", "#b98e6d", "#ddd6cc"],
       office: ["#6f8aa3", "#5d7389", "#7d95a8", "#8aa0b0"],
@@ -125,7 +126,7 @@ export const PALETTES: Record<Style, Palette> = {
       tower: ["#56718a", "#4a6278", "#6b8499", "#5f7a8c"],
     },
     roofs: {
-      house: ["#8b4a36", "#723f30", "#5b5c60", "#4b4d53", "#7a5442", "#6a3a2c"],
+      house: ["#80503f", "#6b4438", "#5b5c60", "#4b4d53", "#74584a", "#66443a"],
       apartments: ["#6d6e70", "#7b7c7e", "#5f6163"],
       shop: ["#6d6e70", "#7b7c7e"],
       office: ["#5f6163", "#707274"],
@@ -135,9 +136,9 @@ export const PALETTES: Record<Style, Palette> = {
       tower: ["#4f5459", "#5c6166"],
     },
     flatRoofs: ["#6d6e70", "#7b7c7e", "#5f6163", "#8a8b8c", "#74706a"],
-    roads: { major: "#3a3d43", minor: "#44474d", path: "#5c5f64", foot: "#a8a396", rail: "#6b6258", walk: "#b5b2aa", line: "#e9e9e6", center: "#e0b43a", rail2: "#3a3634" },
-    areas: { park: "#5f8f45", grass: "#6c9a4e", forest: "#3e6a34", pitch: "#4c9a46", water: "#3a6d8c", parking: "#56595e", plaza: "#b3ab9e", sand: "#d8c79a", farm: "#8d985a", residential: "#868b7a", commercial: "#8d8b86", industrial: "#8a8780", cemetery: "#68875a" },
-    trees: ["#3f6b2f", "#4b7a35", "#557f3a", "#3a5f2c", "#62873f", "#7a8a3a"],
+    roads: { major: "#545557", minor: "#5c5c5d", path: "#646465", foot: "#a8a396", rail: "#6b6258", walk: "#b5b2aa", line: "#e9e9e6", center: "#e0b43a", rail2: "#3a3634" },
+    areas: { park: "#647346", grass: "#6f7a4c", forest: "#4b5a38", pitch: "#567a45", water: "#3a6d8c", parking: "#56595e", plaza: "#b3ab9e", sand: "#d8c79a", farm: "#8d985a", residential: "#868b7a", commercial: "#8d8b86", industrial: "#8a8780", cemetery: "#697451" },
+    trees: [], // painted leaf by leaf (graphics/leaves.ts)
     glass: ["office", "tower"],
   },
   toon: {
@@ -183,7 +184,7 @@ export type Facade = (typeof FACADES)[number];
 const FAC = Object.fromEntries(FACADES.map((f, i) => [f, i])) as Record<Facade, number>;
 /** Wall colours per material (the real style), where the map gives none. Stone is Tehran's travertine. */
 const MATERIAL_WALLS: Record<Exclude<Facade, "plaster" | "shopfront">, string[]> = {
-  brick: ["#a4553b", "#b3644a", "#94503a", "#b97a5c", "#9c5d45", "#c08868"],
+  brick: ["#c3a377", "#b98f63", "#a86a4c", "#cdb287", "#94543f", "#b88a68", "#c9a983"],
   stone: ["#e9dfcc", "#efe6d4", "#ddd0b6", "#f3ecdd", "#d9ccb2", "#e4d6bd"],
   concrete: ["#b8b5ad", "#a8a59d", "#c4c1b9", "#9fa3a6"],
   metal: ["#9aa3ab", "#b0b6bb", "#8b959d", "#c2c6c8", "#a7a097"],
@@ -364,7 +365,7 @@ function offsetLine(pts: Float32Array, off: number) {
 }
 
 /** The stretches of a polyline where `ok` holds, tested every `step` metres (kept points are its own corners and the last good test points). */
-export function clearRuns(pts: Float32Array, ok: (x: number, z: number) => boolean, step = 1): Float32Array[] {
+export function clearRuns(pts: Float32Array, ok: (x: number, z: number, dx: number, dz: number) => boolean, step = 1): Float32Array[] {
   const runs: Float32Array[] = [];
   let cur: number[] = [], was = false, lx = 0, lz = 0, kept = false;
   const end = () => {
@@ -375,7 +376,7 @@ export function clearRuns(pts: Float32Array, ok: (x: number, z: number) => boole
     const x0 = pts[i], z0 = pts[i + 1], x1 = pts[i + 2], z1 = pts[i + 3];
     const k = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step));
     for (let s = i === 0 ? 0 : 1; s <= k; s++) {
-      const x = x0 + ((x1 - x0) * s) / k, z = z0 + ((z1 - z0) * s) / k, o = ok(x, z);
+      const x = x0 + ((x1 - x0) * s) / k, z = z0 + ((z1 - z0) * s) / k, o = ok(x, z, x1 - x0, z1 - z0);
       if (o && (!was || s === k)) (cur.push(x, z), (kept = true));
       else if (o) kept = false;
       else if (was) {
@@ -521,6 +522,16 @@ function roadIndex(lines: Float32Array[], widths: number[], kinds: RoadKind[], d
     /** On the asphalt of a street other than `line` (or within `pad` metres of its edge). */
     onOther(x: number, z: number, pad: number, line: Float32Array) {
       for (const sg of grid.get(`${Math.floor(x / RG)}_${Math.floor(z / RG)}`) ?? []) if (sg.line !== line && project(sg, x, z).d < sg.w / 2 + pad) return true;
+      return false;
+    },
+    /** Where another street runs across `line` (heading dx, dz there): no paint in the middle of a junction. The same street going on under another name isn't one. */
+    crossing(x: number, z: number, line: Float32Array, dx: number, dz: number) {
+      const l = Math.hypot(dx, dz) || 1;
+      for (const sg of grid.get(`${Math.floor(x / RG)}_${Math.floor(z / RG)}`) ?? []) {
+        if (sg.line === line) continue;
+        const q = project(sg, x, z);
+        if (q.d < sg.w / 2 + 0.3 && Math.abs((q.dx * dx + q.dz * dz) / l) < 0.9) return true;
+      }
       return false;
     },
     /**
@@ -1337,7 +1348,7 @@ export function buildTileArrays(tile: CityTile, origin: LatLng, style: Style, li
         // A trench dug across part of the street and filled with fresh, darker tarmac.
         const t = nextPatch - s, across = w * (0.35 + wearRand() * 0.5), start = (wearRand() < 0.5 ? -1 : 1) * (w / 2 - across / 2 - 0.1);
         const [ax, az] = at(t, start - across / 2), [bx, bz] = at(t, start + across / 2);
-        decals.facade = 0.22 + wearRand() * 0.16;
+        decals.facade = 0.1 + wearRand() * 0.12;
         ribbon(decals, new Float32Array([ax, az, bx, bz]), 0.7 + wearRand() * 0.9, dy + 0.001, PATCH);
         decals.facade = 0;
         decalN++;
@@ -1393,18 +1404,22 @@ export function buildTileArrays(tile: CityTile, origin: LatLng, style: Style, li
     const my = y + 0.012;
     // Markings: double yellow down the middle of two-way main roads, dashed white elsewhere,
     // lane dividers on wide roads and solid edge lines on main roads.
-    if (r.k === "major" && !r.ow) for (const off of [-0.14, 0.14]) ribbon(marks, offsetLine(pts, off), 0.12, my, realStyle ? yellow : white);
-    else if (!r.ow && r.w >= 6.5) dashes(marks, pts, 0.14, my, white, 3, 6);
+    // All of it stops where another street crosses.
+    const painted = (line: Float32Array) => clearRuns(line, (x, z, dx, dz) => !road.crossing(x, z, pts, dx, dz));
+    const solid = (line: Float32Array, cl: THREE.Color) => painted(line).forEach((run) => ribbon(marks, run, 0.12, my, cl));
+    const dashed = (line: Float32Array, wide: number) => painted(line).forEach((run) => dashes(marks, run, wide, my, white, 3, 6));
+    if (r.k === "major" && !r.ow) for (const off of [-0.14, 0.14]) solid(offsetLine(pts, off), realStyle ? yellow : white);
+    else if (!r.ow && r.w >= 6.5) dashed(pts, 0.14);
     const lanes = r.ln ?? Math.max(1, Math.round(r.w / 3.4));
     if (lanes >= (r.ow ? 2 : 4)) {
       const per = r.ow ? lanes : lanes / 2;
       for (let l = 1; l < per; l++) {
         const off = r.ow ? -r.w / 2 + (r.w / lanes) * l : (r.w / 2 / per) * l;
-        dashes(marks, offsetLine(pts, off), 0.12, my, white, 3, 6);
-        if (!r.ow) dashes(marks, offsetLine(pts, -off), 0.12, my, white, 3, 6);
+        dashed(offsetLine(pts, off), 0.12);
+        if (!r.ow) dashed(offsetLine(pts, -off), 0.12);
       }
     }
-    if (r.k === "major" && realStyle) for (const off of [-(r.w / 2 - 0.35), r.w / 2 - 0.35]) ribbon(marks, offsetLine(pts, off), 0.12, my, white);
+    if (r.k === "major" && realStyle) for (const off of [-(r.w / 2 - 0.35), r.w / 2 - 0.35]) solid(offsetLine(pts, off), white);
     // The asphalt's life: manhole covers, oil dripped in the lanes, patched trenches, and
     // rubber laid down where cars brake and turn at the junctions.
     if (detailed && r.w >= 5) streetWear(pts, r.w, y, !!r.ow, vk, degree);
@@ -1443,7 +1458,7 @@ export function buildTileArrays(tile: CityTile, origin: LatLng, style: Style, li
   });
 
   // ---- parks, water, land use
-  const treeSpots: { x: number; z: number; s: number; y?: number }[] = [];
+  const treeSpots: { x: number; z: number; s: number; y?: number; in?: TreePlace }[] = [];
   for (const a of tile.a) {
     const pts = frame.unpack(tile.cx, tile.cy, a.r);
     if (pts.length < 6) continue;
@@ -1461,7 +1476,7 @@ export function buildTileArrays(tile: CityTile, origin: LatLng, style: Style, li
       for (let k = 0, tries = 0; k < want && tries < want * 4; tries++) {
         const x = minX + rand() * (maxX - minX), z = minZ + rand() * (maxZ - minZ);
         if (!insidePacked(pts, x, z)) continue;
-        treeSpots.push({ x, z, s: 0.8 + rand() * 0.7 });
+        treeSpots.push({ x, z, s: 0.8 + rand() * 0.7, in: a.k });
         k++;
       }
     }
@@ -1495,7 +1510,7 @@ export function buildTileArrays(tile: CityTile, origin: LatLng, style: Style, li
     const [x, z] = frame.unpack(tile.cx, tile.cy, [o[i], o[i + 1]]);
     const kind = o[i + 2];
     if (kind === PROP.tree) {
-      if (!road.on(x, z, 0.8)) (treeSpots.push({ x, z, s: 0.7 + rand() * 0.6 }), osmTrees++);
+      if (!road.on(x, z, 0.8)) (treeSpots.push({ x, z, s: 0.7 + rand() * 0.6, in: road.nearest(x, z, 14) ? "street" : "park" }), osmTrees++);
       continue;
     }
     if (kind === PROP.crossing) {
@@ -1549,7 +1564,7 @@ export function buildTileArrays(tile: CityTile, origin: LatLng, style: Style, li
           const x = x0 + ((x1 - x0) * s) / len + nx * off * side, z = z0 + ((z1 - z0) * s) / len + nz * off * side;
           // Not in a building, nor out at a junction.
           if (blocked(x, z, 1) || road.onOther(x, z, 2.5, pts)) continue;
-          treeSpots.push({ x, z, s: 0.95 + rand() * 0.35, y: 0 });
+          treeSpots.push({ x, z, s: 0.95 + rand() * 0.35, y: 0, in: "row" });
           rowed++;
         }
       });
@@ -1615,7 +1630,19 @@ export function buildTileArrays(tile: CityTile, origin: LatLng, style: Style, li
     props.push({ kind, mats, cols });
   };
   const tints = pal.trees.map(color);
-  pack("tree", treeSpots, () => (realStyle ? tints[Math.floor(rand() * tints.length)] : tints[rand() < 0.88 ? Math.floor(rand() * 4) : 4 + Math.floor(rand() * 2)]));
+  // The realistic trees bring their own colours (graphics/leaves.ts): a shade lighter or darker, warmer or cooler, each.
+  const shade = new THREE.Color();
+  pack("tree", treeSpots, () => {
+    if (!realStyle) return tints[rand() < 0.88 ? Math.floor(rand() * 4) : 4 + Math.floor(rand() * 2)];
+    const v = 0.82 + rand() * 0.34, warm = (rand() - 0.5) * 0.16;
+    return shade.setRGB(v * (1 + warm), v, v * (1 - warm));
+  });
+  if (realStyle && treeSpots.length)
+    props[props.length - 1].kinds = Uint8Array.from(treeSpots, (t) => {
+      // By where on earth it stands, so everyone sees the same tree there.
+      const g = frame.toLatLng(t.x, t.z);
+      return treeKindAt(Math.round(g.lng * 90_000), Math.round(g.lat * 110_540), t.in ?? "street", region === "me");
+    });
   pack("lamp", lamps);
   pack("signal", signals);
   pack("bus", buses);
@@ -1826,7 +1853,7 @@ export function transferables(t: TileArrays): ArrayBuffer[] {
     out.push(l.pos.buffer as ArrayBuffer, l.nor.buffer as ArrayBuffer, l.col.buffer as ArrayBuffer, l.uv.buffer as ArrayBuffer, l.idx.buffer as ArrayBuffer);
     if (l.fac) out.push(l.fac.buffer as ArrayBuffer);
   }
-  for (const p of t.props) (out.push(p.mats.buffer as ArrayBuffer), p.cols && out.push(p.cols.buffer as ArrayBuffer));
+  for (const p of t.props) (out.push(p.mats.buffer as ArrayBuffer), p.cols && out.push(p.cols.buffer as ArrayBuffer), p.kinds && out.push(p.kinds.buffer as ArrayBuffer));
   // Footprints and road lines are read on both sides of the boundary — copied, not moved.
   return out;
 }

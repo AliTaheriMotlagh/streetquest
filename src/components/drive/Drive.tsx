@@ -45,6 +45,7 @@ import { holdSample } from "../game/samples";
 import { fovFor } from "@/lib/view";
 import { filmLook } from "@/lib/filmLook";
 import { airFor } from "@/lib/atmosphere";
+import { RealCity } from "./graphics/realCity";
 import { parseCube } from "@/lib/lut";
 import { setFullscreen } from "./fullscreen";
 import { NightLights } from "./nightLights";
@@ -114,7 +115,6 @@ import { lowBattery, pace, Pacer, type Pace } from "@/lib/perf/pace";
 import { offEffects } from "./graphics/quality";
 import { liteCity, offCuts } from "@/lib/perf/features";
 import type { QualityPick } from "./graphics/quality";
-import { surfaces } from "./graphics/surfaces";
 import { Rain } from "./graphics/weather";
 import { mixHex, mixRecord, phaseOf, skyFor, sunVector, WEATHER_LOOK, type TimePick, type Weather } from "@/lib/daylight";
 import type { Label, Style } from "./tileMesh";
@@ -145,7 +145,7 @@ import { iconForEmoji, MARKER_COLORS, rarityOf } from "@/lib/hudMarkers";
 import {
   LIGHT, makeClouds, makeCoin, makeCornerSign, makeGate, makeMaterials, makePlaque, makeShopSign, makeSign, makeSkySystem, makeStreetLabel, makeTemplates, adoptModels, paintSignals, setNight, tileMeshes, WORLD,
   type Board, type Light, type Phase, type TileMeshes,
-  POOLS,
+  LAMPS, POOLS,
 } from "./world3d";
 import { loadPropModels } from "./propModels";
 import { Interior, type InteriorSpec } from "./interior3d";
@@ -547,31 +547,32 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(62, el.clientWidth / el.clientHeight, 0.5, 2400);
     const earAt = new THREE.Vector3(), earFwd = new THREE.Vector3(), earUp = new THREE.Vector3();
-    // Shared procedural detail (graphics/surfaces.ts) for the realistic sky's cloud layer.
-    const skyNoise = style === "real" && prof.clouds ? surfaces(prof.anisotropy) : null;
-    const sky = makeSkySystem(renderer, scene, style, { noise: skyNoise?.noise });
-    /** The fog's colour as it should look on screen (the scene's fog may be the HDR equivalent). */
+    /** The fog's colour as it should look on screen. */
     const fogShown = new THREE.Color("#c3d2df");
-    // The real mountains on the horizon, from elevation data.
-    const skyline = new Skyline(frame, () => fogShown, lite);
-    scene.add(skyline.group);
     const hemi = new THREE.HemisphereLight("#ffffff", "#88aa77", 1);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight("#ffffff", 2);
     gfx.shadeSun(sun);
     scene.add(sun, sun.target);
-    const groundMat = style === "real" ? new THREE.MeshStandardMaterial({ color: "#7a8262", roughness: 1 }) : new THREE.MeshLambertMaterial({ color: "#9bd27f" });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), groundMat);
+    // The realistic city's sky, sun, air and street light all come from one place (graphics/realCity.ts); the storybook city has its painted dome.
+    const real = style === "real" ? new RealCity(gfx, scene, sun, WORLD, frame.origin.lat) : null;
+    const sky = real ? null : makeSkySystem(renderer, scene);
+    // The real mountains on the horizon, from elevation data.
+    const skyline = new Skyline(frame, () => fogShown, lite, !!real);
+    scene.add(skyline.group);
+    const groundMat = real ? new THREE.MeshStandardMaterial({ color: "#8b8577", roughness: 1 }) : new THREE.MeshLambertMaterial({ color: "#9bd27f" });
+    // (In squares of 100 m where the clouds' shade and the air's colour are worked out corner by corner.)
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000, real ? 40 : 1, real ? 40 : 1), groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = shadows;
     scene.add(ground);
     const clouds = style === "toon" ? makeClouds(lite ? 8 : 18) : null;
     if (clouds) scene.add(clouds.group);
-    const mats = makeMaterials(style, { surfaces: prof.surfaces, wind: prof.wind, lampPools: prof.lampPools, anisotropy: prof.anisotropy });
+    const mats = makeMaterials(style, { surfaces: prof.surfaces, wind: prof.wind, lampPools: prof.lampPools, anisotropy: prof.anisotropy, field: !!real?.field });
     // Rain streaks around the camera (shown in rainy weather).
     const rain = new Rain(prof.rainDrops);
     scene.add(rain.mesh);
-    const tpl = makeTemplates(style, gfx.profile.tier === "low");
+    const tpl = makeTemplates(style, !!real?.field);
     // Real street furniture once its models are in (the drawn ones meanwhile, and always in
     // the storybook city): new tiles use them, and tiles already up swap theirs over.
     if (style === "real")
@@ -760,6 +761,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         s.dist = boxDist(tileBox(s.cx, s.cy), st.x, st.z);
         if (s.dist > DROP_M) {
           if (s.mesh) (scene.remove(s.mesh.group), s.mesh.dispose());
+          real?.remove(k);
           collision.remove(k);
           obstacles.remove(k);
           loose.forget(k);
@@ -817,6 +819,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       slot.data = job.data;
       job.mesh.detail.visible = slot.dist < prof.detailM;
       scene.add(job.mesh.group);
+      real?.add(job.key, job.mesh.field, job.mesh.trees);
       collision.add(job.key, job.mesh.footprints);
       cityDrawn++;
       // Its streets can put a neighbour's sign pole in the road too: every tile's poles checked again.
@@ -2109,7 +2112,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     const skyDir = new THREE.Vector3(); // where the sun (or moon) really is in the sky
     const vec3 = [0, 0, 0];
     let skyKey = "", lastSky = 0, wet = -1, wetTarget = 0, rainAmount = 0;
-    let skyPick = live.current.timeOfDay, skyWeather = live.current.weather;
+    let skyPick = live.current.timeOfDay, skyWeather = live.current.weather, skyPicked = "";
     const rainTint = new THREE.Color();
     let skyOvercast = 0;
     const applySky = (force = false) => {
@@ -2120,7 +2123,34 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       if (!force && key === skyKey) return;
       skyKey = key;
       const W = WEATHER_LOOK[w];
-      let L: Light = mixRecord(LIGHT[style][s.a], LIGHT[style][s.b], s.t);
+      phase = phaseOf(s);
+      night = s.night;
+      setNight(mats, style, night);
+      landmarks.setNight(night);
+      traffic.setNight(night);
+      // Shop signs: past 1 under the HDR pipeline, so the bright ones bloom like neon.
+      boardNight = 0.15 + night * (gfx.hdr && real ? 1.5 : 0.85);
+      for (const b of boards.values()) if ("emissiveIntensity" in b.mat) b.mat.emissiveIntensity = boardNight;
+      cinemaBoards.setNight(night);
+      storefronts.setNight(night);
+      // Wet streets come and go over a few seconds; starting out in the rain they already are.
+      wetTarget = real ? W.wet : 0;
+      if (wet < 0) wet = wetTarget;
+      rainAmount = W.rain;
+      WORLD.wind.value = 1 + 1.3 * W.rain;
+      skyOvercast = W.overcast;
+      if (real) {
+        // Another time or weather was picked: at once. The sun creeping along: over the next few frames.
+        const picked = [pick, w].join();
+        real.set(s, new Date(), W, force || picked !== skyPicked);
+        skyPicked = picked;
+        LAMPS.air.value = 1 + 1.6 * W.rain + 0.6 * W.overcast;
+        LAMPS.far.value = POOLS.far.value = prof.fogFar * W.fogFar;
+        // The shimmer over hot tarmac; everything else about the air is in the light itself.
+        gfx.grade.heat = airFor({ night, overcast: W.overcast, rain: W.rain, sunHeight: real.at.y }).heat;
+        return;
+      }
+      let L: Light = mixRecord(LIGHT[s.a], LIGHT[s.b], s.t);
       if (W.overcast) {
         // Overcast: the sky and its light go grey (dark grey at night), the sun's light is diffused.
         const k = W.overcast, dark = s.night > 0.6;
@@ -2137,65 +2167,21 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         skyDir.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
       }
       sunDir.copy(skyDir).setY(Math.max(skyDir.y, 0.3)).normalize();
-      // Realistic style: the sky's environment map already lights everything from all round, so
-      // the hemisphere fill is weaker and the sun a bit stronger — shade with depth, not flat.
-      // At night the fill stays (moonlit streets must stay readable).
-      if (style === "real") L = { ...L, hemi: L.hemi * (0.45 + 0.6 * s.night), sunI: L.sunI * 1.15, exposure: L.exposure * (1.15 + 0.1 * s.night) };
-      sky.apply({ L, sunDir: skyDir, night: s.night, overcast: W.overcast, cover: prof.clouds ? W.clouds : 0 });
+      sky!.apply({ L, sunDir: skyDir, night: s.night, overcast: W.overcast });
       fogShown.set(L.fog);
-      const fogColor = gfx.sceneColor(fogShown);
-      scene.fog = new THREE.Fog(fogColor, L.fogNear, Math.min(L.fogFar, prof.fogFar));
+      scene.fog = new THREE.Fog(fogShown, L.fogNear, Math.min(L.fogFar, prof.fogFar));
       POOLS.far.value = Math.min(L.fogFar, prof.fogFar);
-      renderer.setClearColor(fogColor);
+      renderer.setClearColor(fogShown);
       hemi.intensity = L.hemi;
       hemi.color.set(L.hemiSky);
       hemi.groundColor.set(L.ground);
       sun.intensity = L.sunI;
       sun.color.set(L.sun);
       groundMat.color.set(L.ground);
-      phase = phaseOf(s);
-      night = s.night;
-      setNight(mats, style, night);
-      landmarks.setNight(night);
-      traffic.setNight(night);
-      // Shop signs: past 1 under the HDR pipeline, so the bright ones bloom like neon.
-      boardNight = 0.15 + night * (gfx.hdr && style === "real" ? 2.4 : 0.85);
-      for (const b of boards.values()) if ("emissiveIntensity" in b.mat) b.mat.emissiveIntensity = boardNight;
-      cinemaBoards.setNight(night);
-      storefronts.setNight(night);
-      dustMat.opacity = night > 0.6 ? 0.95 : 0.35;
       dustMat.color.set(night > 0.6 ? "#b8ff7a" : "#fff3b0");
-      // Wet streets come and go over a few seconds; starting out in the rain they already are.
-      wetTarget = style === "real" ? W.wet : 0;
-      if (wet < 0) wet = wetTarget;
-      rainAmount = W.rain;
+      // Fireflies catch the low sun: more of them drifting in its light. (The storybook city is drawn straight to the screen: no grade.)
+      dustMat.opacity = night > 0.6 ? 0.95 : 0.35 + 0.4 * Math.min(1, airFor({ night, overcast: W.overcast, rain: W.rain, sunHeight: skyDir.y }).scatter);
       rainTint.set(night > 0.6 ? "#59626e" : W.overcast ? "#bcc6cf" : "#d4dde6");
-      WORLD.wind.value = 1 + 1.3 * W.rain;
-      // The final image (HDR pipeline): bloom mostly for lamps and windows at night, a warmer
-      // grade at golden hour, a cooler one at night, flatter and greyer in bad weather.
-      const G = gfx.grade, toonish = style === "toon";
-      G.bloom = (toonish ? 0.05 : 0.06) + 0.14 * night;
-      G.threshold = night > 0.5 ? 1.1 : 1.6;
-      // Realistic: an open-world look — rich colour and contrast under a clear sky, a sun-warmed
-      // day (teal shadows come from the film look's split toning), flatter and greyer when overcast.
-      G.saturation = toonish ? 1.04 : 1.16 - 0.26 * W.overcast;
-      G.contrast = toonish ? 1.02 : 1.12 - 0.07 * W.overcast;
-      G.vignette = toonish ? 0.2 + 0.1 * night : 0.28 + 0.1 * night;
-      G.ao = toonish ? 0.7 : 0.85;
-      const warm = !toonish && night > 0.2 && night < 0.6 ? 1 - Math.abs(night - 0.45) / 0.25 : 0;
-      const day = toonish ? 0 : Math.max(0, 1 - night * 2) * (1 - W.overcast);
-      G.tint.setRGB(1 + 0.05 * warm + 0.025 * day - 0.05 * Math.max(0, night - 0.6), 1 + 0.005 * day, 1 - 0.06 * warm - 0.035 * day + 0.07 * Math.max(0, night - 0.6));
-      // The film look's share of the sky (lib/filmLook.ts; speed and camera are added each frame).
-      G.sunDir.copy(skyDir);
-      const air = airFor({ night, overcast: W.overcast, rain: W.rain, sunHeight: skyDir.y });
-      G.hazeDensity = air.density;
-      G.hazeScatter = air.scatter;
-      G.heat = style === "toon" ? 0 : air.heat;
-      G.hazeColor.copy(fogColor);
-      // Dust motes catch the low sun: more of them drifting in its light.
-      if (night <= 0.6) dustMat.opacity = 0.35 + 0.4 * Math.min(1, air.scatter);
-      G.sunColor.set(L.sun).multiplyScalar(0.8 + 0.5 * warm);
-      skyOvercast = W.overcast;
     };
     applySky(true);
     gfx.onProfile((p) => {
@@ -2205,12 +2191,12 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       POOLS.near.value = style === "real" && p.nightLights > 0 ? 0.85 : 0;
       shadows = p.shadows;
       gfx.shadeSun(sun);
-      sky.cloudsOn(p.clouds);
-      applySky(true);
+      if (real) real.profile();
+      else applySky(true);
     });
     const camFwd = new THREE.Vector3();
     // Real lights at night (nightLights.ts): the pool the tier allows, the realistic city only.
-    const nightLights = new NightLights(scene, style === "real" ? prof.nightLights : 0);
+    const nightLights = new NightLights(scene, style === "real" ? prof.nightLights : 0, !real?.field);
     // Near lamps light the ground for real: their painted glow gives way (world3d POOLS).
     POOLS.near.value = style === "real" && prof.nightLights > 0 ? 0.85 : 0;
     const lampCands: Candidate[] = [];
@@ -2218,7 +2204,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       const R = 90;
       for (const s of tiles.values()) {
         const lamps = s.mesh?.streetLamps;
-        if (!lamps || s.dist > R) continue;
+        if (real?.field || !lamps || s.dist > R) continue;
         for (let i = 0; i < lamps.length; i += 2) if (Math.abs(lamps[i] - st.x) < R && Math.abs(lamps[i + 1] - st.z) < R) out.push({ id: `l${s.key}:${i}`, kind: "lamp", x: lamps[i], z: lamps[i + 1] });
       }
       lampCands.length = 0;
@@ -2683,11 +2669,12 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         skyWeather = live.current.weather;
         applySky();
       }
-      sky.follow(camera.position, time);
+      if (real) real.update(camera.position, time, dt, st.x, st.z, st.alt), rainTint.copy(real.open).multiplyScalar(0.62);
+      else sky!.follow(camera.position);
       ground.position.set(Math.round(st.x / 50) * 50, 0, Math.round(st.z / 50) * 50);
       camera.getWorldDirection(camFwd);
       const fl = Math.hypot(camFwd.x, camFwd.z) || 1;
-      gfx.aimSun(sun, camera.position.x, camera.position.z, camFwd.x / fl, camFwd.z / fl, sunDir);
+      gfx.aimSun(sun, camera.position.x, camera.position.z, camFwd.x / fl, camFwd.z / fl, real ? real.dir : sunDir);
       wet += Math.sign(wetTarget - wet) * Math.min(Math.abs(wetTarget - wet), dt / 12);
       WORLD.wet.value = wet;
       WORLD.time.value = time;
@@ -3101,9 +3088,10 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
         }
       }
 
+      if (real) skyline.light(real.sky.light, skyOvercast);
       skyline.update(camera, st.x, st.z);
       // -- the film look for this frame (lib/filmLook.ts): more blur and fringing the faster, less behind the wheel
-      const film = filmLook({ speedK: filmSpeed, camera: onFoot ? "foot" : camMode, night, overcast: skyOvercast, sunHeight: skyDir.y, toon: style === "toon" });
+      const film = filmLook({ speedK: filmSpeed, camera: onFoot ? "foot" : camMode, night, overcast: skyOvercast, sunHeight: (real ? real.at : skyDir).y, toon: style === "toon" });
       const G = gfx.grade;
       // Slow motion: colours drain a little and the edges darken (the grade's base values are set in the slower sky block).
       const fd = focusDepth(abil.scale);
@@ -3123,7 +3111,7 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
     };
     let raf = requestAnimationFrame(tick);
     ensureTiles();
-    if (process.env.NODE_ENV !== "production") (window as unknown as { __drive?: unknown }).__drive = { st, frame, scene, camera, tiles, loose, corners, boards, cinemaBoards, storefronts, shops: () => shops, obstacles, renderer, mats, live, input, collision, others, markers, landmarks, combat, feed, traffic, crowd, street, skyline, applyPhase: (p: Phase) => setTimeOfDay(p === "night" ? "night" : p === "day" ? "day" : "sunset"), setWeather, gfx, fps: () => fps, dpr: () => gfx.dpr, pace: () => ({ ...pc, booted, idleMs: Math.round(performance.now() - lastActive), cover: coverRef.current, saver, lowBat, menu: menuOpen.current }), pickAt, model: () => model, signs: { makeDirectionSign, makeGantry, makeCornerSign }, room: () => room, enterShop: (s: StoreTarget) => setShopAt(s), outing: (id: string) => setSeaPlay(playable(id)), sea: () => sea, mall: () => mall };
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __drive?: unknown }).__drive = { st, frame, scene, camera, tiles, loose, corners, boards, cinemaBoards, storefronts, shops: () => shops, obstacles, renderer, mats, live, input, collision, others, markers, landmarks, combat, feed, traffic, crowd, street, skyline, real, applyPhase: (p: Phase) => setTimeOfDay(p === "night" ? "night" : p === "day" ? "day" : "sunset"), setWeather, gfx, fps: () => fps, dpr: () => gfx.dpr, pace: () => ({ ...pc, booted, idleMs: Math.round(performance.now() - lastActive), cover: coverRef.current, saver, lowBat, menu: menuOpen.current }), pickAt, model: () => model, signs: { makeDirectionSign, makeGantry, makeCornerSign }, room: () => room, enterShop: (s: StoreTarget) => setShopAt(s), outing: (id: string) => setSeaPlay(playable(id)), sea: () => sea, mall: () => mall };
 
     const onResize = () => {
       gfx.resize(el.clientWidth, el.clientHeight);
@@ -3212,7 +3200,8 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       cockpit.dispose();
       mats.dispose();
       tpl.dispose();
-      sky.dispose();
+      real?.dispose();
+      sky?.dispose();
       if (clouds) (clouds.geo.dispose(), clouds.mat.dispose());
       dustGeo.dispose();
       dustMat.dispose();
@@ -3221,7 +3210,6 @@ export default function Drive({ start, goal, canDrive, sim, follow, onMove, onCo
       ground.geometry.dispose();
       groundMat.dispose();
       rain.dispose();
-      skyNoise?.release();
       gfx.dispose();
       api3d.current = null;
       if (window.__sq3d) delete window.__sq3d;

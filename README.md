@@ -684,7 +684,7 @@ mood scales XP; loot funds research; territory funds the army.
 - **Realistic graphics that scale to the device** — the 3D city picks a quality tier for the device it runs on (GPU
   name, texture limits, float render targets, memory, cores, screen size, lite mode): **Ultra** (big shadow maps,
   screen-space ambient occlusion, clear-coated car paint on all traffic), **High** (an HDR pipeline with 4× MSAA, bloom
-  and colour grading, a drifting cloud layer, and the film look below), **Medium** (a light version of that pipeline:
+  and colour grading, drifting clouds, and the film look below), **Medium** (a light version of that pipeline:
   no MSAA target, FXAA on the finished frame, bloom from a quarter of the picture, grading and vignette — and shadows;
   a phone without float render targets draws straight to the screen instead) or **Low** (the old lite look, straight
   to the screen). Because iOS and Safari call every Apple chip "Apple GPU" (a 2019 iPad and an M4 iPad Pro looked the
@@ -702,7 +702,8 @@ mood scales XP; loot funds research; territory funds the army.
   too, though iPadOS Safari calls itself a Mac) never draw past 1.5× resolution or 2× MSAA unless Ultra is picked —
   the sharpening pass makes up the difference on a small screen. Real-world geometry is untouched: what changes is how it's
   drawn — façades get relief (recessed windows, sills, mortar), windows reflect the sky, walls weather toward the
-  pavement; asphalt gets aggregate, cracks and patches, pavements 50 cm slabs; trees sway; the sun's shadow box follows
+  pavement; walls are laid in real-size
+  brick, travertine or render; asphalt gets aggregate and cracks, pavements 50 cm slabs, lawns blades and dry spots; trees sway; the sun's shadow box follows
   where the camera looks and snaps to whole texels so it doesn't shimmer. Garage → **Time of day**: Day (default),
   **Real time** (the sun where it really is over your streets now, from the date and GPS — golden hour, blue hour and
   night as they happen), Sunset or Night, with lit windows, light pools under every street lamp, glowing head and tail
@@ -749,10 +750,20 @@ mood scales XP; loot funds research; territory funds the army.
   `src/lib/propModels.ts`, credits on /credits). Every kind stays one instanced draw call per tile; tiles show
   the drawn ones until the file arrives and then swap over. The storybook style keeps its drawn furniture;
   Iran's own (the green kiosk, the blue charity box, the water-cooler fountain, and the street kit below) stays drawn too.
-  **Trees** are drawn too in the realistic city (`world3d.ts` `crownTree`): a broad plane tree (*chenar*), a tall
-  narrow cypress and a young street tree — a lumpy crown of blobs, darker underneath, with its normals bent out from
-  the crown (`softFoliage`) so it's lit like a volume of leaves, under 700 triangles each. (The tree models' leaves
-  are flat cards meant for a texture the furniture pipeline doesn't carry; drawn plain they read as big triangles.)
+  **Trees** in the realistic city are drawn in code too (`graphics/trees.ts`, shapes in `src/lib/treeShape.ts`, leaves
+  and bark painted in `graphics/leaves.ts`): the broad plane tree (*chenar*), a young street tree, a pine and a
+  cypress, with real branches and leaf sprays that let the sun through and sway. The trees near you are full models,
+  farther ones lighter, the farthest a few flat cards, melting from one to the next; leaves between the camera and
+  your car thin out. Trunks along Iranian streets are whitewashed. They follow the **season** of the real date
+  (`src/lib/season.ts`): gold in late November, thin in winter, budding at Nowruz, the other way round in the southern
+  half of the world, evergreen in the tropics.
+- **Real sky and city light** — in the realistic style the sky is worked out, not painted: sunlight scattered by air
+  and dust (`src/lib/skyModel.ts`, `skyLight.ts`), so noon, sunset and blue hour get their colours, and the same sky
+  lights the streets, fogs the distance and shows in windows and wet roads (`graphics/{realSky,skyDome}.ts`). Around
+  you a **light field** (`graphics/cityLight.ts`) knows how much sky each spot sees and where buildings shade it, so
+  narrow alleys are darker than squares and shade goes on past the shadow map; at night it carries the street lamps'
+  light. The picture adapts to the dark and the bright like an eye (`src/lib/eye.ts`). Every tier has the sky and the
+  trees; Low and Medium draw simpler ones.
 - **Iran's street kit** — what every Iranian street has and no map records, drawn in code from photos of Tehran
   (`src/components/drive/streetKit3d.ts`) and placed per tile from its seeded random (`streetKit.ts`, the same tile
   always looks the same): the municipality's **galvanised waste container** on castors with its no-parking plate (now

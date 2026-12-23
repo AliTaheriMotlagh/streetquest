@@ -1,45 +1,37 @@
 "use client";
 // Look and feel of the 3D city, in two styles:
-//  - "real": physically based materials, an atmospheric sky that lights and reflects
-//    off glass and water, asphalt, lane markings, street lamps that glow at night;
+//  - "real": physically based materials lit by the physical sky and the light field
+//    (graphics/realCity.ts), asphalt, lane markings, street lamps with lit air under them;
 //  - "toon": the storybook city — toon shading, pastel walls, lollipop trees.
 // What each tier adds (graphics/quality.ts): relief, glossy glass and grime on façades,
-// detailed asphalt and slabs that get wet with puddles in the rain, a cloud layer, trees
-// in the wind, light pools under the lamps at night.
+// detailed asphalt and slabs that get wet with puddles in the rain, trees in the wind.
 // Tile geometry arrives as plain arrays from the build workers (tileMesh.ts) and is only
 // wrapped in meshes here: a handful of draw calls per neighbourhood, props instanced.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Sky } from "three/examples/jsm/objects/Sky.js";
 import { rng } from "@/lib/geo";
 import { artFor } from "../art/emoji";
 import { ICONS } from "../art/icons";
 import { materialDefs, render } from "../art/kit";
-import { after, DISPLAY, displayReferred, mirrored, patchShader, swap } from "./graphics/shaders";
+import { after, displayReferred, mirrored, patchShader, swap } from "./graphics/shaders";
 import { heightToNormal, surfaces } from "./graphics/surfaces";
+import type { FieldTile } from "./graphics/cityLight";
+import type { TreeSet } from "./graphics/trees";
 import { FACADES, FLOOR_M, WINDOW_M, type Footprint, type Label, type PropKind, type Style, type TileArrays } from "./tileMesh";
-import { treeVariant } from "@/lib/streetProps";
 import { nameLines, oneLine, tradeOf } from "./trades";
 import { makeKitTemplates } from "./streetKit3d";
 
 export type Phase = "night" | "dawn" | "day" | "dusk";
 export type { Style };
 
-// ---------------------------------------------------------------- light per phase
+// ---------------------------------------------------------------- the storybook city's light, per phase
+// (The realistic city's light is worked out from the sun and the air: graphics/realCity.ts.)
 export type Light = { top: string; horizon: string; ground: string; sun: string; sunI: number; hemi: number; hemiSky: string; fog: string; fogNear: number; fogFar: number; elev: number; exposure: number };
-export const LIGHT: Record<Style, Record<Phase, Light>> = {
-  real: {
-    day: { top: "#4f86c6", horizon: "#c9d9e6", ground: "#7a8262", sun: "#fff3e0", sunI: 3.1, hemi: 0.95, hemiSky: "#d6e6ff", fog: "#c3d2df", fogNear: 260, fogFar: 1100, elev: 48, exposure: 0.62 },
-    dawn: { top: "#56628f", horizon: "#f2b48a", ground: "#6e7556", sun: "#ffc08a", sunI: 2.1, hemi: 0.7, hemiSky: "#ffd9c2", fog: "#d9b7a3", fogNear: 220, fogFar: 950, elev: 4, exposure: 0.7 },
-    dusk: { top: "#3d3f73", horizon: "#f09a6c", ground: "#666d50", sun: "#ffad73", sunI: 1.9, hemi: 0.62, hemiSky: "#ffc7b0", fog: "#c9a08e", fogNear: 220, fogFar: 950, elev: 3, exposure: 0.72 },
-    night: { top: "#050914", horizon: "#1a2338", ground: "#2c3328", sun: "#9fb4ff", sunI: 0.45, hemi: 0.38, hemiSky: "#5a6c9e", fog: "#0e1626", fogNear: 120, fogFar: 650, elev: 35, exposure: 1.05 },
-  },
-  toon: {
-    day: { top: "#5aa9ff", horizon: "#cfe9ff", ground: "#9bd27f", sun: "#fff3d6", sunI: 2.4, hemi: 1.1, hemiSky: "#ffffff", fog: "#cfe6ff", fogNear: 160, fogFar: 720, elev: 50, exposure: 1.05 },
-    dawn: { top: "#6d7bd8", horizon: "#ffc6a8", ground: "#93c27a", sun: "#ffd2a0", sunI: 1.8, hemi: 0.9, hemiSky: "#ffffff", fog: "#f5cdb8", fogNear: 160, fogFar: 720, elev: 12, exposure: 1.05 },
-    dusk: { top: "#4b3f9a", horizon: "#ff9e7a", ground: "#7fae6c", sun: "#ffb27a", sunI: 1.6, hemi: 0.8, hemiSky: "#ffffff", fog: "#e8a690", fogNear: 160, fogFar: 720, elev: 10, exposure: 1.05 },
-    night: { top: "#141a4d", horizon: "#4b4a9a", ground: "#4f7d63", sun: "#b9c8ff", sunI: 1.25, hemi: 1.0, hemiSky: "#8a9cff", fog: "#3a3a7a", fogNear: 160, fogFar: 720, elev: 40, exposure: 1.05 },
-  },
+export const LIGHT: Record<Phase, Light> = {
+  day: { top: "#5aa9ff", horizon: "#cfe9ff", ground: "#9bd27f", sun: "#fff3d6", sunI: 2.4, hemi: 1.1, hemiSky: "#ffffff", fog: "#cfe6ff", fogNear: 160, fogFar: 720, elev: 50, exposure: 1.05 },
+  dawn: { top: "#6d7bd8", horizon: "#ffc6a8", ground: "#93c27a", sun: "#ffd2a0", sunI: 1.8, hemi: 0.9, hemiSky: "#ffffff", fog: "#f5cdb8", fogNear: 160, fogFar: 720, elev: 12, exposure: 1.05 },
+  dusk: { top: "#4b3f9a", horizon: "#ff9e7a", ground: "#7fae6c", sun: "#ffb27a", sunI: 1.6, hemi: 0.8, hemiSky: "#ffffff", fog: "#e8a690", fogNear: 160, fogFar: 720, elev: 10, exposure: 1.05 },
+  night: { top: "#141a4d", horizon: "#4b4a9a", ground: "#4f7d63", sun: "#b9c8ff", sunI: 1.25, hemi: 1.0, hemiSky: "#8a9cff", fog: "#3a3a7a", fogNear: 160, fogFar: 720, elev: 40, exposure: 1.05 },
 };
 
 // ---------------------------------------------------------------- textures
@@ -129,8 +121,9 @@ function facade(style: Style, lit: boolean) {
  * where the vertex colour (the wall's paint) applies — the wall, never the glass, frames or
  * mortar. `lit`: the night mask, windows in the same places as the picture.
  */
-function facadeLayers(lit: boolean) {
-  const S = 256, B = S / 4;
+function facadeLayers(lit: boolean, S = 256) {
+  // Painted in units of a 256 px block, whatever the size it ends up.
+  const L = 256, B = L / 4;
   const data = new Uint8Array(S * S * 4 * FACADES.length);
   // Surface (day layers only): per texel normal, roughness and metalness, from a relief
   // painted alongside the picture — R height, G glass, B window frame.
@@ -140,13 +133,14 @@ function facadeLayers(lit: boolean) {
     const mask = canvas(S);
     const m = mask.g;
     const relief = canvas(S).g;
+    for (const q of [g, m, relief]) q.scale(S / L, S / L);
     const r = rng(lit ? 101 + layer : 31 + layer);
     g.fillStyle = lit ? "#000" : "#fff";
-    g.fillRect(0, 0, S, S);
+    g.fillRect(0, 0, L, L);
     m.fillStyle = "#000";
-    m.fillRect(0, 0, S, S);
+    m.fillRect(0, 0, L, L);
     relief.fillStyle = "rgb(200,0,0)";
-    relief.fillRect(0, 0, S, S);
+    relief.fillRect(0, 0, L, L);
     /** Relief: `h` height (0–255, wall 200), glass and frame flags. */
     const hp = (x: number, y: number, w: number, h: number, height: number, glass = 0, frame = 0) => {
       relief.fillStyle = `rgb(${height},${glass},${frame})`;
@@ -163,47 +157,19 @@ function facadeLayers(lit: boolean) {
       // The wall between the windows, around white so the paint colour shows through.
       if (kind === "plaster")
         for (let i = 0; i < 900; i++) {
-          const x = r() * S, y = r() * S;
+          const x = r() * L, y = r() * L;
           g.fillStyle = `rgba(0,0,0,${0.02 + r() * 0.03})`;
           g.fillRect(x, y, 2, 2);
           hp(x, y, 2, 2, 186 + Math.floor(r() * 24));
         }
-      if (kind === "brick")
-        for (let y = 0; y < S; y += 5) {
-          for (let x = (y / 5) % 2 ? -6 : 0; x < S; x += 13) {
-            const v = 222 + Math.floor(r() * 33);
-            g.fillStyle = `rgb(${v},${v},${v})`;
-            g.fillRect(x, y, 12, 4);
-            hp(x, y, 12, 4, 205 + Math.floor(r() * 18));
-          }
-          own(0, y + 4, S, 1, "#c9c3b8");
-          hp(0, y + 4, S, 1, 150);
-        }
-      if (kind === "stone")
-        for (let y = 0; y < S; y += 16) {
-          for (let x = (y / 16) % 2 ? -20 : 0; x < S; x += 40) {
-            const v = 232 + Math.floor(r() * 23);
-            g.fillStyle = `rgb(${v},${v},${v - 4})`;
-            g.fillRect(x + 1, y + 1, 39, 15);
-            hp(x + 1, y + 1, 39, 15, 206 + Math.floor(r() * 8));
-            // Travertine's little holes and veins.
-            for (let k = 0; k < 6; k++) {
-              const hx = x + 2 + r() * 34, hy = y + 2 + r() * 11, hw = 2 + r() * 4;
-              (g.fillStyle = "rgba(120,100,70,.18)"), g.fillRect(hx, hy, hw, 1);
-              hp(hx, hy, hw, 1, 185);
-            }
-          }
-          g.fillStyle = "rgba(90,80,60,.28)";
-          g.fillRect(0, y, S, 1);
-          hp(0, y, S, 1, 165);
-        }
+      // (Bricks and stone are laid in the shader, at their true size: MASONRY.)
       if (kind === "concrete") {
-        for (let y = 0; y < S; y += 32) (g.fillStyle = "rgba(0,0,0,.16)"), g.fillRect(0, y, S, 2), hp(0, y, S, 2, 160);
-        for (let x = 0; x < S; x += 64) (g.fillStyle = "rgba(0,0,0,.12)"), g.fillRect(x, 0, 2, S), hp(x, 0, 2, S, 160);
-        for (let i = 0; i < 40; i++) (g.fillStyle = `rgba(60,60,60,${0.03 + r() * 0.05})`), g.fillRect(r() * S, r() * S, 3, 10 + r() * 30);
+        for (let y = 0; y < L; y += 32) (g.fillStyle = "rgba(0,0,0,.16)"), g.fillRect(0, y, L, 2), hp(0, y, L, 2, 160);
+        for (let x = 0; x < L; x += 64) (g.fillStyle = "rgba(0,0,0,.12)"), g.fillRect(x, 0, 2, L), hp(x, 0, 2, L, 160);
+        for (let i = 0; i < 40; i++) (g.fillStyle = `rgba(60,60,60,${0.03 + r() * 0.05})`), g.fillRect(r() * L, r() * L, 3, 10 + r() * 30);
       }
-      if (kind === "metal") for (let y = 0; y < S; y += 6) (g.fillStyle = "rgba(0,0,0,.13)"), g.fillRect(0, y, S, 2), hp(0, y, S, 2, 165, 0, 255);
-      if (kind === "metal") for (let y = 0; y < S; y += 6) hp(0, y + 2, S, 4, 205, 0, 255);
+      if (kind === "metal") for (let y = 0; y < L; y += 6) (g.fillStyle = "rgba(0,0,0,.13)"), g.fillRect(0, y, L, 2), hp(0, y, L, 2, 165, 0, 255);
+      if (kind === "metal") for (let y = 0; y < L; y += 6) hp(0, y + 2, L, 4, 205, 0, 255);
     }
     for (let y = 0; y < 4; y++)
       for (let x = 0; x < 4; x++) {
@@ -255,9 +221,17 @@ function facadeLayers(lit: boolean) {
         g.fillStyle = grd;
         g.fillRect(wx, wy, ww, wh);
         hp(wx, wy, ww, wh, 105, 255);
+        // Set back in the wall: the lintel and one side throw their shade on the glass and the frame.
+        const shade = g.createLinearGradient(0, wy - 3, 0, wy + 7);
+        shade.addColorStop(0, "rgba(0,0,0,.62)");
+        shade.addColorStop(1, "rgba(0,0,0,0)");
         if (r() < 0.3) own(wx, wy, ww, wh * (0.25 + r() * 0.5), "rgba(225,214,190,.95)");
         own(wx + ww / 2 - 1, wy, 2, wh, dark ? "#4a5058" : "#cfcac0");
         hp(wx + ww / 2 - 1, wy, 2, wh, 135, 0, 255);
+        g.fillStyle = shade;
+        g.fillRect(wx - 3, wy - 3, ww + 6, 10);
+        g.fillStyle = "rgba(0,0,0,.3)";
+        g.fillRect(wx - 3, wy - 3, 2.5, wh + 6);
         own(wx - 5, wy + wh + 2, ww + 10, 4, kind === "brick" ? "#d8d2c6" : "#bdb8ae");
         hp(wx - 5, wy + wh + 2, ww + 10, 4, 240);
       }
@@ -310,8 +284,8 @@ function facadeLayers(lit: boolean) {
 /** Uniforms every city material shares: the clock (wind), how wet the streets are, the wind's strength. */
 export const WORLD = { time: { value: 0 }, wet: { value: 0 }, wind: { value: 1 } };
 
-/** What the quality tier allows the materials (graphics/quality.ts Profile). */
-export type MaterialOpts = { surfaces: boolean; wind: boolean; lampPools: boolean; anisotropy: number };
+/** What the quality tier allows the materials (graphics/quality.ts Profile). `field`: the realistic city's light field is on (graphics/cityLight.ts): it lights the ground under the lamps. */
+export type MaterialOpts = { surfaces: boolean; wind: boolean; lampPools: boolean; anisotropy: number; field?: boolean };
 const PLAIN: MaterialOpts = { surfaces: false, wind: false, lampPools: false, anisotropy: 4 };
 
 /**
@@ -321,8 +295,8 @@ const PLAIN: MaterialOpts = { surfaces: false, wind: false, lampPools: false, an
  * tier) the façade also gets its relief, glass that reflects the sky, metal frames, grime
  * toward the pavement, large soft weathering, and darkens when it rains.
  */
-function wearFacades(mat: THREE.MeshStandardMaterial, noise: THREE.Texture | null) {
-  const base = facadeLayers(false), lit = facadeLayers(true);
+function wearFacades(mat: THREE.MeshStandardMaterial, noise: THREE.Texture | null, px: number) {
+  const base = facadeLayers(false, px), lit = facadeLayers(true);
   mat.userData.textures = [base.tex, lit.tex, ...(base.surf ? [base.surf] : [])];
   const surf = noise ? base.surf : null;
   if (surf) {
@@ -332,14 +306,16 @@ function wearFacades(mat: THREE.MeshStandardMaterial, noise: THREE.Texture | nul
     // The window glass mirrors the street (screen-space reflections, where on).
     mirrored(mat, "sqGlass * 0.3");
   }
-  return patchShader(mat, surf ? "facade-surf-2" : "facade-layers-1", (sh) => {
+  return patchShader(mat, surf ? "facade-surf-3" : "facade-layers-2", (sh) => {
     sh.uniforms.facadeMap = { value: base.tex };
     sh.uniforms.facadeLit = { value: lit.tex };
     sh.vertexShader = after(sh.vertexShader, "common", "attribute float fac;\nvarying float vFac;\nvarying vec3 vSqW;");
     sh.vertexShader = after(sh.vertexShader, "uv_vertex", "vFac = fac;");
     sh.vertexShader = after(sh.vertexShader, "project_vertex", "vSqW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    let f = after(sh.fragmentShader, "common", "uniform highp sampler2DArray facadeMap;\nuniform highp sampler2DArray facadeLit;\nvarying float vFac;\nvarying vec3 vSqW;\nvec4 facadeTexel;");
-    f = swap(f, "map_fragment", "float sqLayer = floor(vFac + 0.5);\nfacadeTexel = texture(facadeMap, vec3(vMapUv, sqLayer));\ndiffuseColor.rgb *= facadeTexel.rgb;" + (surf ? "\nvec4 facadeS = texture(facadeSurf, vec3(vMapUv, sqLayer));" : ""));
+    let f = after(sh.fragmentShader, "common", "uniform highp sampler2DArray facadeMap;\nuniform highp sampler2DArray facadeLit;\nvarying float vFac;\nvarying vec3 vSqW;\nvec4 facadeTexel;\nvec2 sqJoint = vec2(0.0);\n" + MASONRY);
+    f = swap(f, "map_fragment", `float sqLayer = floor(vFac + 0.5);
+facadeTexel = texture(facadeMap, vec3(vMapUv, sqLayer));
+diffuseColor.rgb *= facadeTexel.rgb * mix(vec3(1.0), sqMasonry(vMapUv * vec2(${(4 * WINDOW_M).toFixed(1)}, ${(4 * FLOOR_M).toFixed(1)}), sqLayer), facadeTexel.a);` + (surf ? "\nvec4 facadeS = texture(facadeSurf, vec3(vMapUv, sqLayer));" : ""));
     f = swap(f, "color_fragment", "diffuseColor.rgb *= mix(vec3(1.0), vColor, facadeTexel.a);");
     f = swap(f, "emissivemap_fragment", "totalEmissiveRadiance *= texture(facadeLit, vec3(vEmissiveMapUv, floor(vFac + 0.5))).rgb;");
     if (surf) {
@@ -353,11 +329,16 @@ function wearFacades(mat: THREE.MeshStandardMaterial, noise: THREE.Texture | nul
 float sqWall = facadeTexel.a;
 float sqN = texture2D(sqNoise, vSqW.xz * 0.011 + vec2(vSqW.y * 0.006, 0.0)).r;
 float sqGrime = (1.0 - smoothstep(0.2, 2.8, vSqW.y)) * 0.24 + max(sqN - 0.45, 0.0) * 0.34;
+{
+  // Rain has run off every sill and left its streaks under the ends.
+  vec2 b = fract(vMapUv * 4.0); float run = texture2D(sqNoise, vec2(vMapUv.x * 5.3, vMapUv.y * 0.11)).b;
+  sqGrime += 0.34 * smoothstep(0.42, 0.75, run) * smoothstep(0.0, 0.16, b.y) * (1.0 - smoothstep(0.15, 0.19, b.y)) * smoothstep(0.12, 0.2, b.x) * smoothstep(0.88, 0.8, b.x) * step(sqLayer, 3.5);
+}
 diffuseColor.rgb *= 1.0 - sqWall * (sqGrime + 0.2 * sqWet);`,
       );
       f = swap(f, "roughnessmap_fragment", "float roughnessFactor = mix(facadeS.b, 0.35, sqWet * sqWall * 0.6);");
       f = swap(f, "metalnessmap_fragment", "float metalnessFactor = facadeS.a;");
-      f = swap(f, "normal_fragment_maps", "vec3 mapN = vec3(facadeS.xy * 2.0 - 1.0, 0.0);\nmapN.z = sqrt(max(1e-4, 1.0 - dot(mapN.xy, mapN.xy)));\nnormal = normalize(tbn * mapN);");
+      f = swap(f, "normal_fragment_maps", "vec3 mapN = vec3(facadeS.xy * 2.0 - 1.0 + sqJoint * facadeTexel.a, 0.0);\nmapN.z = sqrt(max(1e-4, 1.0 - dot(mapN.xy, mapN.xy)));\nnormal = normalize(tbn * mapN);");
       // A room behind every window (interior mapping): see INTERIOR.
       sh.vertexShader = after(sh.vertexShader, "common", "varying vec3 vSqWN;");
       sh.vertexShader = after(sh.vertexShader, "project_vertex", "vSqWN = normalize(mat3(modelMatrix) * objectNormal);");
@@ -370,6 +351,39 @@ diffuseColor.rgb *= 1.0 - sqWall * (sqGrime + 0.2 * sqWet);`,
     sh.fragmentShader = f;
   });
 }
+
+/**
+ * What a wall is laid of, at its true size: 21 × 6 cm bricks with sunk joints, travertine
+ * slabs with their bedding, the fine sand of render. Worked out per pixel (sharp up close, no
+ * texture), fading to its average colour before it could shimmer. `sqJoint`: how the surface
+ * leans at a joint. `m`: metres along and up the wall.
+ */
+const MASONRY = /* glsl */ `
+float sqH2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float sqVal(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sqH2(i), sqH2(i + vec2(1.0, 0.0)), f.x), mix(sqH2(i + vec2(0.0, 1.0)), sqH2(i + 1.0), f.x), f.y); }
+vec3 sqMasonry(vec2 m, float layer) {
+  vec2 w = fwidth(m); float wide = max(w.x, w.y);
+  if (layer < 0.5) return vec3(1.0 + (sqVal(m * 38.0) - 0.5) * 0.16 * (1.0 - smoothstep(0.01, 0.03, wide)) + (sqVal(m * vec2(0.9, 0.5)) - 0.5) * 0.12);
+  if (layer > 2.5) return vec3(1.0);
+  bool brick = layer < 1.5;
+  vec2 size = brick ? vec2(0.22, 0.072) : vec2(0.8, 0.4); float gap = brick ? 0.0055 : 0.003;
+  vec2 q = m / size; q.x += 0.5 * mod(floor(q.y), 2.0);
+  vec2 cell = floor(q), f = (q - cell) * size, d = min(f, size - f);
+  float near_ = 1.0 - smoothstep(size.y * 0.16, size.y * 0.42, wide), e = min(d.x, d.y);
+  float joint = 1.0 - smoothstep(gap - wide * 0.6, gap + wide * 0.6 + 0.001, e);
+  float tone = sqH2(cell + 0.5), v;
+  vec2 lean = d.x < d.y ? vec2(f.x < size.x * 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, f.y < size.y * 0.5 ? -1.0 : 1.0);
+  sqJoint = lean * (1.0 - smoothstep(gap, gap + (brick ? 0.007 : 0.004), e)) * near_ * (brick ? 0.55 : 0.35);
+  if (brick) {
+    // Some burnt darker, some paler; the fired face a little rough.
+    v = 0.8 + 0.3 * tone - 0.22 * step(0.93, tone) + (sqVal(m * 90.0) - 0.5) * 0.14 * near_;
+    return mix(vec3(0.945), mix(vec3(v, v * (0.97 + 0.05 * tone), v * 0.98), vec3(0.66, 0.65, 0.63), joint), near_);
+  }
+  // Travertine: beds of paler and darker stone, small holes along them.
+  float bed = sqVal(vec2(m.x * 1.3 + tone * 40.0, m.y * 26.0 + tone * 17.0)), hole = smoothstep(0.72, 0.8, sqVal(vec2(m.x * 24.0, m.y * 95.0))) * (1.0 - smoothstep(0.004, 0.012, wide));
+  v = 0.9 + 0.12 * tone + 0.13 * (bed - 0.5) - 0.16 * hole;
+  return mix(vec3(0.95), mix(vec3(v, v * 0.99, v * 0.965), vec3(0.5, 0.48, 0.45), joint * 0.8), near_);
+}`;
 
 /**
  * The room behind a window, without any geometry (interior mapping, after van Dongen): the
@@ -460,11 +474,11 @@ transformed += 0.012 * sqH * sqWind * sin(sqTime * 6.0 + transformed.yzx * 3.0 +
  * `wear` (road paint, with `noise`): the light paint is worn through to the asphalt in
  * patches and where the tyres run, up to this much.
  */
-function weathered<T extends THREE.MeshStandardMaterial>(mat: T, noise: THREE.Texture | null, o: { macro?: number; darken: number; rough: number; mirror?: number; wear?: number }) {
+function weathered<T extends THREE.MeshStandardMaterial>(mat: T, noise: THREE.Texture | null, o: { macro?: number; darken: number; rough: number; mirror?: number; wear?: number; grass?: boolean }) {
   const macro = noise && o.macro ? o.macro : 0, wear = noise && o.wear ? o.wear : 0;
   // Wet, it mirrors the street a little (screen-space reflections).
   if (o.mirror) mirrored(mat, `sqWet * ${o.mirror.toFixed(3)}`);
-  return patchShader(mat, `weather-${macro}-${o.darken}-${o.rough}-${wear}`, (sh) => {
+  return patchShader(mat, `weather-${macro}-${o.darken}-${o.rough}-${wear}${o.grass ? "-grass" : ""}`, (sh) => {
     sh.uniforms.sqWet = WORLD.wet;
     let v = sh.vertexShader, f = sh.fragmentShader;
     f = after(f, "common", "uniform float sqWet;");
@@ -475,6 +489,18 @@ function weathered<T extends THREE.MeshStandardMaterial>(mat: T, noise: THREE.Te
       f = after(f, "common", "uniform sampler2D sqNoise;\nvarying vec3 vSqW;");
     }
     if (macro) f = after(f, "color_fragment", `diffuseColor.rgb *= 0.84 + 0.32 * texture2D(sqNoise, vSqW.xz * ${macro.toFixed(4)}).r;`);
+    if (macro && o.grass)
+      // Where the ground is green it's grass: blades light and dark, tufts, patches gone dry.
+      f = after(
+        f,
+        "color_fragment",
+        `{
+  float g = clamp((diffuseColor.g - max(diffuseColor.r * 0.98, diffuseColor.b)) * 26.0, 0.0, 1.0), far = smoothstep(18.0, 70.0, distance(vSqW, cameraPosition));
+  float fine = texture2D(sqNoise, vSqW.xz * 1.9).b, tuft = texture2D(sqNoise, vSqW.zx * 0.43).g, dry = texture2D(sqNoise, vSqW.xz * 0.045 + 0.3).r;
+  diffuseColor.rgb *= mix(1.0, 0.42 + 0.72 * fine + 0.46 * tuft, g * (1.0 - 0.75 * far));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.5, 1.12, 0.85), g * smoothstep(0.5, 0.75, dry) * 0.75);
+}`,
+      );
     if (wear)
       f = after(
         f,
@@ -485,7 +511,7 @@ function weathered<T extends THREE.MeshStandardMaterial>(mat: T, noise: THREE.Te
   float sqPaint = smoothstep(0.2, 0.45, max(diffuseColor.r, diffuseColor.g));
   float sqBroad = texture2D(sqNoise, vSqW.xz * 0.09).g, sqFine = texture2D(sqNoise, vSqW.xz * 1.3 + 0.37).b;
   float sqWorn = clamp(smoothstep(0.5, 0.72, sqBroad) * 0.8 + smoothstep(0.55, 0.75, sqFine) * 0.55, 0.0, 1.0) * ${wear.toFixed(3)} * sqPaint;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.05, 0.055), sqWorn);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.1, 0.1, 0.102), sqWorn);
 }`,
       );
     f = after(f, "color_fragment", `diffuseColor.rgb *= 1.0 - sqWet * ${o.darken.toFixed(3)};`);
@@ -572,6 +598,82 @@ function poolFade<T extends THREE.Material>(mat: T) {
   });
 }
 
+/** How far down a lamp's light reaches (m), and how wide it is there: the cone of lit air under it. */
+const LAMP_H = 6.35, LAMP_CONE_R = 3.9;
+/** A lamp's colour, by the street it stands in: the same half-sodium, half-white-LED mix the light field lights the ground with (graphics/cityLight.ts LAMP_V). `p`: a GLSL vec2, where it stands. */
+const LAMP_TINT = (p: string) => `(fract(sin(dot(floor(${p} / 140.0), vec2(12.9898, 78.233))) * 43758.5453) < 0.62 ? vec3(1.0, 0.66, 0.34) : vec3(1.0, 0.93, 0.8))`;
+/** Lit air under the street lamps (thicker in rain and haze: WORLD.air): soft cones, one draw call a tile. */
+export const LAMPS = { air: { value: 1 }, far: { value: 900 }, on: { value: 0 } };
+function lampAir() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    // The alpha channel says how mirror-like the street is (screen-space reflections): left alone.
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+    uniforms: { uAir: LAMPS.air, uFar: LAMPS.far, uOn: LAMPS.on },
+    vertexShader: /* glsl */ `uniform float uFar, uAir, uOn; varying vec3 vN, vV; varying float vH; varying vec3 vC;
+void main() {
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vH = clamp(position.y / ${LAMP_H.toFixed(2)}, 0.0, 1.0);
+  vN = normalize(mat3(viewMatrix) * mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+  vec4 mv = viewMatrix * w; vV = mv.xyz;
+  float d = length(mv.xyz);
+  // A far one is thin haze over the street, a very far one nothing: the lamps themselves still show.
+  vC = ${LAMP_TINT("(modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz")} * uOn * uAir * 0.085 * (1.0 - smoothstep(uFar * 0.25, uFar * 0.7, d));
+  gl_Position = projectionMatrix * mv;
+}`,
+    fragmentShader: /* glsl */ `varying vec3 vN, vV; varying float vH; varying vec3 vC;
+void main() {
+  float rim = pow(abs(dot(normalize(vN), normalize(vV))), 1.8);
+  gl_FragColor = vec4(vC * rim * (0.05 + 0.95 * vH * vH * vH), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+  });
+}
+/** Every lamp of a tile as a point of light, for where the lamps themselves are too small to draw: strings of lights down the streets. */
+function lampSparks() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+    uniforms: { uFar: LAMPS.far, uOn: LAMPS.on, uPx: { value: 1 } },
+    vertexShader: /* glsl */ `uniform float uFar, uOn, uPx; varying vec3 vC;
+void main() {
+  vec4 mv = viewMatrix * modelMatrix * vec4(position, 1.0);
+  float d = length(mv.xyz);
+  vC = ${LAMP_TINT("(modelMatrix * vec4(position, 1.0)).xz")} * uOn * 5.0 * smoothstep(60.0, 200.0, d) * exp(-d / (uFar * 0.9));
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = clamp(uPx * 420.0 / max(d, 1.0), 1.5 * uPx, 4.0 * uPx);
+}`,
+    fragmentShader: /* glsl */ `varying vec3 vC;
+void main() {
+  float r = length(gl_PointCoord - 0.5) * 2.0;
+  gl_FragColor = vec4(vC * smoothstep(1.0, 0.0, r), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+  });
+}
+/** A lamp head's own glow takes its street's colour at night. */
+const lampTinted = <T extends THREE.Material>(mat: T) =>
+  patchShader(mat, "lamp-tint", (sh) => {
+    sh.uniforms.uOn = LAMPS.on;
+    sh.vertexShader = after(sh.vertexShader, "common", "varying vec3 vLampC;");
+    sh.vertexShader = after(sh.vertexShader, "project_vertex", `vLampC = vec3(1.0);\n#ifdef USE_INSTANCING\nvLampC = ${LAMP_TINT("(modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz")};\n#endif`);
+    sh.fragmentShader = after(sh.fragmentShader, "common", "varying vec3 vLampC;\nuniform float uOn;");
+    sh.fragmentShader = after(sh.fragmentShader, "color_fragment", "diffuseColor.rgb *= mix(vec3(1.0), vLampC, uOn);");
+  });
+
 /** A soft round glow for the light under a street lamp at night. */
 function poolTexture() {
   const S = 128;
@@ -633,8 +735,9 @@ function grain(lo: number, speckle: number, seed: number) {
 export type Materials = ReturnType<typeof makeMaterials>;
 export function makeMaterials(style: Style, opts: MaterialOpts = PLAIN) {
   const off = (f: number) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
-  // The glow under each street lamp at night (both styles); invisible by day.
-  const pool = poolFade(new THREE.MeshBasicMaterial({ map: poolTexture(), color: "#ffc27a", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...off(-4) }));
+  // The glow under each street lamp at night (both styles); invisible by day. Where the light field lights the ground, lit air instead.
+  const field = style === "real" && !!opts.field;
+  const pool: THREE.Material = field ? lampAir() : poolFade(new THREE.MeshBasicMaterial({ map: poolTexture(), color: "#ffc27a", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...off(-4) }));
   if (style === "toon") {
     const trees = clearNearCamera(toon({ vertexColors: true }));
     const m = {
@@ -651,16 +754,15 @@ export function makeMaterials(style: Style, opts: MaterialOpts = PLAIN) {
       pool,
       // (The storybook city has no stains on its streets; the layer is never built for it.)
       decals: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false }),
+      sparks: null as THREE.ShaderMaterial | null,
     };
-    return withDispose(m, { pools: opts.lampPools, release: () => {} });
+    return withDispose(m, { pools: opts.lampPools, field, release: () => {} });
   }
   const s = opts.surfaces ? surfaces(opts.anisotropy) : null;
   const noise = s?.noise ?? null;
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
-  // Smooth, not faceted: the crowns' normals point out from their middle (softFoliage), so a canopy is lit like a volume.
-  const trees = weathered(clearNearCamera(std({ vertexColors: true, roughness: 0.92 })), null, { darken: 0.18, rough: 0.55 });
   const m = {
-    walls: wearFacades(std({ map: facade("real", false), vertexColors: true, roughness: 0.86, metalness: 0, emissiveMap: facade("real", true), emissive: new THREE.Color("#ffd9a0"), emissiveIntensity: 0 }), noise),
+    walls: wearFacades(std({ map: facade("real", false), vertexColors: true, roughness: 0.86, metalness: 0, emissiveMap: facade("real", true), emissive: new THREE.Color("#ffd9a0"), emissiveIntensity: 0 }), noise, s && opts.anisotropy >= 8 ? 512 : 256),
     // Curtain walls mirror the city around them (screen-space reflections, where on).
     glass: mirrored(weathered(std({ map: curtain(false), vertexColors: true, roughness: s ? 0.06 : 0.12, metalness: s ? 0.6 : 0.75, emissiveMap: curtain(true), emissive: new THREE.Color("#ffe6b8"), emissiveIntensity: 0, envMapIntensity: s ? 1.35 : 1.2 }), null, { darken: 0.05, rough: 0.04 }), "0.42"),
     roofs: weathered(std({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), noise, { macro: 0.03, darken: 0.3, rough: 0.4 }),
@@ -668,24 +770,29 @@ export function makeMaterials(style: Style, opts: MaterialOpts = PLAIN) {
       ? mirrored(streetSurface(std({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, ...off(-2) }), s), STREET_MIRROR)
       : std({ vertexColors: true, map: grain(0.8, 0.06, 21), roughness: 0.93, side: THREE.DoubleSide, ...off(-2) }),
     marks: weathered(std({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, ...off(-3) }), noise, { darken: 0.25, rough: 0.22, mirror: 0.22, wear: 0.75 }),
-    ground: weathered(std({ vertexColors: true, map: grain(0.78, 0.02, 33), roughness: 1, side: THREE.DoubleSide, ...off(-1) }), noise, { macro: 0.012, darken: 0.32, rough: 0.6 }),
+    ground: weathered(std({ vertexColors: true, map: grain(0.78, 0.02, 33), roughness: 1, side: THREE.DoubleSide, ...off(-1) }), noise, { macro: 0.012, darken: 0.32, rough: 0.6, grass: true }),
     water: std({ color: "#2f5f7c", roughness: 0.06, metalness: 0.35, side: THREE.DoubleSide, transparent: true, opacity: 0.94, ...off(-1) }),
-    trees: opts.wind ? windy(trees) : trees,
+    // (Its trees are graphics/trees.ts's.)
+    trees: null as THREE.Material | null,
     props: weathered(std({ vertexColors: true, roughness: 0.55, metalness: 0.35 }), null, { darken: 0.15, rough: 0.25 }),
-    glow: new THREE.MeshBasicMaterial({ color: "#6b6150" }),
+    glow: field ? lampTinted(new THREE.MeshBasicMaterial({ color: "#6b6150" })) : new THREE.MeshBasicMaterial({ color: "#6b6150" }),
     pool,
+    sparks: field ? lampSparks() : null,
     decals: decalMaterial(std({ vertexColors: true, roughness: 0.38, metalness: 0, transparent: true, depthWrite: false, ...off(-2.5) })),
   };
-  return withDispose(m, { pools: opts.lampPools, release: () => s?.release() });
+  return withDispose(m, { pools: opts.lampPools || field, field, release: () => s?.release() });
 }
 
-function withDispose<T extends Record<string, THREE.Material>>(m: T, extra: { pools: boolean; release: () => void }) {
+function withDispose<T extends Record<string, THREE.Material | null>>(m: T, extra: { pools: boolean; field: boolean; release: () => void }) {
   return {
     ...m,
     /** Lamps throw light pools at night. */
     pools: extra.pools,
+    /** The light field lights the streets (graphics/cityLight.ts): `pool` is the lit air under a lamp. */
+    field: extra.field,
     dispose() {
       for (const mat of Object.values(m)) {
+        if (!mat) continue;
         const s = mat as THREE.MeshStandardMaterial;
         s.map?.dispose();
         s.emissiveMap?.dispose();
@@ -702,14 +809,16 @@ export function setNight(mats: Materials, style: Style, night: number) {
   mats.walls.emissiveIntensity = night * (style === "real" ? 1.6 : 1.1);
   if ("emissiveIntensity" in mats.glass) mats.glass.emissiveIntensity = night * 0.9;
   // Lamp heads glow brighter than white at night (the HDR pipeline blooms them).
-  mats.glow.color.set(night > 0.3 ? "#ffd58a" : style === "real" ? "#6b6150" : "#fff2c0");
-  if (night > 0.3) mats.glow.color.multiplyScalar(1 + 3 * night);
+  mats.glow.color.set(night > 0.3 ? (mats.field ? "#ffffff" : "#ffd58a") : style === "real" ? "#6b6150" : "#fff2c0");
+  if (night > 0.3) mats.glow.color.multiplyScalar(1 + (mats.field ? 6 : 3) * night);
+  LAMPS.on.value = THREE.MathUtils.smoothstep(night, 0.3, 0.8);
+  if (mats.sparks) mats.sparks.visible = LAMPS.on.value > 0.01;
   mats.pool.opacity = Math.max(0, Math.min(1, (night - 0.3) / 0.6)) * (style === "real" ? 0.6 : 0.4);
   mats.pool.visible = mats.pool.opacity > 0.001;
 }
 
 // ---------------------------------------------------------------- sky
-/** The toon gradient dome (also the real style's night sky, with stars). */
+/** The storybook city's sky: a gradient dome with a soft sun, and stars at night. (The realistic one: graphics/skyDome.ts.) */
 function gradientSky() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -735,142 +844,32 @@ function gradientSky() {
   return { mesh, mat };
 }
 
-/** Cloud layer of the realistic sky: soft noise projected on a plane far overhead, lit by the sun, drifting. */
-function cloudDome(noise: THREE.Texture) {
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    depthTest: false,
-    fog: false,
-    blending: THREE.CustomBlending,
-    blendSrc: THREE.SrcAlphaFactor,
-    blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { tNoise: { value: noise }, uCover: { value: 0.3 }, uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() } },
-    vertexShader: "varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform sampler2D tNoise; uniform float uCover; uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uAmb; varying vec3 vDir;
-      void main() {
-        vec3 d = normalize(vDir);
-        if (d.y <= 0.0) discard;
-        vec2 p = d.xz / (d.y + 0.12) * 0.32 + vec2(uTime * 0.0035, uTime * 0.0012);
-        float n = texture2D(tNoise, p * 0.23).r * 0.62 + texture2D(tNoise, p * 0.81 + 0.37).g * 0.28 + texture2D(tNoise, p * 2.9).b * 0.1;
-        float c = smoothstep(1.0 - uCover, 1.0 - uCover + 0.3, n);
-        float a = c * smoothstep(0.015, 0.2, d.y) * 0.96;
-        float toSun = pow(max(dot(d, uSunDir), 0.0), 5.0);
-        vec3 col = mix(uAmb, uSunCol, 0.45 + 0.55 * toSun) * (1.0 - 0.38 * c * c);
-        gl_FragColor = vec4(col, a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(950, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -1.5;
-  return { mesh, mat };
-}
+/** What the storybook sky needs for one moment: the (blended) light table, where the sun is, how dark and how grey it is. */
+export type SkyState = { L: Light; sunDir: THREE.Vector3; night: number; overcast: number };
 
-/** Everything the sky and its light need for one moment: the (blended) light table, where the sun is, how dark and how grey it is. */
-export type SkyState = { L: Light; sunDir: THREE.Vector3; night: number; overcast: number; cover: number };
-
-/**
- * The sky dome, its lighting and (real style) the environment map that glass, paint and
- * water reflect. `apply(state)` re-lights everything for the time of day and weather; the
- * environment map is only re-rendered when the sky has visibly changed.
- */
-export function makeSkySystem(renderer: THREE.WebGLRenderer, scene: THREE.Scene, style: Style, opts: { noise?: THREE.Texture | null } = {}) {
+/** The storybook city's sky dome. `apply(state)` repaints it for the time of day and weather. */
+export function makeSkySystem(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   const grad = gradientSky();
   displayReferred(grad.mat, true);
-  // The sky first, then the clouds, the mountain skyline (renderOrder −1, skyline.ts), then the city.
+  // The sky first, then the mountain skyline (renderOrder −1, skyline.ts), then the city.
   grad.mesh.renderOrder = -2;
   scene.add(grad.mesh);
-  let atmo: Sky | null = null;
-  if (style === "real") {
-    atmo = new Sky();
-    atmo.scale.setScalar(1800);
-    atmo.frustumCulled = false;
-    atmo.renderOrder = -2;
-    scene.add(atmo);
-  }
-  const clouds = style === "real" && opts.noise ? cloudDome(opts.noise) : null;
-  if (clouds) scene.add(clouds.mesh);
-  const pmrem = style === "real" ? new THREE.PMREMGenerator(renderer) : null;
-  let env: THREE.WebGLRenderTarget | null = null;
-  let envKey = "";
-  let cloudsOn = true;
-
-  const apply = ({ L, sunDir, night, overcast, cover }: SkyState) => {
-    grad.mat.uniforms.top.value.set(L.top);
-    grad.mat.uniforms.horizon.value.set(L.horizon);
-    grad.mat.uniforms.sunCol.value.set(L.sun);
-    grad.mat.uniforms.sunDir.value.copy(sunDir);
-    grad.mat.uniforms.stars.value = Math.max(0, night - 0.6) / 0.4 * (1 - overcast);
-    grad.mat.uniforms.sunSize.value = night > 0.6 && style === "real" ? 2400 : 600;
-    // The atmosphere until the sun is well below the horizon, then the night gradient with stars.
-    const atmoOn = !!atmo && night < 0.85;
-    if (atmo) {
-      atmo.visible = atmoOn;
-      const u = atmo.material.uniforms;
-      u.sunPosition.value.copy(sunDir);
-      u.turbidity.value = 6 + 10 * overcast;
-      u.rayleigh.value = 1.4 - 0.9 * overcast;
-      u.mieCoefficient.value = 0.004 + 0.012 * overcast;
-      u.mieDirectionalG.value = 0.85 - 0.25 * overcast;
-    }
-    grad.mesh.visible = !atmoOn;
-    if (clouds) {
-      const u = clouds.mat.uniforms;
-      u.uCover.value = cover;
-      u.uSunDir.value.copy(sunDir);
-      u.uSunCol.value.set(L.sun).multiplyScalar(night > 0.6 ? 0.25 : 1.7 * (1 - 0.5 * overcast));
-      u.uAmb.value.set(L.hemiSky).lerp(new THREE.Color(L.fog), 0.5).multiplyScalar(night > 0.6 ? 0.12 : 0.9);
-      clouds.mesh.visible = cloudsOn && cover > 0.01;
-    }
-    renderer.toneMappingExposure = L.exposure;
-    if (pmrem) {
-      // Reflections: render the sky alone into a prefiltered environment map — only when it changed enough to see.
-      const q = (v: number) => Math.round(v * 20);
-      const key = [L.top, L.horizon, L.sun, atmoOn, q(sunDir.x), q(sunDir.y), q(sunDir.z), q(overcast), q(night)].join();
-      if (key !== envKey) {
-        envKey = key;
-        const envScene = new THREE.Scene();
-        const sky = atmoOn ? atmo!.clone() : grad.mesh.clone();
-        sky.visible = true;
-        envScene.add(sky);
-        const was = DISPLAY.post.value;
-        DISPLAY.post.value = 0; // the environment is light, not a picture
-        const next = pmrem.fromScene(envScene, 0, 0.1, 2000);
-        DISPLAY.post.value = was;
-        env?.dispose();
-        env = next;
-        scene.environment = env.texture;
-      }
-      scene.environmentIntensity = (night > 0.6 ? 0.3 : 0.6) * (1 - 0.3 * overcast);
-    }
-  };
-
   return {
-    apply,
-    /** The adaptive controller drops the cloud layer when frames are short. */
-    cloudsOn(on: boolean) {
-      cloudsOn = on;
-      if (clouds && !on) clouds.mesh.visible = false;
+    apply({ L, sunDir, night, overcast }: SkyState) {
+      const u = grad.mat.uniforms;
+      u.top.value.set(L.top);
+      u.horizon.value.set(L.horizon);
+      u.sunCol.value.set(L.sun);
+      u.sunDir.value.copy(sunDir);
+      u.stars.value = (Math.max(0, night - 0.6) / 0.4) * (1 - overcast);
+      renderer.toneMappingExposure = L.exposure;
     },
-    follow(p: THREE.Vector3, time: number) {
+    follow(p: THREE.Vector3) {
       grad.mesh.position.copy(p);
-      atmo?.position.copy(p);
-      if (clouds) {
-        clouds.mesh.position.copy(p);
-        clouds.mat.uniforms.uTime.value = time;
-      }
     },
     dispose() {
       grad.mat.dispose();
       grad.mesh.geometry.dispose();
-      atmo?.material.dispose();
-      atmo?.geometry.dispose();
-      clouds?.mat.dispose();
-      clouds?.mesh.geometry.dispose();
-      env?.dispose();
-      pmrem?.dispose();
     },
   };
 }
@@ -910,69 +909,21 @@ export function paint(g: THREE.BufferGeometry, c: string) {
 }
 const at = (g: THREE.BufferGeometry, x: number, y: number, z: number) => (g.translate(x, y, z), g);
 
-/** A tree's shape: how its crown is built (crownTree). */
-type CrownShape = { trunkH: number; trunkR: number; blobs: [number, number, number, number][]; seed: number };
-/** Broad plane tree (chenar) — Tehran's street tree; a tall narrow cypress; a young street tree. */
-const CROWNS: Record<"plane" | "cypress" | "young", CrownShape> = {
-  plane: { trunkH: 3.4, trunkR: 0.24, seed: 1, blobs: [[0, 4.6, 0, 2.1], [1.3, 4.3, 0.5, 1.5], [-1.2, 4.4, -0.6, 1.55], [0.4, 5.6, -0.9, 1.4], [-0.5, 5.9, 0.8, 1.35], [0.2, 6.6, 0.1, 1.1]] },
-  cypress: { trunkH: 1.6, trunkR: 0.16, seed: 2, blobs: [[0, 2.6, 0, 1.15], [0.1, 3.9, 0.05, 1.05], [-0.05, 5.1, -0.05, 0.92], [0.05, 6.2, 0, 0.75], [0, 7.1, 0, 0.5]] },
-  young: { trunkH: 2.6, trunkR: 0.13, seed: 3, blobs: [[0, 3.5, 0, 1.3], [0.6, 4.1, 0.3, 0.95], [-0.5, 4.3, -0.3, 0.9], [0.1, 4.8, 0, 0.75]] },
-};
-/** A hash of a position (−1…1): the same point always moves the same way, so faces never crack apart. */
-const posHash = (x: number, y: number, z: number, seed: number) => {
-  const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + seed * 4.123) * 43758.5453;
-  return (h - Math.floor(h)) * 2 - 1;
-};
-/**
- * A realistic-style street tree: a trunk and a bushy crown of lumpy blobs (each vertex pushed
- * in or out a little), shaded darker underneath and inside (fake ambient occlusion) in near-white
- * so the street's tint colours it, with normals bent out from the crown (softFoliage) so it's
- * lit like a volume of leaves rather than a set of facets. `detail` 1: ~80 triangles a blob.
- */
-export function crownTree(shape: CrownShape, detail = 1) {
-  const parts: THREE.BufferGeometry[] = [paint(at(new THREE.CylinderGeometry(shape.trunkR * 0.7, shape.trunkR, shape.trunkH, 7), 0, shape.trunkH / 2, 0), "#7d6e5e")];
-  let top = 0, bottom = Infinity;
-  for (const [, y, , r] of shape.blobs) (top = Math.max(top, y + r)), (bottom = Math.min(bottom, y - r));
-  shape.blobs.forEach(([bx, by, bz, r], bi) => {
-    const g = new THREE.IcosahedronGeometry(r, detail).toNonIndexed();
-    g.deleteAttribute("uv");
-    const pos = g.getAttribute("position") as THREE.BufferAttribute;
-    const col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const k = 1 + 0.18 * posHash(x + bx, y + by, z + bz, shape.seed);
-      const wx = bx + x * k, wy = by + y * k * 0.92, wz = bz + z * k;
-      pos.setXYZ(i, wx, wy, wz);
-      // Darker underneath and towards the trunk, a little variation blob to blob.
-      const up = (wy - bottom) / Math.max(0.1, top - bottom);
-      const out = Math.min(1, Math.hypot(wx, wz) / 2.2);
-      // …and a leafy speckle: neighbouring points a shade apart, a few catching more light.
-      const fleck = 0.1 * posHash(wx * 3.1, wy * 3.1, wz * 3.1, shape.seed + 7);
-      const v = (0.6 + 0.3 * up + 0.08 * out + fleck) * (0.94 + 0.06 * Math.sin(bi * 2.3 + shape.seed));
-      col.set([v * (1 - 0.04 * fleck), v, v * (0.94 + 0.05 * fleck)], i * 3);
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    parts.push(g);
-  });
-  return softFoliage(mergeGeometries(parts)!);
-}
+/** The lit air under a lamp head that hangs at (x, z) from its pole: an open cone down to the street. */
+const lampCone = (x: number, z: number) => new THREE.CylinderGeometry(0.16, LAMP_CONE_R, LAMP_H, 20, 1, true).translate(x, LAMP_H / 2, z).deleteAttribute("uv") as THREE.BufferGeometry;
 
 export type Templates = ReturnType<typeof makeTemplates>;
 /**
- * One geometry per kind of prop, shared by every tile's instanced meshes. `lite` (the low graphics tier): trees from
- * 20-triangle blobs instead of 80 — the trees were half of everything a slow tablet drew (~480k of 1.1M triangles).
+ * One geometry per kind of prop, shared by every tile's instanced meshes.
  */
-export function makeTemplates(style: Style, lite = false) {
+export function makeTemplates(style: Style, field = false) {
   const real = style === "real";
-  const leaf = lite ? 0 : 1;
-  const tree = real
-    ? crownTree(CROWNS.plane, leaf)
-    : mergeGeometries([
-        paint(at(new THREE.CylinderGeometry(0.22, 0.32, 2.4, 6), 0, 1.2, 0), "#b98a62"),
-        paint(at(new THREE.IcosahedronGeometry(1.9, 1), 0, 3.6, 0), "#ffffff"),
-        paint(at(new THREE.IcosahedronGeometry(1.25, 1), 0.3, 5.0, 0.2), "#f4fff0"),
-      ])!;
+  // The storybook city's lollipop; the realistic one's trees are graphics/trees.ts's.
+  const tree = mergeGeometries([
+    paint(at(new THREE.CylinderGeometry(0.22, 0.32, 2.4, 6), 0, 1.2, 0), "#b98a62"),
+    paint(at(new THREE.IcosahedronGeometry(1.9, 1), 0, 3.6, 0), "#ffffff"),
+    paint(at(new THREE.IcosahedronGeometry(1.25, 1), 0.3, 5.0, 0.2), "#f4fff0"),
+  ])!;
   const metal = real ? "#4a4f55" : "#5b6080";
   // Lamps: pole on the pavement, arm reaching out over the street (+z), glowing head.
   const lamp = mergeGeometries([
@@ -982,7 +933,7 @@ export function makeTemplates(style: Style, lite = false) {
   ])!;
   const lampHead = paint(at(new THREE.BoxGeometry(0.34, 0.05, 0.52), 0, 6.41, 1.6), "#ffffff");
   // Where its light lands at night: a flat patch under the head, reaching a little into the street.
-  const pool = new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2).translate(0, 0.3, 2.0);
+  const pool = field ? lampCone(0, 1.6) : new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2).translate(0, 0.3, 2.0);
   // Traffic light: a pole and a head facing the road (+z); its three lamps are separate
   // (white, tinted per light by paintSignals) so they can show the phase.
   const signal = mergeGeometries([
@@ -1043,56 +994,19 @@ export function makeTemplates(style: Style, lite = false) {
   const dumpster = kit.dumpster;
   const tpl = {
     tree, lamp, lampHead, pool, signal, signalRed: signalLamps[0], signalAmber: signalLamps[1], signalGreen: signalLamps[2], bus, bench, bin, hydrant, fountain, charity, kiosk, ...kit, dumpster,
-    /** Other kinds of tree: a street's trees are spread over all of them (the realistic city's cypress and young tree). */
-    variants: (real ? [crownTree(CROWNS.cypress, leaf), crownTree(CROWNS.young, leaf)] : []) as THREE.BufferGeometry[],
-    /** Real models are in (tree tints soften: the models bring their own colours). */
+    /** Real models are in. */
     modelled: false,
+    /** Lamps have a cone of lit air instead of a painted pool (see makeMaterials `field`). */
+    field,
     dispose() {
       for (const v of Object.values(tpl)) if ((v as THREE.BufferGeometry)?.isBufferGeometry) (v as THREE.BufferGeometry).dispose();
-      for (const g of tpl.variants) g.dispose();
     },
   };
   return tpl;
 }
 
 /** The kinds a real model can stand in for (scripts/props.ts builds them). */
-const MODELLED = ["tree", "lamp", "bus", "bench", "bin", "hydrant"] as const;
-
-/**
- * Foliage lit like a volume, as games do it: above the trunk, each normal is bent towards the
- * direction from the crown's middle (an ellipsoid round its bounds), so a low-poly canopy
- * shades softly from sunlit to shadowed side instead of showing every facet. The trunk keeps
- * its own normals. In place; returns `g`.
- */
-export function softFoliage(g: THREE.BufferGeometry, bend = 0.8) {
-  g.computeBoundingBox();
-  const b = g.boundingBox!, pos = g.getAttribute("position"), h = b.max.y - b.min.y;
-  if (!pos || h <= 0) return g;
-  let nrm = g.getAttribute("normal") as THREE.BufferAttribute | undefined;
-  if (!nrm) (g.computeVertexNormals(), (nrm = g.getAttribute("normal") as THREE.BufferAttribute));
-  // The crown: the top part; its middle and half-sizes.
-  const base = b.min.y + h * 0.3;
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, minY = Infinity;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y < base) continue;
-    const x = pos.getX(i), z = pos.getZ(i);
-    (minX = Math.min(minX, x)), (maxX = Math.max(maxX, x)), (minZ = Math.min(minZ, z)), (maxZ = Math.max(maxZ, z)), (minY = Math.min(minY, y));
-  }
-  if (!Number.isFinite(minX)) return g;
-  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2, cy = (minY + b.max.y) / 2;
-  const rx = Math.max(0.1, (maxX - minX) / 2), rz = Math.max(0.1, (maxZ - minZ) / 2), ry = Math.max(0.1, (b.max.y - minY) / 2);
-  const v = new THREE.Vector3(), n = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y < base) continue;
-    v.set((pos.getX(i) - cx) / rx, (y - cy) / ry, (pos.getZ(i) - cz) / rz).normalize();
-    n.set(nrm.getX(i), nrm.getY(i), nrm.getZ(i)).lerp(v, bend).normalize();
-    nrm.setXYZ(i, n.x, n.y, n.z);
-  }
-  nrm.needsUpdate = true;
-  return g;
-}
+const MODELLED = ["lamp", "bus", "bench", "bin", "hydrant"] as const;
 
 /**
  * Real street furniture (drive/propModels.ts) in place of the drawn templates. Returns the
@@ -1103,9 +1017,7 @@ export function adoptModels(tpl: Templates, models: Partial<Record<string, THREE
   const old: THREE.BufferGeometry[] = [];
   for (const k of MODELLED) {
     const g = models[k];
-    // Trees stay drawn (crownTree): the models' leaves are flat cards meant for a leaf texture
-    // the street-furniture pipeline doesn't carry, and drawn plain they read as big triangles.
-    if (!g || k === "tree") continue;
+    if (!g) continue;
     old.push(tpl[k]);
     tpl[k] = g;
   }
@@ -1114,27 +1026,12 @@ export function adoptModels(tpl: Templates, models: Partial<Record<string, THREE
     const [x, y, z] = lampTop;
     old.push(tpl.lampHead, tpl.pool);
     tpl.lampHead = paint(at(new THREE.BoxGeometry(0.3, 0.04, 0.46), x, y - 0.12, z), "#ffffff");
-    tpl.pool = new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2).translate(x, 0.3, z + 0.4);
+    tpl.pool = tpl.field ? lampCone(x, z) : new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2).translate(x, 0.3, z + 0.4);
   }
   tpl.modelled = true;
   return old;
 }
 
-
-/**
- * A tile's trees spread over the kinds of tree (treeVariant), each tree's tint softened
- * toward white when the trees are real models (they bring their own greens, the tint only
- * varies them); drawn trees (crownTree) are near-white and take the street's tint in full.
- */
-function treeGroups(p: { mats: Float32Array; cols: Float32Array | null }, variants: number, soften = true) {
-  const groups = Array.from({ length: variants + 1 }, () => ({ m: [] as number[], c: [] as number[] }));
-  for (let i = 0; i < p.mats.length / 16; i++) {
-    const g = groups[treeVariant(p.mats[i * 16 + 12], p.mats[i * 16 + 14], variants)];
-    for (let k = 0; k < 16; k++) g.m.push(p.mats[i * 16 + k]);
-    for (let k = 0; k < 3; k++) g.c.push(p.cols ? (soften ? 0.78 + 0.22 * p.cols[i * 3 + k] : p.cols[i * 3 + k]) : 1);
-  }
-  return groups.map((g) => ({ mats: new Float32Array(g.m), cols: new Float32Array(g.c) }));
-}
 
 // ---------------------------------------------------------------- a tile's meshes
 export type TileMeshes = {
@@ -1155,6 +1052,10 @@ export type TileMeshes = {
   streetLamps: Float32Array;
   /** The lights' red, amber and green lamps (paintSignals colours them). */
   lamps: THREE.InstancedMesh[];
+  /** What the light field is drawn from (graphics/cityLight.ts). */
+  field: FieldTile;
+  /** The realistic city's trees: graphics/trees.ts draws them. */
+  trees: TreeSet | null;
   real: boolean;
   dispose: () => void;
 };
@@ -1222,11 +1123,8 @@ export function tileMeshes(a: TileArrays, mats: Materials, tpl: Templates, opts:
     cone: tpl.cone, chair: tpl.chair,
   };
   for (const p of a.props) {
-    if (p.kind === "tree" && tpl.variants.length) {
-      treeGroups(p, tpl.variants.length, false).forEach((g, vi) => g.mats.length && inst(vi ? tpl.variants[vi - 1] : tpl.tree, mats.trees, g, true, vi ? undefined : "tree"));
-      continue;
-    }
-    inst(byKind[p.kind], p.kind === "tree" ? mats.trees : mats.props, p, p.kind === "tree", p.kind);
+    if (p.kind === "tree" && p.kinds) continue; // the grove's (graphics/trees.ts)
+    inst(byKind[p.kind], (p.kind === "tree" && mats.trees) || mats.props, p, p.kind === "tree", p.kind);
     if (p.kind === "lamp") inst(tpl.lampHead, mats.glow, { mats: p.mats, cols: null }, false, "lampHead");
     if (p.kind === "lamp" && mats.pools) inst(tpl.pool, mats.pool, { mats: p.mats, cols: null }, false, "pool");
   }
@@ -1236,14 +1134,33 @@ export function tileMeshes(a: TileArrays, mats: Materials, tpl: Templates, opts:
   // A light faces across its street (+z of the head): facing east or west means the street runs north–south.
   const signals: { x: number; z: number; ns: boolean }[] = [];
   for (const p of a.props) if (p.kind === "signal") for (let i = 0; i < p.mats.length; i += 16) signals.push({ x: p.mats[i + 12], z: p.mats[i + 14], ns: Math.abs(p.mats[i + 8]) > Math.abs(p.mats[i + 10]) });
+  tpl.lampHead.computeBoundingBox();
+  const matsOf = (k: PropKind) => a.props.find((p) => p.kind === k)?.mats ?? null;
+  const field: FieldTile = { roofs: geoms[a.layers.findIndex((l) => l.name === "roofs")] ?? null, lamps: matsOf("lamp"), trees: matsOf("tree"), head: tpl.lampHead.boundingBox!.getCenter(new THREE.Vector3()).toArray() };
+  const grown = a.props.find((p) => p.kind === "tree" && p.kinds);
+  const trees: TreeSet | null = grown ? { mats: grown.mats, cols: grown.cols, kinds: grown.kinds! } : null;
   const streetLamps: number[] = [];
   for (const p of a.props) if (p.kind === "lamp") for (let i = 0; i < p.mats.length; i += 16) streetLamps.push(p.mats[i + 12], p.mats[i + 14]);
+  if (mats.sparks && field.lamps) {
+    // The far lamps as points of light: in the tile itself, so they're there when its furniture isn't.
+    const n = field.lamps.length / 16, pos = new Float32Array(n * 3), head = new THREE.Vector3(), m = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) head.fromArray(field.head).applyMatrix4(m.fromArray(field.lamps, i * 16)).toArray(pos, i * 3);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.computeBoundingSphere();
+    const pts = new THREE.Points(g, mats.sparks);
+    pts.matrixAutoUpdate = false;
+    group.add(pts);
+    geoms.push(g);
+  }
   return {
     group,
     detail,
     streetLamps: new Float32Array(streetLamps),
     signals,
     lamps,
+    field,
+    trees,
     footprints: a.footprints,
     obstacles: a.obstacles,
     roads: a.roads,
@@ -1343,6 +1260,11 @@ export function makeSign(emoji: string, text: string, color: string, opts: { big
   g.textAlign = g.direction === "rtl" ? "right" : "left";
   g.fillText(label, g.direction === "rtl" ? w - H * 0.3 : emoji ? H * 0.95 : H * 0.4, H / 2 + 1);
   const mat = new THREE.SpriteMaterial({ map: t, depthWrite: false, fog: false });
+  // Nearer than 20 m a sign stops growing on the screen: someone standing right beside your car has a name tag, not a billboard.
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("vec2 alignedPosition", "scale *= clamp(-mvPosition.z / 20.0, 0.0, 1.0);\n\tvec2 alignedPosition");
+  };
+  mat.customProgramCacheKey = () => "sign-near";
   const s = new THREE.Sprite(mat);
   const scale = opts.big ? 3.4 : 2.2;
   s.scale.set((w / H) * scale, scale, 1);

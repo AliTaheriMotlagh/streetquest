@@ -1,7 +1,19 @@
 # StreetQuest — backlog (the one place for open work)
 
 Everything unfinished from every session, in one list. Update it at the end of each session: tick what shipped
-(then delete it next time), add what's new. Last gathered: 2026-12-05 (My tickets + reminders; outing toasts; Me fixes).
+(then delete it next time), add what's new. Last gathered: 2026-12-23 (AAA look of the 3D city).
+
+## AAA look of the 3D city (2026-12-23) — code, unit tests, fa/tr, README; deployed 2026-12-23
+User asked: «3D game like AAA games / GTA 6, the best and most realistic quality on web, mobile and desktop».
+- Done: computed sky (sun through air and dust) that also lights, fogs and reflects; a light field (sky openness, far
+  building shade, street lamps); eye adaptation; new trees (4 kinds, real branches, seasons by date and latitude);
+  real-size brick / travertine / render walls; clean lane paint at junctions; grass; Tehran colours; name tags no
+  longer fill the screen when someone stands beside you. Owner of it all: `graphics/realCity.ts`.
+- Removed as replaced: `lib/streetProps.ts` (`treeVariant`), `crownTree` and `tests/crownTree.test.ts`.
+To do:
+- [ ] Not seen on a real phone (only a 360×740 window on the Mac): look, heat and frame rate on an iPhone and a mid Android.
+- [ ] Nice to have: buildings far beyond the loaded streets, sun shadows that soften with distance from the wall,
+      temporal upscaling, real grass blades, a season picker in Settings.
 
 ## My tickets — reminders before what you booked (2026-12-05) — code, unit + e2e (API + UI) tests, fa/tr, README; not committed
 User asked: «a reminder for the time of the tickets bought for outings, and notify the user based on the ticket time».

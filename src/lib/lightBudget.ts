@@ -6,11 +6,15 @@
 export type LightKind = "lamp" | "head" | "brake";
 export type Candidate = { id: string; kind: LightKind; x: number; z: number; /** Facing (traffic): radians, 0 = −z. */ yaw?: number };
 
-/** How many pooled lights a tier spends (the player's own headlights are not part of it), and how many of each kind at most. */
-export function lightBudget(total: number, night: number): { total: number; lamp: number; head: number; brake: number } {
+/**
+ * How many pooled lights a tier spends (the player's own headlights are not part of it), and how many of each kind at
+ * most. `lamps` false: the street lamps light the city another way (graphics/cityLight.ts), so the pool is all cars'.
+ */
+export function lightBudget(total: number, night: number, lamps = true): { total: number; lamp: number; head: number; brake: number } {
   // Dusk: nothing is switched on yet; the pool fills as it gets dark.
   const n = night < 0.25 ? 0 : Math.round(total * Math.min(1, (night - 0.25) / 0.35));
   if (n <= 0) return { total: 0, lamp: 0, head: 0, brake: 0 };
+  if (!lamps) return { total: n, lamp: 0, head: Math.ceil(n * 0.6), brake: n - Math.ceil(n * 0.6) };
   // Mostly lamps (they light the buildings), then headlights; brake glow takes what's left over.
   const lamp = Math.ceil(n * 0.5), head = Math.floor(n * 0.3);
   return { total: n, lamp, head, brake: n - lamp - head };
@@ -22,8 +26,8 @@ export function lightBudget(total: number, night: number): { total: number; lamp
  * these whole (spot lights for lamps and headlights, points for brake glow) so the number
  * of each light type never changes while driving — a change would recompile every material.
  */
-export function poolKinds(total: number): { lamp: number; head: number; brake: number } {
-  const b = lightBudget(total, 1);
+export function poolKinds(total: number, lamps = true): { lamp: number; head: number; brake: number } {
+  const b = lightBudget(total, 1, lamps);
   return { lamp: b.lamp, head: b.head, brake: b.brake };
 }
 

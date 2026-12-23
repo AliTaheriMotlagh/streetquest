@@ -38,6 +38,17 @@ describe("the pool's make-up", () => {
   });
 });
 
+describe("when the light field lights the streets (the realistic city)", () => {
+  it("the whole pool goes to headlights and brake lights", () => {
+    for (const total of [1, 2, 4, 6, 12]) {
+      const k = poolKinds(total, false), b = lightBudget(total, 1, false);
+      assert.equal(k.lamp + b.lamp, 0);
+      assert.equal(k.head + k.brake, total);
+      assert.ok(b.head <= k.head && b.brake <= k.brake && b.total > 0);
+    }
+  });
+});
+
 describe("picking lights", () => {
   it("gives the lights to the nearest, ahead of equally near ones behind", () => {
     const cands = [lamp("far", 0, -80), lamp("near", 5, -10), lamp("behind", 0, 10), lamp("ahead", 0, -10.5)];

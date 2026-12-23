@@ -58,7 +58,8 @@ export class NightLights {
   private cands: Candidate[] = [];
   private since = 1;
 
-  constructor(private scene: THREE.Scene, max: number) {
+  /** `lamps` false: the light field lights the streets under the lamps (graphics/cityLight.ts); the pool is all headlights and brake lamps. */
+  constructor(private scene: THREE.Scene, max: number, private lamps = true) {
     this.max = max;
   }
 
@@ -79,7 +80,7 @@ export class NightLights {
    * the traffic); it is only asked on a repick.
    */
   update(dt: number, night: number, eye: { x: number; z: number }, fwd: { x: number; z: number }, collect: (out: Candidate[]) => void, airK = 1) {
-    const budget = lightBudget(this.max, night);
+    const budget = lightBudget(this.max, night, this.lamps);
     if (budget.total <= 0 && !this.slots.some((s) => s.k > 0.02)) {
       if (this.slots.length) this.clear();
       return;
@@ -124,7 +125,7 @@ export class NightLights {
   private assign(chosen: Candidate[]) {
     // The whole pool at once, the first time it's needed: lights added one by one would each recompile the city's materials.
     if (!this.slots.length && chosen.length) {
-      const k = poolKinds(this.max);
+      const k = poolKinds(this.max, this.lamps);
       for (const kind of ["lamp", "head", "brake"] as const) for (let i = 0; i < k[kind]; i++) this.add(kind);
     }
     const want = new Map(chosen.map((c) => [c.id, c]));
