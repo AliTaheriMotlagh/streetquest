@@ -35,7 +35,7 @@ HUB_DOMAIN=${HUB_DOMAIN-supermarket.remixt.app}
 HUB_RELEASES=${HUB_RELEASES:-}
 DIR=market
 
-OPTS=(-o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
+OPTS=(-o ConnectTimeout=20 -o ConnectionAttempts=6 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
 if [ -n "$KEY" ]; then chmod 600 "$KEY"; OPTS+=(-i "$KEY" -o IdentitiesOnly=yes); fi
 run() { if [ -n "$SERVER_SSH_PASSWORD" ]; then expect scripts/lib/ssh-pass.exp "$@"; else "$@"; fi; }
 # Copies files to a folder there. The line to the server drops in the middle of large files: tried again a few
