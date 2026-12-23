@@ -54,7 +54,7 @@ mkdir -p backups releases
 if [ -d releases.new ] && [ -f releases.new/release.json ]; then
   echo "▸ Installers for the seller site: $(grep -o '"version": *"[^"]*"' releases.new/release.json | head -1)"
   find releases -mindepth 1 -maxdepth 1 -type f -delete
-  mv releases.new/* releases/ && rmdir releases.new
+  mv releases.new/* releases/ && rm -rf releases.new # with what a dropped copy left half-written
 fi
 if [ -f images.tar.gz ]; then
   echo "▸ Loading the image"

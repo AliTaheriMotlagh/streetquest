@@ -13,8 +13,10 @@
 #                               deploy MARKET_ADMIN_PASSWORD_DEFAULT, which CI fills with the game's ADMIN_KEY)
 #   MARKET_ENV                  more lines for the marketplace's .env (MARKET_NAME, KAVENEGAR_API_KEY, …)
 #   HUB_DOMAIN                  the seller site's address (default supermarket.remixt.app; empty for none)
-#   HUB_RELEASES                a folder with supermarket's release.json; its installers are downloaded (gh) and
-#                               copied only when the server has another version
+#   HUB_RELEASES                a folder with supermarket's release.json; the installers and updates it names are
+#                               downloaded (gh), opened and copied only when the server has another version
+#   RELEASE_KEY                 the key those files are sealed for: the programs are for buyers, and the release
+#                               they come from is public (supermarket's docs/adr/0018)
 #   HUB_ADMIN_PASSWORD          the seller's /admin password (else the marketplace operator's)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -36,6 +38,24 @@ DIR=market
 OPTS=(-o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30)
 if [ -n "$KEY" ]; then chmod 600 "$KEY"; OPTS+=(-i "$KEY" -o IdentitiesOnly=yes); fi
 run() { if [ -n "$SERVER_SSH_PASSWORD" ]; then expect scripts/lib/ssh-pass.exp "$@"; else "$@"; fi; }
+# Copies files to a folder there. The line to the server drops in the middle of large files: tried again a few
+# times, and with rsync on both sides it goes on from what has arrived.
+send() { # <folder> <file…>
+  local to=$1 try; shift
+  for try in 1 2 3 4 5 6; do
+    if [ -z "${RSYNC:-}" ]; then
+      RSYNC=no
+      command -v rsync >/dev/null && run ssh "${OPTS[@]}" "$SERVER_SSH" "command -v rsync" | grep -q rsync && RSYNC=yes
+    fi
+    if [ "$RSYNC" = yes ]; then
+      run rsync --partial --timeout=60 -e "ssh ${OPTS[*]}" "$@" "$SERVER_SSH:$to/" && return 0
+    else
+      run scp "${OPTS[@]}" -q "$@" "$SERVER_SSH:$to/" && return 0
+    fi
+    echo "  the line dropped (try $try)"; sleep $((try * 10))
+  done
+  return 1
+}
 
 # The revision: the marketplace's commit + these deploy files + the domain.
 SRC_SHA=$(git -C "$MARKET_SRC" rev-parse HEAD)
@@ -85,17 +105,21 @@ printf '%s\n' "$REV" > "$out/REVISION.new"
 
 echo "▸ Copying to $HOST ($(du -h "$out/images.tar.gz" | cut -f1))"
 run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR && chmod 700 $DIR"
-run scp "${OPTS[@]}" -q "$out/images.tar.gz" "$out/compose.yml" "$out/install.sh" "$out/.env.deploy" "$out/REVISION.new" "$SERVER_SSH:$DIR/"
+send "$DIR" "$out/images.tar.gz" "$out/compose.yml" "$out/install.sh" "$out/.env.deploy" "$out/REVISION.new"
 # The installers, only when the server has another version (or none).
 if [ -n "$RELEASE" ]; then
   have=$(run ssh "${OPTS[@]}" "$SERVER_SSH" "grep -o '\"version\": *\"[^\"]*\"' $DIR/releases/release.json 2>/dev/null | head -1 | cut -d\\\" -f4" | tr -d '\r' | tail -1)
   if [ "$have" != "$RELEASE" ]; then
-    for f in $(jq -r '.files[].name' "$HUB_RELEASES/release.json"); do
-      [ -f "$HUB_RELEASES/$f" ] || gh release download --repo AliTaheriMotlagh/supermarket "v$RELEASE" --pattern "$f" --dir "$HUB_RELEASES"
-    done
+    if jq -e .updates "$HUB_RELEASES/release.json" >/dev/null; then
+      node "$MARKET_SRC/scripts/release-files.ts" "$HUB_RELEASES"
+    else # 0.14.0 and older were published open
+      for f in $(jq -r '.files[].name' "$HUB_RELEASES/release.json"); do
+        [ -f "$HUB_RELEASES/$f" ] || gh release download --repo AliTaheriMotlagh/supermarket "v$RELEASE" --pattern "$f" --dir "$HUB_RELEASES"
+      done
+    fi
     echo "▸ Copying the $RELEASE installers ($(du -sh "$HUB_RELEASES" | cut -f1))"
     run ssh "${OPTS[@]}" "$SERVER_SSH" "mkdir -p $DIR/releases.new"
-    run scp "${OPTS[@]}" -q "$HUB_RELEASES"/* "$SERVER_SSH:$DIR/releases.new/"
+    send "$DIR/releases.new" "$HUB_RELEASES"/*
   fi
 fi
 run ssh "${OPTS[@]}" "$SERVER_SSH" "cd $DIR && bash install.sh; code=\$?; rm -f .env.deploy; [ \$code = 0 ] && mv REVISION.new REVISION; [ \$code = 3 ] && exit 0; exit \$code"
