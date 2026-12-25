@@ -30,7 +30,8 @@ services:
 
   # The seller's site (src/hub): buyers download the app with their phone number and an SMS code, the seller
   # gives credit at /admin. Same image, its own database ("hub") on the same Postgres, its own address
-  # (HUB_DOMAIN). The installers it hands out are in ./releases (release.json and the files it names).
+  # (HUB_DOMAIN). The installers it hands out are in ./releases (release.json and the files it names). Stores that
+  # turn on the internet backup keep their closed copies in ./stores (supermarket's docs/hub.md).
   hub:
     <<: *log
     image: supermarket-market:latest
@@ -44,9 +45,10 @@ services:
       HUB_PORT: "3500"
       HUB_HOST: 0.0.0.0
       HUB_RELEASES_DIR: /releases
+      HUB_BACKUPS_DIR: /stores
       HUB_TRUST_PROXY: "true"
       NODE_OPTIONS: --max-old-space-size=${HUB_MEMORY_MB:-256}
-    volumes: [./releases:/releases:ro]
+    volumes: [./releases:/releases:ro, ./stores:/stores]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3500/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s

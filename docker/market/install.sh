@@ -55,6 +55,13 @@ before=$(others)
 # ── Stack ───────────────────────────────────────────────────────────────────────────────────────────────────────
 docker network inspect edge >/dev/null 2>&1 || docker network create edge >/dev/null 2>&1 || docker network inspect edge >/dev/null
 mkdir -p backups releases
+# The stores' internet backups, written by the seller site, which runs as the image's user node (1000). Made once
+# and never emptied here: they are the stores' own data.
+if [ ! -d stores ]; then
+  mkdir stores
+  $SUDO chown 1000:1000 stores
+  $SUDO chmod 700 stores
+fi
 # New installers for the seller site (release.json and its files), when the deploy brought a newer version.
 if [ -d releases.new ] && [ -f releases.new/release.json ]; then
   echo "▸ Installers for the seller site: $(grep -o '"version": *"[^"]*"' releases.new/release.json | head -1)"
