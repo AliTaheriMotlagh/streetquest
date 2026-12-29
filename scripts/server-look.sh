@@ -9,3 +9,7 @@ run ssh "${OPTS[@]}" "$SERVER_SSH" "$(cat scripts/lib/${WHAT:-look}.sh)" || echo
 for u in https://supermarket.remixt.app/healthz https://supermarket.remixt.app/ https://market.remixt.app/healthz https://streetquest.remixt.app/ https://remixt.app/; do
   printf '%s → ' "$u"; curl -sS -L -m 20 -o /dev/null -w '%{http_code} in %{time_total}s\n' "$u" 2>&1 || true
 done
+echo "seller's site says: $(curl -sS -m 20 https://supermarket.remixt.app/healthz | head -c 200)"
+echo "it offers the apps: $(curl -sS -m 20 https://supermarket.remixt.app/update/latest.json | jq -c '{version, pub_date, for: (.platforms | keys)}' | head -c 300)"
+echo "versions on the buyers' page: $(curl -sS -m 20 https://supermarket.remixt.app/ | grep -oE '(0|۰)[.٫](1|۱)[0-9۰-۹][.٫][0-9۰-۹]+' | sort | uniq -c | tr '\n' ' ')"
+echo "GitHub's newest: $(curl -sSL -m 20 https://github.com/AliTaheriMotlagh/supermarket/releases/latest/download/latest.json | jq -r .version)"
