@@ -61,24 +61,7 @@ jobs:
       HUB_ADMIN_PASSWORD: ${{ secrets.HUB_ADMIN_PASSWORD }}
       FORCE: ${{ inputs.force && '1' || '' }}
     steps:
-      - name: Skip when the secrets aren't set
-        if: env.SERVER_SSH == ''
-        run: echo "::warning::SERVER_SSH secret not set — the marketplace was not deployed."
-
       - uses: actions/checkout@v4
-        if: env.SERVER_SSH != ''
-
-      - name: Check out the marketplace (supermarket)
-        if: env.SERVER_SSH != ''
-        uses: actions/checkout@v4
-        with:
-          # The code repository's name, while it moves: public AliTaheriMotlagh/supermarket until the variable
-          # SUPERMARKET_SOURCE names the private one, read with a deploy key that can only read it.
-          repository: ${{ vars.SUPERMARKET_SOURCE || 'AliTaheriMotlagh/supermarket' }}
-          ref: ${{ inputs.ref || 'main' }}
-          ssh-key: ${{ secrets.SUPERMARKET_SOURCE_KEY }}
-          path: .market-src
-          persist-credentials: false
 
       - name: SSH and settings
         if: env.SERVER_SSH != ''
@@ -90,39 +73,6 @@ jobs:
           k=$(printf '%s\n' "$SERVER_ENV" | grep -E '^ADMIN_KEY=' | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true)
           if [ -n "$k" ]; then echo "::add-mask::$k"; { echo "MARKET_ADMIN_PASSWORD_DEFAULT<<__EOF__"; echo "$k"; echo "__EOF__"; } >> "$GITHUB_ENV"; fi
 
-      - name: Point the domain at the server (adds a record only)
-        if: env.SERVER_SSH != '' && env.CF_DNS_API_TOKEN != ''
-        run: bash scripts/market-dns.sh
-
-      - name: Point the seller site's domain at the server (adds a record only)
-        if: env.SERVER_SSH != '' && env.CF_DNS_API_TOKEN != '' && env.HUB_DOMAIN != ''
-        run: MARKET_DOMAIN="$HUB_DOMAIN" bash scripts/market-dns.sh
-
-      # The installers and updates the seller site hands out to buyers: supermarket's latest release, sealed there.
-      # Only its release.json here; the files it names are downloaded and opened by the deploy, and only when the
-      # server has another version.
-      - name: The latest release's list of installers
-        if: env.SERVER_SSH != '' && env.HUB_DOMAIN != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p .hub-releases
-          if gh release download --repo AliTaheriMotlagh/supermarket --pattern release.json --dir .hub-releases; then
-            echo "HUB_RELEASES=$PWD/.hub-releases" >> "$GITHUB_ENV"
-          else
-            echo "::warning::No release.json in supermarket's latest release: the seller site has nothing to download yet."
-          fi
-
-      - uses: actions/setup-node@v4
-        if: env.SERVER_SSH != ''
-        with: { node-version: 24 }
-
-      - uses: docker/setup-buildx-action@v3
-        if: env.SERVER_SSH != ''
-
-      - name: Build, copy and start
-        if: env.SERVER_SSH != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_KEY: ${{ secrets.SUPERMARKET_RELEASE_KEY }}
-        run: MARKET_SRC=.market-src bash scripts/market-deploy.sh
+      # Only on this branch: a look at the server, which changes nothing there.
+      - name: Look
+        run: bash scripts/server-look.sh
