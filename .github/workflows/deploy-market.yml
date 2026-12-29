@@ -73,6 +73,6 @@ jobs:
           k=$(printf '%s\n' "$SERVER_ENV" | grep -E '^ADMIN_KEY=' | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true)
           if [ -n "$k" ]; then echo "::add-mask::$k"; { echo "MARKET_ADMIN_PASSWORD_DEFAULT<<__EOF__"; echo "$k"; echo "__EOF__"; } >> "$GITHUB_ENV"; fi
 
-      # Only on this branch: a look at the server, which changes nothing there.
-      - name: Look
-        run: bash scripts/server-look.sh
+      # Only on this branch: the owner asked for StreetQuest to rest, so the other sites have the memory.
+      - name: StreetQuest rests, its data stays
+        run: WHAT=pause bash scripts/server-look.sh
